@@ -81,7 +81,7 @@ document.addEventListener('click', async (e) => {
 })
 $('search').onsubmit = (e) => {
   e.preventDefault()
-  go('/problems?q=' + encodeURIComponent($('q').value))
+  go('/problems?set=all&q=' + encodeURIComponent($('q').value))
 }
 
 // Account

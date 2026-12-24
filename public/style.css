@@ -344,6 +344,27 @@ tbody .mine {
 .VeryHard {
   color: #b3421a;
 }
+.filters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 9px 13px;
+  border-bottom: 1px solid var(--soft);
+}
+.filters[hidden] {
+  display: none;
+}
+.filters [type='search'] {
+  flex: 1 1 170px;
+}
+.filters [type='number'] {
+  width: 74px;
+}
+.filters .hint,
+.cap .hint {
+  margin: 0;
+}
 .intro {
   margin-bottom: 18px;
 }
@@ -519,9 +540,6 @@ button:disabled {
 #pad {
   display: block;
   font-size: 14px;
-}
-#kept {
-  margin: 0;
 }
 .cows {
   display: flex;

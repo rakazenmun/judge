@@ -1,4 +1,5 @@
-import { $, go, say, recall, store } from './ui.js'
+import { $, go, say, recall, store, query, filters } from './ui.js'
+import { options as choices } from './form.js'
 import { esc, render } from './text.js'
 import * as offline from './offline.js'
 import { state, find, history, last, status, submission, submit, mark, refresh, note, upload } from './data.js'
@@ -22,7 +23,6 @@ const names = {
   Running: 'Running',
   'Judge error': 'Judging failed',
 }
-const query = (key) => new URLSearchParams(location.search).get(key) || ''
 const link = (p) => `<a href="/problem/${p.code}">${esc(p.name)}</a>`
 const waiting = (r) => ['Queued', 'Running'].includes(r.verdict)
 const dot = (code) => {
@@ -70,6 +70,7 @@ function table(rows, short) {
 const shows = {
   '': 'All problems',
   open: 'Not solved yet',
+  tried: 'Tried, not solved',
   solved: 'Solved',
   green: 'Green: ' + labels.green.toLowerCase(),
   yellow: 'Yellow: ' + labels.yellow.toLowerCase(),
@@ -78,7 +79,11 @@ const shows = {
 }
 const fits = (code, show) =>
   !show ||
-  (show === 'open' ? !state.me.solved[code] : show === 'solved' ? state.me.solved[code] : state.me.marks[code] === show)
+  (show === 'open' || show === 'tried'
+    ? !state.me.solved[code] && (show === 'open' || code in state.me.solved)
+    : show === 'solved'
+      ? state.me.solved[code]
+      : state.me.marks[code] === show)
 const chooser = (show) =>
   `<select id="show" aria-label="Show">${Object.entries(shows)
     .map(([key, text]) => `<option value="${key}" ${key === show ? 'selected' : ''}>${text}</option>`)
@@ -87,28 +92,41 @@ const choose = () => {
   $('show').onchange = (e) => go(location.pathname + (e.target.value && '?show=' + e.target.value))
 }
 
+export const count = (n) => `${n} problem${n === 1 ? '' : 's'}`
+export const finder = () =>
+  `<input type="search" name="q" value="${esc(query('q'))}" placeholder="Name or number" aria-label="Name or number">`
+const sets = { '': 'Problemset', bronze: 'USACO Guide Bronze', all: 'Everything' }
 export function problemset() {
-  const q = query('q').trim().toLowerCase(),
-    show = query('show')
-  const rows = state.problems.filter(
-    (p) =>
-      (q ? `${p.code} ${p.name} ${p.rating || ''}`.toLowerCase().includes(q) : !p.set) &&
-      fits(p.code, show),
-  )
+  const draw = ({ q, set, show, from, to }) => {
+    const text = q.trim().toLowerCase()
+    const rows = state.problems.filter(
+      (p) =>
+        (set === 'all' || (p.set || '') === set) &&
+        `${p.code} ${p.name}`.toLowerCase().includes(text) &&
+        fits(p.code, show) &&
+        (!from || p.rating >= from) &&
+        (!to || (p.rating && p.rating <= to)),
+    )
+    $('count').textContent = count(rows.length)
+    $('rows').innerHTML = rows.length
+      ? `<div class="wide"><table class="list"><thead><tr><th>#</th><th>Name</th><th></th><th class="num">Rating</th><th class="num">Solved by</th></tr></thead><tbody>${rows
+          .map(
+            (p) =>
+              `<tr class="${shade(p.code)}"><td>${esc(p.code)}</td><td>${link(p)}</td><td>${dot(p.code)} ${best(p.code)}</td><td class="num">${p.rating || ''}</td><td class="num">${p.solved ? '×' + p.solved : ''}</td></tr>`,
+          )
+          .join('')}</tbody></table></div>`
+      : '<div class="empty">No problems match.</div>'
+  }
   return {
     title: 'Problemset',
-    html: `<div class="box"><div class="cap"><h2>${q ? 'Search: ' + esc(query('q')) : 'Problemset'}</h2>${chooser(show)}</div>
-      ${
-        rows.length
-          ? `<div class="wide"><table class="list"><thead><tr><th>#</th><th>Name</th><th></th><th class="num">Rating</th><th class="num">Solved by</th></tr></thead><tbody>${rows
-              .map(
-                (p) =>
-                  `<tr class="${shade(p.code)}"><td>${esc(p.code)}</td><td>${link(p)}</td><td>${dot(p.code)} ${best(p.code)}</td><td class="num">${p.rating || ''}</td><td class="num">${p.solved ? '×' + p.solved : ''}</td></tr>`,
-              )
-              .join('')}</tbody></table></div>`
-          : '<div class="empty">No problems match.</div>'
-      }</div>`,
-    ready: choose,
+    html: `<div class="box"><div class="cap"><h2>Problemset</h2><span class="hint" id="count"></span></div>
+      <form class="filters" id="filters">${finder()}
+        <select name="set" aria-label="Problems from">${choices(sets, query('set'))}</select>
+        <select name="show" aria-label="Show">${choices(shows, query('show'))}</select>
+        <span class="row">Rating ${['from', 'to'].map((name) => `<input type="number" name="${name}" value="${esc(query(name))}" min="800" max="3500" step="100" aria-label="Rating ${name}" placeholder="${name}">`).join('')}</span></form>
+      <div id="rows"></div></div>`,
+    ready: () => filters(draw),
+    fresh: () => filters(draw),
   }
 }
 

@@ -1,7 +1,7 @@
-import { $, go, say } from './ui.js'
+import { $, go, say, query, filters } from './ui.js'
 import { esc } from './text.js'
 import { api, state, load } from './data.js'
-import { statement, missing, typing } from './pages.js'
+import { statement, missing, typing, count, finder } from './pages.js'
 import { desk, reach, field, code, text, options, cut, limits, extras, scoring, points, sum, preview as pane } from './form.js'
 import { fill, sound, describe, limitText, starter } from './blocks.js'
 import * as maker from './maker.js'
@@ -79,10 +79,13 @@ int main() {
 }
 
 // List
+const authors = { '': 'All authors', me: 'Me', other: 'Someone else', base: 'Built in' }
+const row = (p) =>
+  `<tr><td><a href="/polygon/${p.id}">${esc(p.name)}</a></td><td>${p.published ? `<a href="/problem/${p.code}">${esc(p.code)}</a>` : ''}</td><td>${states[p.state]}${p.published && p.state !== 'published' ? ', old version is live' : ''}</td><td>${p.mine ? 'You' : p.base ? 'Built in' : 'Someone else'}</td><td>${new Date(p.updated).toLocaleDateString([], { dateStyle: 'medium' })}</td><td class="num"><button class="link" data-remove="${p.id}">Delete</button></td></tr>`
 export function polygon() {
   return {
     title: 'Polygon',
-    html: `<div class="box"><div class="cap"><h2>Polygon</h2><span class="row"><label class="switch" id="open" hidden><input type="checkbox" role="switch"><i></i>Anyone can publish</label><button class="primary" id="new">New problem</button></span></div><div id="rows"><div class="empty">Loading…</div></div></div><p class="hint" id="boss"></p>`,
+    html: `<div class="box"><div class="cap"><h2>Polygon</h2><span class="row"><label class="switch" id="open" hidden><input type="checkbox" role="switch"><i></i>Anyone can publish</label><button class="primary" id="new">New problem</button></span></div><form class="filters" id="filters" hidden></form><div id="rows"><div class="empty">Loading…</div></div></div><p class="hint" id="boss"></p>`,
     ready() {
       $('new').onclick = async () => {
         try {
@@ -100,19 +103,32 @@ export function polygon() {
         return
       }
       const rows = await api('polygon')
-      rows.sort((a, b) => (b.state === 'pending') - (a.state === 'pending'))
-      $('rows').innerHTML = rows.length
-        ? `<div class="wide"><table><thead><tr><th>Name</th><th>Number</th><th>State</th><th>Author</th><th>Changed</th><th></th></tr></thead><tbody>${rows
-            .map(
-              (p) =>
-                `<tr><td><a href="/polygon/${p.id}">${esc(p.name)}</a></td><td>${p.published ? `<a href="/problem/${p.code}">${esc(p.code)}</a>` : ''}</td><td>${states[p.state]}${p.published && p.state !== 'published' ? ', old version is live' : ''}</td><td>${p.mine ? 'You' : p.base ? 'Built in' : 'Someone else'}</td><td>${new Date(p.updated).toLocaleDateString([], { dateStyle: 'medium' })}</td><td class="num"><button class="link" data-remove="${p.id}">Delete</button></td></tr>`,
-            )
-            .join('')}</tbody></table></div>`
-        : '<div class="empty">No problems yet. Press New problem to start.</div>'
+      const place = (p) => (p.state === 'pending' ? 0 : p.mine ? 1 : p.base ? 3 : 2)
+      rows.sort((a, b) => place(a) - place(b))
+      $('filters').hidden = !rows.length
+      $('filters').innerHTML = `${finder()}
+        <select name="state" aria-label="State">${options({ '': 'All states', ...states }, query('state'))}</select>
+        ${state.me.admin ? `<select name="by" aria-label="Author">${options(authors, query('by'))}</select>` : ''}
+        <span class="hint" id="count"></span>`
+      const draw = ({ q, state, by = '' }) => {
+        const text = q.trim().toLowerCase()
+        const found = rows.filter(
+          (p) =>
+            `${p.code || ''} ${p.name}`.toLowerCase().includes(text) &&
+            (!state || p.state === state) &&
+            (!by || (p.mine ? 'me' : p.base ? 'base' : 'other') === by),
+        )
+        $('count').textContent = count(found.length)
+        $('rows').innerHTML = found.length
+          ? `<div class="wide"><table><thead><tr><th>Name</th><th>Number</th><th>State</th><th>Author</th><th>Changed</th><th></th></tr></thead><tbody>${found.map(row).join('')}</tbody></table></div>`
+          : `<div class="empty">${rows.length ? 'No problems match.' : 'No problems yet. Press New problem to start.'}</div>`
+      }
+      filters(draw)
       $('rows').onclick = async (e) => {
         const p = rows.find((p) => p.id === Number(e.target.dataset.remove))
         if (!p || !(await remove(p, p.name))) return
-        e.target.closest('tr').remove()
+        rows.splice(rows.indexOf(p), 1)
+        $('filters').oninput()
       }
       $('open').hidden = !state.me.admin
       const box = $('open').firstChild
