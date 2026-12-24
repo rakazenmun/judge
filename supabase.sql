@@ -22,14 +22,19 @@ create table if not exists public.wn_marks (
  color text not null check (color in ('green','yellow','orange','red')),
  primary key (owner,problem));
 
+create table if not exists public.wn_notes (
+ owner text not null, problem text not null, body text not null,
+ primary key (owner,problem));
+
 create table if not exists public.wn_settings (key text primary key, value jsonb not null);
 
 alter table public.wn_submissions enable row level security;
 alter table public.wn_problems enable row level security;
 alter table public.wn_marks enable row level security;
+alter table public.wn_notes enable row level security;
 alter table public.wn_settings enable row level security;
-revoke all on public.wn_submissions, public.wn_problems, public.wn_marks, public.wn_settings from public, anon, authenticated;
-grant select,insert,update,delete on public.wn_submissions, public.wn_problems, public.wn_marks, public.wn_settings to service_role;
+revoke all on public.wn_submissions, public.wn_problems, public.wn_marks, public.wn_notes, public.wn_settings from public, anon, authenticated;
+grant select,insert,update,delete on public.wn_submissions, public.wn_problems, public.wn_marks, public.wn_notes, public.wn_settings to service_role;
 grant usage on sequence public.wn_submissions_id_seq, public.wn_problems_id_seq to service_role;
 
 create or replace function public.wn_judge(op text, payload jsonb)
@@ -45,7 +50,7 @@ begin
   if op='health' then
     perform 1 from public.wn_problems limit 1;
     return 'true'::jsonb;
-  elsif op='version' then return '3'::jsonb;
+  elsif op='version' then return '4'::jsonb;
   elsif op='settings' then
     select coalesce(jsonb_object_agg(key,value),'{}'::jsonb) into result from public.wn_settings;
     return result;
@@ -72,11 +77,17 @@ begin
       'scores',(select coalesce(jsonb_object_agg(problem,best),'{}'::jsonb) from (
         select problem,max(score) best from public.wn_submissions where owner=uid and score is not null group by problem) s),
       'marks',(select coalesce(jsonb_object_agg(problem,color),'{}'::jsonb) from public.wn_marks where owner=uid),
+      'notes',(select coalesce(jsonb_object_agg(problem,body),'{}'::jsonb) from public.wn_notes where owner=uid),
       'total',(select count(*) from public.wn_submissions where owner=uid));
   elsif op='mark' then
     if payload->>'color' is null then delete from public.wn_marks where owner=uid and problem=prob;
     else insert into public.wn_marks values(uid,prob,payload->>'color')
       on conflict (owner,problem) do update set color=excluded.color; end if;
+    return 'true'::jsonb;
+  elsif op='note' then
+    if payload->>'text'='' then delete from public.wn_notes where owner=uid and problem=prob;
+    else insert into public.wn_notes values(uid,prob,payload->>'text')
+      on conflict (owner,problem) do update set body=excluded.body; end if;
     return 'true'::jsonb;
 
   elsif op='submit' then

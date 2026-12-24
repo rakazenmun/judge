@@ -1,7 +1,7 @@
 import { $, go, say, recall, store } from './ui.js'
 import { esc, render } from './text.js'
 import * as offline from './offline.js'
-import { state, find, history, last, status, submission, submit, mark, refresh } from './data.js'
+import { state, find, history, last, status, submission, submit, mark, refresh, note, upload } from './data.js'
 
 const labels = {
   green: 'On my own',
@@ -206,11 +206,13 @@ export function problem(code) {
       ${p.editorial ? `<details data-seen="solution"><summary>Solution</summary>${render(p.editorial)}</details>` : ''}
       <div class="pager"><a href="${p.set ? '/guide/bronze' : '/problems'}">All problems</a><a href="/problem/${next.code}">${esc(next.name)} →</a></div></div>
       <aside><div class="box"><div class="cap"><h2>Submit</h2></div><div class="in row"><span>GNU C++23</span><a class="primary" href="/submit?problem=${p.code}">Submit code</a></div></div>
+      <div class="box"><div class="cap"><h2>Notes</h2><span class="hint" id="kept"></span></div><div class="in" id="notes"></div></div>
       <div class="box"><div class="cap"><h2>My label</h2></div><div class="in" id="labels"></div></div>
       <div class="box"><div class="cap"><h2>Last submissions</h2></div><div id="recent">${table(last(code), true)}</div></div>
       <div class="box"><div class="cap"><h2>Test in VS Code</h2></div><div class="in"><div class="row"><button class="secondary" id="send">Send to CPH</button><a href="/vscode?problem=${p.code}">How it works</a></div><p class="hint" id="sent" hidden></p></div></div></aside></div>`,
     ready() {
       paint(code)
+      jot(code)
       $('send').onclick = () => send(p)
       for (const el of document.querySelectorAll('[data-seen]'))
         el.ontoggle = () => {
@@ -218,6 +220,10 @@ export function problem(code) {
           if (seen[code] !== 'solution') store('seen', { ...seen, [code]: el.dataset.seen })
           paint(code)
         }
+    },
+    fresh() {
+      paint(code)
+      jot(code)
     },
     every: 2500,
     async update() {
@@ -230,6 +236,23 @@ export function problem(code) {
       return rows.some(waiting)
     },
   }
+}
+
+let later
+function jot(code) {
+  if (!state.user && !offline.on()) return ($('notes').innerHTML = login('to take notes.'))
+  if (!$('pad')) $('notes').innerHTML = '<textarea id="pad" rows="9" maxlength="20000" aria-label="Notes" placeholder="Only you can see this."></textarea>'
+  if ($('pad') !== document.activeElement) $('pad').value = state.me.notes?.[code] || ''
+  $('pad').oninput = () => {
+    note(code, $('pad').value)
+    $('kept').textContent = ''
+    clearTimeout(later)
+    later = setTimeout(keep, 800)
+  }
+}
+async function keep() {
+  const online = !offline.on() && (await upload().then(() => true, () => false))
+  if ($('kept')) $('kept').textContent = online ? 'Saved' : 'Saved in this browser'
 }
 
 function paint(code) {

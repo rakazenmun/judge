@@ -45,7 +45,7 @@ async function catalog() {
       list = [...rows.filter((p) => p.live), ...seedLive.filter((p) => !have.has(p.code))]
       list.sort((a, b) => (a.code < b.code ? -1 : 1))
       fresh = Date.now() + 30000
-      stale = version < 3
+      stale = version < 4
       down = false
       auto = !!settings.auto
       seeding ??= seed(rows).catch((e) => console.error('Seed', e.message))
@@ -155,6 +155,12 @@ app.put('/api/marks/:code', small, async (req, res) => {
     return res.sendStatus(404)
   if (![null, 'green', 'yellow', 'orange', 'red'].includes(color)) return res.sendStatus(400)
   await rpc('mark', { owner: req.owner, problem: req.params.code, color })
+  res.json(true)
+})
+app.put('/api/notes/:code', small, async (req, res) => {
+  const text = req.body?.text
+  if (typeof text !== 'string' || text.length > 20000) return res.sendStatus(400)
+  if (await find(req.params.code)) await rpc('note', { owner: req.owner, problem: req.params.code, text })
   res.json(true)
 })
 for (const op of ['status', 'history'])

@@ -51,8 +51,13 @@ test('submissions, labels and Polygon', { skip: !linux, timeout: 180000 }, async
 
   await call('amy', 'marks/000', 'PUT', { color: 'green' })
   assert.equal((await call('amy', 'marks/000', 'PUT', { color: 'pink' })).status, 400)
+  await call('amy', 'notes/000', 'PUT', { text: 'first' })
+  await call('amy', 'notes/000', 'PUT', { text: 'use a map' })
+  await call('amy', 'notes/gone', 'PUT', { text: 'no such problem' })
+  assert.equal((await call('amy', 'notes/000', 'PUT', { text: 'x'.repeat(20001) })).status, 400)
   const me = (await call('amy', 'me')).data
   assert.deepEqual([me.solved, me.marks, me.total, me.admin], [{ '000': true }, { '000': 'green' }, 1, false])
+  assert.deepEqual(me.notes, { '000': 'use a map' })
 
   const { id } = (await call('amy', 'polygon', 'POST')).data
   const desk = 'polygon/' + id

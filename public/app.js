@@ -21,7 +21,8 @@ const routes = [
   [/^\/vscode$/, pages.vscode, 'vscode'],
 ]
 let turn = 0,
-  timer
+  timer,
+  now
 async function show() {
   const mine = ++turn
   clearTimeout(timer)
@@ -35,6 +36,7 @@ async function show() {
     page = { title: 'Error', html: `<div class="empty">${esc(e.message)}</div>` }
   }
   if (mine !== turn) return
+  now = page
   document.title = page.title + ' - WNBase Judge'
   $('main').dataset.page = menu || ''
   $('main').innerHTML = page.html
@@ -168,6 +170,7 @@ if (offline.on()) {
   try {
     const [config] = await Promise.all([fetch('/api/config').then((r) => r.json()), load()])
     state.config = config
+    const { user } = state
     show()
     try {
       await clerk()
@@ -177,7 +180,8 @@ if (offline.on()) {
     if (config.stale) say('The database needs an update. Run supabase.sql in the Supabase SQL editor.')
     if (state.user) {
       await refresh()
-      if (['problems', 'guide', 'profile'].includes($('main').dataset.page) || location.pathname === '/polygon') show()
+      if (now?.fresh && user?.id === state.user.id) now.fresh()
+      else if (['problems', 'guide', 'profile'].includes($('main').dataset.page) || location.pathname === '/polygon') show()
     } else show()
   } catch (e) {
     ready()

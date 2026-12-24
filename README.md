@@ -1,6 +1,6 @@
 # WNBase Judge
 
-One Render web service runs the website and the API. Clerk handles sign-in. Supabase stores problems, submissions and labels. Every submission and every problem build runs in its own Modal sandbox with no network. Submitted code never runs on the web service.
+One Render web service runs the website and the API. Clerk handles sign-in. Supabase stores problems, submissions, labels and notes. Every submission and every problem build runs in its own Modal sandbox with no network. Submitted code never runs on the web service.
 
 ## Run it locally
 
@@ -58,7 +58,7 @@ Differences from the online judge:
 - Exceptions (`try`, `throw`) do not compile.
 - Recursion deeper than a few thousand calls can fail. The result says so.
 
-Offline submissions stay on the device. Labels are sent the next time you are online.
+Offline submissions stay on the device. Labels and notes are sent the next time you are online.
 
 ## Built-in problems
 

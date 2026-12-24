@@ -1,7 +1,7 @@
 import * as offline from './offline.js'
 import { recall, store } from './ui.js'
 
-const nobody = () => ({ solved: {}, scores: {}, marks: {}, total: 0 })
+const nobody = () => ({ solved: {}, scores: {}, marks: {}, notes: {}, total: 0 })
 export const state = {
   config: {},
   user: recall('user', null),
@@ -54,13 +54,21 @@ export async function refresh() {
       solved[s.problem] ||= s.verdict === 'AC'
       scores[s.problem] = Math.max(scores[s.problem] || 0, s.score || 0)
     }
-    state.me = { solved, scores, marks: { ...old.marks, ...recall('marks', {}) }, total: subs.length }
+    state.me = {
+      solved,
+      scores,
+      marks: { ...old.marks, ...recall('marks', {}) },
+      notes: { ...old.notes, ...recall(box(), {}) },
+      total: subs.length,
+    }
     return
   }
   for (const [code, color] of Object.entries(recall('marks', {})))
     await api('marks/' + code, 'PUT', { color })
   localStorage.removeItem('wn.marks')
+  await upload().catch(() => {})
   state.me = await api('me')
+  state.me.notes = { ...state.me.notes, ...recall(box(), {}) }
   store('me', state.me)
 }
 
@@ -69,6 +77,23 @@ export async function mark(code, color) {
   if (offline.on()) return store('marks', { ...recall('marks', {}), [code]: color })
   store('me', state.me)
   await api('marks/' + code, 'PUT', { color })
+}
+
+// Notes
+const box = () => 'notes.' + (state.user?.id || '')
+export function note(code, text) {
+  state.me.notes = { ...state.me.notes, [code]: text }
+  store(box(), { ...recall(box(), {}), [code]: text })
+}
+export async function upload() {
+  for (const key of ['notes.', box()])
+    for (const [code, text] of Object.entries(recall(key, {}))) {
+      await api('notes/' + code, 'PUT', { text })
+      const left = recall(key, {})
+      if (left[code] === text) delete left[code]
+      store(key, left)
+    }
+  store('me', state.me)
 }
 
 // Submissions

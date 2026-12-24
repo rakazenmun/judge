@@ -516,6 +516,13 @@ button:disabled {
   border: 1px solid var(--line);
   font-size: 15px;
 }
+#pad {
+  display: block;
+  font-size: 14px;
+}
+#kept {
+  margin: 0;
+}
 .cows {
   display: flex;
   justify-content: center;
