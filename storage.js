@@ -11,7 +11,7 @@ export async function storage(env, production, request = fetch) {
       const res = await request(endpoint, {
         method: 'POST',
         redirect: 'error',
-        signal: AbortSignal.timeout(15000),
+        signal: AbortSignal.timeout(60000),
         headers: { apikey: key, 'Content-Type': 'application/json' },
         body: JSON.stringify({ op, payload }),
       })

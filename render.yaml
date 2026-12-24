@@ -27,3 +27,5 @@ services:
         sync: false
       - key: MODAL_TOKEN_SECRET
         sync: false
+      - key: ADMIN_USER_ID
+        sync: false

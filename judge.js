@@ -1,75 +1,128 @@
-import { flight, flightInputs } from './public/flight.js'
-import { randomBytes } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 
-export function answer(id, s) {
-  const task = flight.tasks.find((p) => p.id === id)
-  if (task)
-    return task.samples.find(([x]) => x === s)?.[1] ?? task.answers[flightInputs(task).indexOf(s)]
-  if (id === '000') return s.split('R').length - 1
-  if (id === '002') {
-    let t = 0,
-      l = 0
-    for (let i = s.length - 1; i >= 0; i--)
-      if (s[i] === 'L') l++
-      else if (l) t = Math.max(t + 1, l)
-    return t
+const testlib = readFileSync(new URL('./lib/testlib.h', import.meta.url), 'utf8')
+const kinds = ['tokens', 'lines', 'nocase', 'float', 'custom']
+const expects = ['main', 'AC', 'WA', 'TLE', 'MLE', 'RTE', 'fail']
+const long = ['legend', 'input', 'output', 'hint', 'editorial']
+
+export const blank = () => ({
+  name: 'New problem',
+  rating: 800,
+  time: 2000,
+  memory: 256,
+  legend: '',
+  input: '',
+  output: '',
+  hint: '',
+  editorial: '',
+  tests: [],
+  generators: [],
+  script: '',
+  validator: '',
+  checker: { kind: 'tokens', source: '' },
+  solutions: [],
+})
+
+export function clean(raw, old = {}) {
+  const text = (x, size) => {
+    if (typeof x !== 'string' || x.length > size) throw Error('A field is missing or too long.')
+    return x.replaceAll('\r\n', '\n').replaceAll('\0', '')
   }
-  let h = 0,
-    best = 0
-  const edges = new Set()
-  for (let i = 1; i < s.length; i++) {
-    const a = s[i - 1],
-      b = s[i],
-      old = +(a !== b)
-    h += old
-    best = Math.max(best, +(s[0] !== b) - old, +(a !== s.at(-1)) - old)
-    for (const [c, d] of edges) best = Math.max(best, +(c !== a) + +(d !== b) - old - +(c !== d))
-    edges.add(a + b)
+  const whole = (x, lo, hi, label) => {
+    if (!Number.isInteger(x) || x < lo || x > hi)
+      throw Error(label + ' must be from ' + lo + ' to ' + hi + '.')
+    return x
   }
-  return h + best
+  const rows = (x, size) => {
+    if (!Array.isArray(x) || x.length > size) throw Error('Too many items.')
+    return x
+  }
+  const named = (x) => {
+    if (!/^[A-Za-z0-9_.-]{1,40}$/.test(x)) throw Error('Use letters, digits, _ . and - in file names.')
+    return x
+  }
+  const p = { name: text(raw.name, 80).trim() }
+  if (!p.name) throw Error('Add a name.')
+  p.rating = raw.rating === null ? null : whole(raw.rating, 800, 3500, 'Rating')
+  p.time = whole(raw.time, 250, 10000, 'Time limit')
+  p.memory = whole(raw.memory, 16, 512, 'Memory limit')
+  for (const key of long) p[key] = text(raw[key], 50000)
+  p.tests = rows(raw.tests, 100).map((t) => ({
+    input: text(t.input, 4000000),
+    sample: !!t.sample,
+    explain: text(t.explain || '', 5000),
+  }))
+  p.generators = rows(raw.generators, 20).map((g) => ({
+    name: named(g.name),
+    source: text(g.source, 65536),
+  }))
+  p.script = text(raw.script, 20000)
+  p.validator = text(raw.validator, 65536)
+  if (!kinds.includes(raw.checker?.kind)) throw Error('Choose a checker.')
+  p.checker = { kind: raw.checker.kind, source: text(raw.checker.source || '', 65536) }
+  p.solutions = rows(raw.solutions, 20).map((s) => {
+    if (!expects.includes(s.expect)) throw Error('Choose an expected verdict.')
+    return { name: named(s.name), source: text(s.source, 65536), expect: s.expect }
+  })
+  if (p.solutions.filter((s) => s.expect === 'main').length > 1)
+    throw Error('Only one solution can be the main one.')
+  for (const key of ['set', 'guide', 'cows']) if (old[key]) p[key] = old[key]
+  return p
 }
 
-export function cases() {
-  const random = (n) => Array.from(randomBytes(n), (x) => (x % 2 ? 'L' : 'R')).join('')
-  return [
-    'L',
-    'RR',
-    'LR',
-    'RRL',
-    'RLLLR',
-    'LRRLLRL',
-    'RLRLRLL',
-    'LLLRRLLRRR',
-    'RRRRLLLLR',
-    'LRRRRLLLRLL',
-    random(63),
-    random(807),
-    'R'.repeat(50000) + 'L'.repeat(50000),
-    'LR'.repeat(500000),
-    random(999983),
-    'L'.repeat(999998) + 'RL',
-  ]
+export function open(p, tests) {
+  const live = {}
+  for (const key of ['name', 'rating', 'time', 'memory', ...long, 'checker', 'set', 'guide', 'cows'])
+    if (p[key] !== undefined) live[key] = p[key]
+  live.samples = tests
+    .filter((t) => t.sample)
+    .map(({ input, answer, explain }) => ({ input, answer, explain }))
+  live.count = tests.length
+  live.v = createHash('sha256').update(JSON.stringify([live, tests])).digest('hex').slice(0, 12)
+  return live
 }
-export async function judge(id, source, run, inputs) {
-  const task = flight.tasks.find((p) => p.id === id)
-  inputs ??= task ? flightInputs(task) : cases()
-  const results = await run(source, inputs)
-  const total = inputs.length
-  if (!Array.isArray(results)) throw Error('Invalid sandbox response')
-  if (results.length === 1 && results[0] === 'CE')
-    return { verdict: 'CE', passed: 0, total, first: null, done: 0 }
-  if (results.length !== total) throw Error('Incomplete sandbox response')
-  let passed = 0,
-    first = null,
-    verdict = 'AC'
-  for (const [i, value] of results.entries()) {
-    if (typeof value !== 'string' || !/^(?:[0-9]{1,10}|WA|TLE|RTE)$/.test(value))
-      throw Error('Invalid sandbox output')
-    if (value === String(task ? task.answers[i] : answer(id, inputs[i]))) passed++
-    else if (first === null) {
-      first = i + 1
-      verdict = ['TLE', 'RTE'].includes(value) ? value : 'WA'
-    }
+
+const lib = (...sources) => (sources.some((s) => s.includes('testlib.h')) ? testlib : '')
+
+export async function judge(p, tests, source, run) {
+  const job = {
+    op: 'judge',
+    source,
+    time: p.time,
+    memory: p.memory,
+    checker: p.checker,
+    tests: tests.map(({ input, answer }) => ({ input, answer })),
+    testlib: lib(p.checker.source),
   }
-  return { passed, first, total, verdict, done: total }
+  const seconds = Math.min(900, 150 + Math.ceil((tests.length * (p.time * 2 + 1500)) / 1000))
+  const r = await run(job, seconds)
+  const total = tests.length
+  if (r.verdict === 'CE') return { verdict: 'CE', passed: 0, total, first: null, log: r.log }
+  if (!['AC', 'WA', 'TLE', 'MLE', 'RTE'].includes(r.verdict) || !r.tests?.length)
+    throw Error('Invalid sandbox response')
+  const passed = r.tests.filter((t) => t.v === 'AC').length
+  if (r.verdict === 'AC' && passed !== total) throw Error('Incomplete sandbox response')
+  return {
+    verdict: r.verdict,
+    passed,
+    total,
+    first: r.verdict === 'AC' ? null : passed + 1,
+    ms: Math.max(...r.tests.map((t) => t.ms)),
+    kb: Math.max(...r.tests.map((t) => t.kb)),
+    log: r.log,
+    tests: r.tests,
+  }
+}
+
+export const buildJob = (p) => ({
+  op: 'build',
+  ...p,
+  testlib: lib(p.validator, p.checker.source, ...p.generators.map((g) => g.source)),
+})
+
+export async function build(p, run) {
+  const r = await run(buildJob(p), 900)
+  if (typeof r.report?.ok !== 'boolean') throw Error('Invalid sandbox response')
+  return r
 }

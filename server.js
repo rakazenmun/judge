@@ -1,22 +1,69 @@
-import { practice } from './practice.js'
 import express from 'express'
 import helmet from 'helmet'
 import { rateLimit } from 'express-rate-limit'
 import { clerkMiddleware, getAuth } from '@clerk/express'
+import { readFileSync } from 'node:fs'
+import { brotliDecompressSync, gzip } from 'node:zlib'
+import { promisify } from 'node:util'
 import { storage } from './storage.js'
-import { problems, companion } from './public/problems.js'
 import { runner } from './modal-runner.js'
-import { judge } from './judge.js'
+import { judge, build, blank, clean, open } from './judge.js'
 
-const env = process.env,
-  production = env.NODE_ENV === 'production' || !!env.RENDER
+const env = process.env
+const production = env.NODE_ENV === 'production' || !!env.RENDER
 const origin = new URL(env.PUBLIC_ORIGIN || 'https://judge.wnbase.com').origin
-for (const key of ['CLERK_PUBLISHABLE_KEY', 'CLERK_SECRET_KEY'])
+for (const key of ['CLERK_PUBLISHABLE_KEY', 'CLERK_SECRET_KEY', 'ADMIN_USER_ID'])
   if (env[key]) env[key] = env[key].trim()
 const auth = !!(env.CLERK_PUBLISHABLE_KEY && env.CLERK_SECRET_KEY)
 const run = runner(env)
 if (production && (!auth || !run)) throw Error('Configure Clerk and Modal tokens. See README.')
 const rpc = await storage(env, production)
+const squeeze = promisify(gzip)
+const seedFile = new URL('./data/seeds.br', import.meta.url)
+const loadSeeds = () => JSON.parse(brotliDecompressSync(readFileSync(seedFile)))
+const seedLive = loadSeeds().map(({ code, live }) => ({ code, live, solved: 0 }))
+const guide = JSON.parse(readFileSync(new URL('./data/guide/list.json', import.meta.url)))
+
+// Problems
+let list = null,
+  fresh = 0,
+  wait = null,
+  stale = false,
+  seeding = null
+async function catalog() {
+  if (list && Date.now() < fresh) return list
+  wait ??= rpc('catalog')
+    .then((rows) => {
+      const have = new Set(rows.map((p) => p.code))
+      list = [...rows, ...seedLive.filter((p) => !have.has(p.code))].sort((a, b) => (a.code < b.code ? -1 : 1))
+      fresh = Date.now() + 30000
+      stale = false
+      seeding ??= seed(rows).catch((e) => console.error('Seed', e.message))
+    })
+    .catch((e) => {
+      console.error(e.message)
+      list ??= seedLive
+      fresh = Date.now() + 15000
+      stale = /Unknown operation|HTTP 40[04]/.test(e.message)
+    })
+    .finally(() => (wait = null))
+  await wait
+  return list
+}
+async function seed(rows) {
+  const now = new Map(rows.map((p) => [p.code, p]))
+  for (const { code, ...rest } of loadSeeds()) {
+    const old = now.get(code)
+    if (old && (old.rev !== 1 || old.live.v === rest.live.v)) continue
+    await rpc('seed', { problem: code, ...rest })
+  }
+  fresh = 0
+}
+const find = async (code) => (await catalog()).find((p) => p.code === code)
+const tests = async (code) =>
+  (await rpc('tests', { problem: code }).catch(() => null)) ||
+  loadSeeds().find((p) => p.code === code).tests
+
 const app = express()
 app.set('trust proxy', 1)
 app.use(
@@ -26,103 +73,205 @@ app.use(
   }),
 )
 app.use(express.static('public', { index: false }))
-app.get('/practice.json', (req, res) => res.json(practice))
-// Keep public practice available if the DB is down. Probe it separately.
+app.use('/katex', express.static('vendor/katex', { maxAge: '30d' }))
+app.use(
+  '/clang',
+  (req, res, next) => {
+    if (!/^\/[\w.-]+$/.test(req.path)) return res.sendStatus(404)
+    res.type(req.path.endsWith('.js') ? 'js' : req.path.endsWith('.wasm') ? 'wasm' : 'bin')
+    res.set('Content-Encoding', 'gzip')
+    req.url = req.path + '.gz'
+    next()
+  },
+  express.static('vendor/clang', { maxAge: '30d' }),
+)
+app.get('/testlib.h', (req, res) => res.sendFile('testlib.h', { root: 'lib' }))
 app.get('/health', (req, res) => res.send('ok'))
 app.get('/health/db', async (req, res) => {
   await rpc('health')
   res.send('ok')
 })
 app.get('/api/config', (req, res) =>
-  res.json({ origin, key: auth ? env.CLERK_PUBLISHABLE_KEY : null, ready: !!run && auth }),
+  res.json({
+    origin,
+    key: auth ? env.CLERK_PUBLISHABLE_KEY : null,
+    admin: !!env.ADMIN_USER_ID,
+    stale,
+  }),
 )
-app.get('/api/problems/:id', (req, res) => {
-  const p = problems.find((p) => p.id === req.params.id)
-  if (!p) return res.sendStatus(404)
-  res.json(companion(p, origin))
+app.get('/api/problems', async (req, res) => {
+  const rows = (await catalog()).map(({ code, live, solved }) => ({ code, solved, ...live }))
+  res.json({ problems: rows, guide })
 })
+app.get('/api/tests/:code', async (req, res) => {
+  const p = await find(req.params.code)
+  if (!p) return res.sendStatus(404)
+  const body = await squeeze(JSON.stringify({ v: p.live.v, tests: await tests(p.code) }))
+  res.set({ 'Content-Encoding': 'gzip', 'Cache-Control': 'no-cache' }).type('json').send(body)
+})
+
+// Accounts
 const clerk = auth
   ? clerkMiddleware({ authorizedParties: [origin], jwtKey: env.CLERK_JWT_KEY })
   : null
-app.use('/api', express.json({ limit: '256kb' }), async (req, res, next) => {
+app.use('/api', (req, res, next) => {
   res.set('Cache-Control', 'no-store')
-  if (!auth) return res.status(503).json({ error: 'Sign-in is not configured on this preview.' })
+  if (!auth) return res.status(503).json({ error: 'Sign-in is not configured here.' })
   if (!req.get('Authorization')?.startsWith('Bearer ')) return res.sendStatus(401)
   clerk(req, res, (err) => {
     if (err) return next(err)
     req.owner = getAuth(req).userId
     if (!req.owner) return res.sendStatus(401)
+    req.admin = !!env.ADMIN_USER_ID && req.owner === env.ADMIN_USER_ID
     next()
   })
 })
-app.get('/api/status', async (req, res) => res.json(await rpc('status')))
-app.get('/api/submissions', async (req, res) =>
-  res.json(await rpc('history', { owner: req.owner })),
+const small = express.json({ limit: '256kb' }),
+  large = express.json({ limit: '12mb' })
+const limit = (count, error) =>
+  rateLimit({ windowMs: 600000, limit: count, keyGenerator: (req) => req.owner, message: { error } })
+const number = (x) => (/^[1-9][0-9]{0,8}$/.test(x) ? Number(x) : null)
+
+// Submissions
+app.get('/api/me', async (req, res) =>
+  res.json({ ...(await rpc('me', { owner: req.owner })), id: req.owner, admin: req.admin }),
 )
-app.get('/api/submissions/:id', async (req, res) => {
-  if (!/^[1-9][0-9]{0,9}$/.test(req.params.id) || Number(req.params.id) > 2147483647)
+app.put('/api/marks/:code', small, async (req, res) => {
+  const color = req.body?.color ?? null
+  if (!(await find(req.params.code)) && !guide.some((p) => p.code === req.params.code))
     return res.sendStatus(404)
-  const [row] = await rpc('history', { owner: req.owner, id: req.params.id })
+  if (![null, 'green', 'yellow', 'orange', 'red'].includes(color)) return res.sendStatus(400)
+  await rpc('mark', { owner: req.owner, problem: req.params.code, color })
+  res.json(true)
+})
+for (const op of ['status', 'history'])
+  app.get(op === 'status' ? '/api/status' : '/api/submissions', async (req, res) => {
+    const problem = typeof req.query.problem === 'string' ? req.query.problem : null
+    res.json(await rpc(op, { owner: req.owner, problem }))
+  })
+app.get('/api/submissions/:id', async (req, res) => {
+  const id = number(req.params.id)
+  const row = id && (await rpc('submission', { owner: req.owner, admin: req.admin, id }))
   if (!row) return res.sendStatus(404)
   res.json(row)
 })
 app.post(
   '/api/submissions',
-  rateLimit({
-    windowMs: 600000,
-    limit: 10,
-    keyGenerator: (req) => req.owner,
-    message: { error: 'Submission limit reached. Try again later.' },
-  }),
+  limit(20, 'Submission limit reached. Try again later.'),
+  small,
   async (req, res) => {
     if (!run) return res.status(503).json({ error: 'Judge not configured.' })
     const { problem, source } = req.body || {}
-    if (
-      !problems.some((p) => p.id === problem) ||
-      typeof source !== 'string' ||
-      !source.trim() ||
-      Buffer.byteLength(source) > 65536
-    )
-      return res.status(400).json({ error: 'Choose a nonempty C++ source up to 64 KiB.' })
+    if (typeof source !== 'string' || !source.trim() || Buffer.byteLength(source) > 65536)
+      return res.status(400).json({ error: 'Add C++ code up to 64 KB.' })
+    if (!(await find(problem))) return res.status(400).json({ error: 'Choose a problem.' })
     const row = await rpc('submit', { owner: req.owner, problem, source })
     if (!row) return res.status(429).json({ error: 'Wait for a pending submission to finish.' })
     res.status(202).json(row)
     work()
   },
 )
+
+// Workshop
+const desk = (req, extra) => ({ owner: req.owner, admin: req.admin, id: number(req.params.id), ...extra })
+const reply = (res, row) =>
+  !row ? res.sendStatus(404) : row.error ? res.status(409).json(row) : res.json(row)
+app.get('/api/workshop', async (req, res) => res.json(await rpc('desk', desk(req))))
+app.post('/api/workshop', limit(30, 'Too many new problems. Try again later.'), async (req, res) => {
+  const row = await rpc('create', { owner: req.owner, draft: blank() })
+  if (!row) return res.status(429).json({ error: 'You can have 30 unpublished problems.' })
+  res.status(201).json(row)
+})
+app.get('/api/workshop/:id', async (req, res) => reply(res, await rpc('get', desk(req))))
+app.put('/api/workshop/:id', large, async (req, res) => {
+  const old = await rpc('get', desk(req))
+  if (!old) return res.sendStatus(404)
+  let draft
+  try {
+    draft = clean(req.body.draft, old.draft)
+  } catch (e) {
+    return res.status(400).json({ error: e instanceof TypeError ? 'A field is missing.' : e.message })
+  }
+  reply(res, await rpc('save', desk(req, { draft, rev: req.body.rev })))
+})
+app.post('/api/workshop/:id/build', limit(30, 'Build limit reached. Try again later.'), async (req, res) => {
+  if (!run) return res.status(503).json({ error: 'Judge not configured.' })
+  reply(res, await rpc('build', desk(req)))
+  work()
+})
+app.post('/api/workshop/:id/review', async (req, res) => reply(res, await rpc('review', desk(req))))
+app.post('/api/workshop/:id/decide', small, async (req, res) => {
+  if (!req.admin) return res.sendStatus(403)
+  const { approve, rev, note } = req.body || {}
+  const p = await rpc('get', desk(req, { full: true }))
+  if (!p) return res.sendStatus(404)
+  if (approve && !p.tests) return res.status(409).json({ error: 'Build this version first.' })
+  const row = await rpc(
+    'decide',
+    desk(req, {
+      approve: !!approve,
+      rev,
+      note: String(note || '').slice(0, 2000),
+      live: approve ? open(p.draft, p.tests) : null,
+    }),
+  )
+  fresh = 0
+  reply(res, row)
+})
+
 app.use('/api', (req, res) => res.sendStatus(404))
-app.get(
-  ['/', '/problems', '/problem/:id', '/submissions', '/vscode', '/submit', '/status', '/profile'],
-  (req, res) => res.sendFile('index.html', { root: 'public' }),
+app.get('/{*path}', (req, res) =>
+  /\.\w+$/.test(req.path) ? res.sendStatus(404) : res.sendFile('index.html', { root: 'public' }),
 )
 app.use((err, req, res, next) => {
   console.error(err.message)
-  res.status(err.status || 500).json({ error: 'Unable to complete this request.' })
+  if (res.headersSent) return next(err)
+  res.status(err.status || 500).json({
+    error: err.status === 413 ? 'This is too large to save.' : 'Unable to complete this request.',
+  })
 })
+
+// Queue
 let busy = false,
-  retryAfter = 0
+  pause = 0
+async function submission() {
+  const row = await rpc('claim')
+  if (!row) return false
+  try {
+    const p = await find(row.problem)
+    const result = await judge(p.live, await tests(row.problem), row.source, run)
+    await rpc('finish', { id: row.id, ...result })
+  } catch (e) {
+    console.error('Judge', row.id, e.message)
+    await rpc('retry', { id: row.id })
+  }
+  return true
+}
+async function packages() {
+  const row = await rpc('claimBuild')
+  if (!row) return false
+  try {
+    await rpc('finishBuild', { id: row.id, rev: row.rev, ...(await build(row.draft, run)) })
+  } catch (e) {
+    console.error('Build', row.id, e.message)
+    await rpc('retryBuild', { id: row.id })
+  }
+  return true
+}
 async function work() {
-  if (busy || !run || !auth || Date.now() < retryAfter) return
+  if (busy || !run || !auth || Date.now() < pause) return
   busy = true
   try {
-    const row = await rpc('claim')
-    if (!row) return
-    const id = row.id
-    try {
-      const result = await judge(row.problem, row.source, run)
-      await rpc('finish', { id, ...result })
-    } catch (e) {
-      console.error('Judge', id, e.message)
-      await rpc('finish', { id, verdict: 'Judge error' })
-    }
+    while ((await submission()) || (!stale && (await packages())));
   } catch (e) {
-    retryAfter = Date.now() + 30000
+    pause = Date.now() + 30000
     console.error(e.message)
   } finally {
     busy = false
   }
 }
-if (run && auth) setInterval(work, 2500)
-app.listen(Number(env.PORT || 3000), production ? '0.0.0.0' : '127.0.0.1', () =>
-  console.log('WNBase Judge listening'),
-)
+app.listen(Number(env.PORT || 3000), production ? '0.0.0.0' : '127.0.0.1', async () => {
+  console.log('WNBase Judge listening')
+  await catalog()
+  if (run && auth) setInterval(work, 2500)
+})
