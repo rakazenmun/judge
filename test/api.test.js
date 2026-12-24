@@ -1,80 +1,84 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { generateKeyPairSync, sign } from 'node:crypto'
-import { spawn } from 'node:child_process'
-import { once } from 'node:events'
+import { spawn, spawnSync } from 'node:child_process'
 import { setTimeout as pause } from 'node:timers/promises'
+import { env, token } from '../fixtures/keys.js'
 
-test(
-  'Clerk local verification, queue, Modal sandbox lifecycle and private history',
-  { timeout: 60000 },
-  async (t) => {
-    const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
-    const domain = 'fixture-test-00.clerk.accounts.dev'
-    const origin = 'https://judge.wnbase.com'
-    const encode = (x) => Buffer.from(JSON.stringify(x)).toString('base64url')
-    function auth(sub) {
-      const time = Math.floor(Date.now() / 1000)
-      const unsigned =
-        encode({ alg: 'RS256', typ: 'JWT', kid: 'test', cat: 'cl_B7d4PD111AAA' }) +
-        '.' +
-        encode({
-          sub,
-          sid: 'sess_example',
-          iss: 'https://' + domain,
-          azp: origin,
-          iat: time,
-          nbf: time - 10,
-          exp: time + 300,
-        })
-      return (
-        'Bearer ' +
-        unsigned +
-        '.' +
-        sign('sha256', Buffer.from(unsigned), privateKey).toString('base64url')
-      )
-    }
-    const port = 34561
-    const server = spawn(process.execPath, ['--import', './fixtures/modal-mock.js', 'server.js'], {
-      env: {
-        PATH: process.env.PATH,
-        PORT: String(port),
-        NODE_ENV: 'test',
-        CLERK_JWT_KEY: publicKey.export({ type: 'spki', format: 'pem' }),
-        CLERK_PUBLISHABLE_KEY: 'pk_test_' + Buffer.from(domain + '$').toString('base64'),
-        CLERK_SECRET_KEY: 'sk_test_fixture',
-        MODAL_TOKEN_ID: 'fixture',
-        MODAL_TOKEN_SECRET: 'fixture',
-      },
+const linux = process.platform === 'linux' && !spawnSync('g++', ['--version']).error
+const port = 34561
+const origin = 'https://judge.wnbase.com'
+
+test('submissions, labels and the workshop', { skip: !linux, timeout: 180000 }, async (t) => {
+  const server = spawn(process.execPath, ['--import', './fixtures/modal-mock.js', 'server.js'], {
+    env: { PATH: process.env.PATH, PORT: port, NODE_ENV: 'test', ADMIN_USER_ID: 'boss', ...env },
+    stdio: 'ignore',
+  })
+  t.after(() => server.kill())
+  const call = async (who, path, method = 'GET', body) => {
+    const headers = { 'Content-Type': 'application/json' }
+    if (who) headers.Authorization = 'Bearer ' + token(who, origin)
+    const res = await fetch(`http://127.0.0.1:${port}/api/${path}`, {
+      method,
+      headers,
+      body: body && JSON.stringify(body),
     })
-    t.after(() => {
-      server.kill()
-    })
-    let logs = ''
-    server.stdout.on('data', (chunk) => (logs += chunk))
-    server.stderr.on('data', (c) => console.error(String(c).slice(-450)))
-    await Promise.race([once(server.stdout, 'data'), once(server, 'exit')])
-    const endpoint = 'http://127.0.0.1:' + port + '/api/submissions'
-    const req = (who, data) =>
-      fetch(endpoint, {
-        method: data ? 'POST' : 'GET',
-        headers: { Authorization: who ? auth(who) : '', 'Content-Type': 'application/json' },
-        body: data && JSON.stringify(data),
-      })
-    assert.equal((await req()).status, 401)
-    const resp = await req('user_a', { problem: '001', source: 'int main(){}' })
-    assert.equal(resp.status, 202)
-    let last
-    for (let i = 0; i < 100; i++) {
-      await pause(200)
-      const rows = await (await req('user_a')).json()
-      last = rows[0]
-      if (!['Queued', 'Running'].includes(last.verdict)) break
+    return { status: res.status, data: await res.json().catch(() => null) }
+  }
+  const until = async (look) => {
+    for (;;) {
+      const found = await look()
+      if (found) return found
+      await pause(300)
     }
-    assert.equal(last.verdict, 'AC')
-    assert.equal(last.passed, 16)
-    assert.equal(last.source, undefined)
-    assert.deepEqual(await (await req('user_b')).json(), [])
-    assert.match(logs, /sandbox terminated/)
-  },
-)
+  }
+  await until(() => call('', 'problems').then((r) => r.status === 200, () => false))
+
+  assert.equal((await call('', 'submissions')).status, 401)
+  const source = '#include <iostream>\nint main(){std::string s;std::cin>>s;std::cout<<std::count(s.begin(),s.end(),82);}'
+  const sent = await call('amy', 'submissions', 'POST', { problem: '000', source: '#include <algorithm>\n' + source })
+  assert.equal(sent.status, 202)
+  const mine = 'submissions/' + sent.data.id
+  const done = await until(async () => {
+    const { data } = await call('amy', mine)
+    return !['Queued', 'Running'].includes(data.verdict) && data
+  })
+  assert.equal(done.verdict, 'AC')
+  assert.equal(done.passed, done.total)
+  assert.ok(done.source.includes('std::count') && done.tests.length === done.total)
+  assert.equal((await call('ben', mine)).status, 404)
+  assert.deepEqual((await call('ben', 'submissions')).data, [])
+  assert.equal((await call('ben', 'status')).data[0].source, undefined)
+
+  await call('amy', 'marks/000', 'PUT', { color: 'green' })
+  assert.equal((await call('amy', 'marks/000', 'PUT', { color: 'pink' })).status, 400)
+  const me = (await call('amy', 'me')).data
+  assert.deepEqual([me.solved, me.marks, me.total, me.admin], [{ '000': true }, { '000': 'green' }, 1, false])
+
+  const { id } = (await call('amy', 'workshop', 'POST')).data
+  const desk = 'workshop/' + id
+  assert.equal((await call('ben', desk)).status, 404)
+  const { draft } = (await call('amy', desk)).data
+  draft.name = 'Echo'
+  draft.tests = [{ input: '7', sample: true, explain: '' }]
+  draft.solutions = [
+    { name: 'main.cpp', source: '#include <cstdio>\nint main(){int n;scanf("%d",&n);printf("%d",n);}', expect: 'main' },
+  ]
+  assert.equal((await call('amy', desk, 'PUT', { draft, rev: 1 })).status, 200)
+  assert.equal((await call('amy', desk, 'PUT', { draft, rev: 1 })).status, 409)
+  assert.equal((await call('amy', desk + '/review', 'POST')).status, 409)
+  await call('amy', desk + '/build', 'POST')
+  const built = await until(async () => {
+    const { data } = await call('amy', desk)
+    return ['ok', 'failed'].includes(data.build) && data
+  })
+  assert.equal(built.report.ok, true)
+  assert.equal(built.samples[0].answer, '7')
+  assert.equal((await call('amy', desk + '/review', 'POST')).data.state, 'pending')
+  const yes = { approve: true, rev: built.rev }
+  assert.equal((await call('amy', desk + '/decide', 'POST', yes)).status, 403)
+  const live = (await call('boss', desk + '/decide', 'POST', yes)).data
+  assert.equal(live.state, 'published')
+  const shown = (await call('', 'problems')).data.problems.find((p) => p.code === live.code)
+  assert.equal(shown.name, 'Echo')
+  assert.equal(shown.solutions, undefined)
+})

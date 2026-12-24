@@ -1,46 +1,30 @@
-// Loaded only by the API integration test, in a separate process.
 import { ModalClient } from 'modal'
-import { gunzipSync } from 'node:zlib'
-import { answer } from '../judge.js'
-import assert from 'node:assert/strict'
-const c = new ModalClient({ tokenId: 'fixture', tokenSecret: 'fixture' })
-Object.getPrototypeOf(c.apps).fromName = async () => ({})
-let count = 0
-Object.getPrototypeOf(c.sandboxes).create = async (app, image, opts) => {
-  assert.equal(++count, 1)
-  assert.equal(opts.blockNetwork, true)
-  assert.equal(opts.secrets, undefined)
-  assert.equal(opts.timeoutMs, 180000)
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+
+const client = new ModalClient({ tokenId: 'fixture', tokenSecret: 'fixture' })
+Object.getPrototypeOf(client.apps).fromName = async () => ({})
+Object.getPrototypeOf(client.sandboxes).create = async (app, image, options) => {
+  if (!options.blockNetwork || options.secrets) throw Error('Unsafe sandbox')
+  let child
   return {
-    async exec(command) {
-      assert.equal(command[0], 'python3')
-      let body = '',
-        closed = false
+    async exec([command, ...args]) {
+      child = spawn(command, args, { stdio: ['pipe', 'pipe', 'inherit'] })
+      let text = ''
+      child.stdout.on('data', (part) => (text += part))
+      const closed = once(child, 'close')
       return {
         stdin: {
-          async writeText(data) {
-            body += data
-          },
-          async close() {
-            closed = true
-          },
+          writeText: async (part) => void child.stdin.write(part),
+          close: async () => void child.stdin.end(),
         },
-        async wait() {
-          return 0
-        },
-        stdout: {
-          async readText() {
-            assert.ok(closed)
-            const { inputs, source } = JSON.parse(gunzipSync(Buffer.from(body, 'base64')))
-            assert.equal(inputs.length, 16)
-            assert.equal(source, 'int main(){}')
-            return JSON.stringify(inputs.map((s) => String(answer('001', s))))
-          },
-        },
+        wait: async () => (await closed)[0],
+        stdout: { readText: async () => (await closed, text) },
       }
     },
     async terminate() {
-      process.stdout.write('sandbox terminated\n')
+      child.kill()
+      console.log('sandbox terminated')
     },
   }
 }

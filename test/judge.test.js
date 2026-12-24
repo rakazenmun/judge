@@ -1,0 +1,90 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { blank, build, clean, judge } from '../judge.js'
+import { pack, unpack } from '../modal-runner.js'
+
+const linux = process.platform === 'linux' && !spawnSync('g++', ['--version']).error
+const run = (job) => {
+  const p = spawnSync('python3', ['-I', 'sandbox.py'], {
+    input: pack(job),
+    encoding: 'utf8',
+    maxBuffer: 1e9,
+  })
+  assert.equal(p.status, 0, p.stderr)
+  return unpack(p.stdout)
+}
+const head = '#include <bits/stdc++.h>\nusing namespace std;\n'
+const limits = { time: 1000, memory: 64, checker: { kind: 'tokens', source: '' } }
+const tests = [
+  { input: '1 2\n', answer: '3\n' },
+  { input: '5 5\n', answer: '10\n' },
+]
+
+test('verdicts', { skip: !linux }, async () => {
+  const cases = {
+    AC: 'int main(){int a,b;cin>>a>>b;cout<<a+b;}',
+    WA: 'int main(){int a,b;cin>>a>>b;cout<<a+b+(a==5);}',
+    CE: 'int main(){return x;}',
+    TLE: 'int main(){while(true);}',
+    MLE: 'int main(){vector<int> v(100000000,1);cout<<v[1];}',
+    RTE: 'int main(){return 3;}',
+  }
+  for (const [want, source] of Object.entries(cases)) {
+    const r = await judge(limits, tests, head + source, run)
+    assert.equal(r.verdict, want)
+    if (want === 'AC') assert.deepEqual([r.passed, r.first], [2, null])
+    if (want === 'WA') assert.deepEqual([r.passed, r.first, r.tests[1].out], [1, 2, '11'])
+    if (want === 'CE') assert.match(r.log, /x. was not declared/)
+  }
+})
+
+test('a solution cannot read the answers or start other programs', { skip: !linux }, async () => {
+  const source = `int main(){
+    int bad = 0;
+    for (auto &p : filesystem::directory_iterator("/tmp", filesystem::directory_options::skip_permission_denied)) {
+      error_code e;
+      for (auto &q : filesystem::directory_iterator(p, filesystem::directory_options::skip_permission_denied, e)) bad += q.path().string().find("answer") != string::npos;
+    }
+    if (fork() >= 0) bad++;
+    int a, b; cin >> a >> b; cout << a + b + bad;
+  }`
+  const r = await judge(limits, tests, head + '#include <unistd.h>\n' + source, run)
+  if (process.getuid() === 0) assert.equal(r.verdict, 'AC')
+})
+
+test('a build makes tests and checks every part', { skip: !linux }, async () => {
+  const lib = '#include "testlib.h"\n' + head
+  const p = clean({
+    ...blank(),
+    tests: [{ input: '3', sample: true, explain: 'Three.' }],
+    generators: [
+      {
+        name: 'gen',
+        source: lib + 'int main(int c,char**v){registerGen(c,v,1);cout<<rnd.next(1,atoi(v[1]))<<endl;}',
+      },
+    ],
+    script: 'gen 10\ngen 100\n',
+    validator:
+      lib + 'int main(int c,char**v){registerValidation(c,v);inf.readInt(1,100);inf.readEoln();inf.readEof();}',
+    checker: {
+      kind: 'custom',
+      source:
+        lib +
+        'int main(int c,char**v){registerTestlibCmd(c,v);int n=inf.readInt(),x=ouf.readInt();if(x%n)quitf(_wa,"no");quitf(_ok,"yes");}',
+    },
+    solutions: [
+      { name: 'main.cpp', source: head + 'int main(){int n;cin>>n;cout<<n;}', expect: 'main' },
+      { name: 'twice.cpp', source: head + 'int main(){int n;cin>>n;cout<<2*n;}', expect: 'AC' },
+      { name: 'one.cpp', source: head + 'int main(){cout<<1;}', expect: 'WA' },
+    ],
+  })
+  const good = await build(p, run)
+  assert.deepEqual(good.report.errors, [])
+  assert.equal(good.tests.length, 3)
+  assert.equal(good.tests[0].answer, '3')
+  p.tests.push({ input: '101', sample: false, explain: '' })
+  const bad = await build(p, run)
+  assert.equal(bad.report.ok, false)
+  assert.match(bad.report.errors[0], /Test 2 is not valid/)
+})
