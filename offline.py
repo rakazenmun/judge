@@ -10,6 +10,8 @@ ROOT = Path(__file__).resolve().parent
 ASSETS = ROOT/'public'
 HISTORY = ROOT/'offline'/'history.json'
 CASES = json.loads(gzip.decompress((ROOT/'offline'/'tests.gz').read_bytes()))
+FLIGHT=json.loads((ASSETS/'flight.js').read_text().splitlines()[0].split('=',1)[1])
+TASKS={p['id']:p for p in FLIGHT['tasks']}
 TOKEN = secrets.token_hex(32)
 LOCK = threading.Lock()
 os.environ['PATH'] += os.pathsep + '/opt/homebrew/bin' + os.pathsep + '/usr/local/bin'
@@ -40,7 +42,11 @@ def run_local(source, row):
             except subprocess.TimeoutExpired:
                 result='CE'
                 return
-            for idx,case in enumerate(CASES,1):
+            task=TASKS.get(row['problem'])
+            tests=CASES
+            if task:
+                tests=[(str(len(a))+(' '+str(k) if task['k'] else '')+'\n'+' '.join(map(str,a)),v) for (a,k),v in zip(FLIGHT['tests'],task['answers'])]
+            for idx,case in enumerate(tests,1):
                 status='AC'
                 with tempfile.TemporaryFile() as output:
                     proc=subprocess.Popen([exe],cwd=path,stdin=subprocess.PIPE,stdout=output,stderr=subprocess.DEVNULL,start_new_session=os.name!='nt')
@@ -49,7 +55,7 @@ def run_local(source, row):
                         output.seek(0)
                         if proc.returncode:
                             status='RTE'
-                        elif output.read(4096).strip()!=str(case[0].count('R') if row['problem']=='000' else case[int(row['problem'])]).encode() or output.read(1):
+                        elif output.read(4096).strip()!=str(case[1] if task else case[0].count('R') if row['problem']=='000' else case[int(row['problem'])]).encode() or output.read(1):
                             status='WA'
                     except subprocess.TimeoutExpired:
                         if os.name=='nt':
@@ -98,9 +104,9 @@ class Handler(BaseHTTPRequestHandler):
             with LOCK: return self.send(rows[:100])
         if p in ['/api/problems/000','/api/problems/001','/api/problems/002']:
             return self.send((ROOT/'offline'/(p[-3:]+'.json')).read_bytes())
-        if p in ['/','/problems','/profile','/status','/submit','/submissions','/vscode','/problem/000','/problem/001','/problem/002']:
+        if p in ['/problem/'+i for i in TASKS] or p in ['/','/problems','/profile','/status','/submit','/submissions','/vscode','/problem/000','/problem/001','/problem/002']:
             p='/index.html'
-        if p[1:] not in ['index.html','app.js','profile.js','problems.js','rating.json','style.css','mark.svg']:
+        if p[1:] not in ['index.html','flight.js','app.js','profile.js','problems.js','rating.json','style.css','mark.svg']:
             return self.send({},404)
         self.send((ASSETS/p[1:]).read_bytes(),mime='text/javascript' if p.endswith('.js') else mimetypes.guess_type(p)[0])
     def do_POST(self):
@@ -113,7 +119,7 @@ class Handler(BaseHTTPRequestHandler):
             job=json.loads(self.rfile.read(size))
             source=job['source']
             problem=job['problem']
-            if problem not in ['000','001','002'] or not isinstance(source,str) or not 0<len(source.encode())<=65536:raise ValueError()
+            if problem not in TASKS and problem not in ['000','001','002'] or not isinstance(source,str) or not 0<len(source.encode())<=65536:raise ValueError()
         except (ValueError,TypeError,KeyError):
             return self.send({},400)
         with LOCK:

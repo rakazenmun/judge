@@ -56,3 +56,6 @@ Run samples in VS Code with CPH. The VS Code tab includes a self-contained termi
 Visit /problem/000 and download main.cpp. In Submit code, Test checker offline runs a known output file through the same local checker. To test compilation, download wnjudge.py and run `python3 wnjudge.py main.cpp` in a folder containing both. Select main.cpp.wnresult for problem 000. Expect AC 16/16.
 
 A 401 from Supabase usually means the project URL and full secret key do not match. Verify those first. If /health/db returns a missing function error, run supabase.sql in that project. The public pages remain accessible while the database is unavailable. Set PUBLIC_ORIGIN to the site origin and verify the production Frontend API hostname in Clerk Domains.
+
+## Flight practice
+Problems 003–032 have estimated difficulty levels, a collapsible hint and a GNU C++23 solution. Their 16 fixed practice cases are identical online and offline. Click the first failing test number for input and expected output. For the hosted cached version download the updated wnjudge.py from Submit code, then run e.g. `python3 wnjudge.py main.cpp 003` and import the .wnresult. The local Python website also accepts direct .cpp uploads.

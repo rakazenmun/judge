@@ -1,3 +1,21 @@
+import { flightInputs } from './flight.js'
+function reveal(cell, id, index, output) {
+  const task = problems.find((p) => p.id === id)
+  if (!task?.rating || !Number.isInteger(index) || index < 1 || index > 16) return
+  const button = document.createElement('button')
+  button.className = 'link'
+  button.textContent = '#' + index
+  button.onclick = () => {
+    modal('Test ' + index + ' · ' + task.name, '<pre id="failing"></pre>')
+    $('failing').textContent =
+      'Input\n' +
+      flightInputs(task)[index - 1] +
+      '\nExpected\n' +
+      task.answers[index - 1] +
+      (output == null ? '' : '\nYour result\n' + output)
+  }
+  cell.replaceChildren(button)
+}
 import { profile, stats } from './profile.js'
 import { problems, companion, sampleSource } from './problems.js'
 const $ = (id) => document.getElementById(id)
@@ -56,13 +74,14 @@ function statement(p) {
  <div class="heading"><h1>${p.id}. ${p.name}</h1>
  <div class="limits">time limit per test: 2 seconds<br>memory limit per test: 256 megabytes<br>input: standard input<br>output: standard output</div></div>
  <article><p>${p.lines[0]}</p>
- <div class="figure" aria-label="Illustration of cows facing left and right">${[...p.samples[0][0]].map((x) => cow(x === 'L')).join('')}</div>
+ ${p.rating ? '' : `<div class="figure" aria-label="Illustration of cows facing left and right">${[...p.samples[0][0]].map((x) => cow(x === 'L')).join('')}</div>`}
  ${p.lines
    .slice(1)
    .map((t) => '<p>' + t + '</p>')
    .join('')}
- <h2>Input</h2><p>The only line contains a string of <i>n</i> characters (<i>1 ≤ n ≤ 10<sup>6</sup></i>). Each character is either <code>L</code> or <code>R</code>.</p>
- <h2>Output</h2><p>${p.output}</p></article>
+ <h2>Input</h2><p>${p.rating ? 'The first line contains ' + (p.k ? 'n and k (1 ≤ k ≤ n ≤ 10,000)' : 'n (1 ≤ n ≤ 10,000)') + '. The second line contains n integers a[1] through a[n], each between 1 and 100 inclusive. There is one test case.' : 'The only line contains a string of <i>n</i> characters (<i>1 ≤ n ≤ 10<sup>6</sup></i>). Each character is either <code>L</code> or <code>R</code>.'}</p>
+ <h2>Output</h2><p>${p.output || 'Print one integer, the answer described above.'}</p></article>
+ ${p.rating ? `<div class="study"><details><summary>Hint</summary><p>${p.hint}</p></details><details><summary>Solution · GNU C++23</summary><pre id="sol"></pre></details></div>` : ''}
  ${p.id === '000' ? '<p><a id="sampleCpp" download="main.cpp">Download main.cpp</a> · Expected offline verdict <b>AC 16/16</b></p><p>Open <a href="/submit?problem=000">Submit code</a> to test the checker or run the file in VS Code.</p>' : ''}
  <div class="pager"><a href="/problems">All problems</a><a href="/problem/${other.id}">${other.id}. ${other.name} →</a></div></div>
  <aside><section><h2>Submit solution</h2><div class="inner"><div class="row"><span>GNU C++23</span><a class="primary" style="text-decoration:none" href="/submit?problem=${p.id}">Submit code</a></div></div></section>
@@ -76,9 +95,9 @@ function list() {
   const query = new URLSearchParams(location.search).get('q')?.trim() || ''
   $('search').elements.q.value = query
   const found = problems.filter((p) =>
-    (p.id + ' ' + p.name).toLowerCase().includes(query.toLowerCase()),
+    (p.id + ' ' + p.name + ' ' + (p.rating || '')).toLowerCase().includes(query.toLowerCase()),
   )
-  return `<h1 class="page">Problemset</h1><div class="tablewrap"><table><thead><tr><th>#</th><th>Problem</th><th>Time</th><th>Memory</th><th>Status</th></tr></thead><tbody>${found.map((p) => `<tr><td>${p.id}</td><td><a href="/problem/${p.id}">${p.name}</a></td><td>2 s</td><td>256 MB</td><td id="p${p.id}">—</td></tr>`).join('')}</tbody></table></div>${found.length ? '' : '<p>No matching problems. <a href="/problems">Clear search</a></p>'}`
+  return `<h1 class="page">Problemset</h1><div class="tablewrap"><table><thead><tr><th>#</th><th>Problem</th><th>Est. rating</th><th>Memory</th><th>Status</th></tr></thead><tbody>${found.map((p) => `<tr><td>${p.id}</td><td><a href="/problem/${p.id}">${p.name}</a></td><td>${p.rating || '—'}</td><td>256 MB</td><td id="p${p.id}">—</td></tr>`).join('')}</tbody></table></div>${found.length ? '' : '<p>No matching problems. <a href="/problems">Clear search</a></p>'}`
 }
 function guide() {
   const id = new URLSearchParams(location.search).get('p')
@@ -121,6 +140,7 @@ else if (page === 'submit') {
   main.innerHTML = '<p>Problem not found. <a href="/problems">All problems</a></p>'
 else {
   main.innerHTML = statement(current)
+  if ($('sol')) $('sol').textContent = current.solution
   if ($('sampleCpp'))
     $('sampleCpp').href = URL.createObjectURL(new Blob([sampleSource], { type: 'text/plain' }))
   $('send').onclick = async () => {
@@ -213,6 +233,9 @@ function renderHistory() {
       return `<tr><td>${r.id}</td>${full ? '<td>' + new Date(r.created).toLocaleString() + '</td><td><a href="/problem/' + r.problem + '">' + name(r.problem) + '</a></td><td>GNU C++23</td>' : ''}<td class="${pending ? 'pending' : r.verdict === 'AC' ? 'good' : 'bad'}">${r.verdict}${pending && r.done ? ' ' + r.done + '/' + r.total : ''}</td><td>${r.total && r.verdict !== 'CE' ? r.passed + '/' + r.total : '—'}</td><td>${r.first || '—'}</td></tr>`
     })
     .join('')}</tbody></table></div>`
+  box
+    .querySelectorAll('tbody tr')
+    .forEach((tr, i) => reveal(tr.lastElementChild, rows[i].problem, rows[i].first))
 }
 async function api(data) {
   const token = config.local ? config.token : await window.Clerk.session.getToken()
@@ -284,6 +307,13 @@ function practicePanel() {
     const saved = JSON.parse(localStorage.getItem(key))
     if (Array.isArray(saved)) rows = saved.filter((r) => r && problems.some((p) => p.id === r.id))
   } catch {}
+  for (const r of rows) {
+    const cell = $('p' + r.id)
+    if (cell && cell.textContent === '—')
+      cell.textContent = rows.some((x) => x.id === r.id && x.verdict === 'AC')
+        ? 'Solved offline'
+        : 'Attempted'
+  }
   function show() {
     if (!['submit', 'submissions', 'status'].includes(page)) return
     let box = $('practiceRows')
@@ -306,6 +336,7 @@ function practicePanel() {
         r.first || '—',
       ])
         line.insertCell().textContent = field
+      reveal(line.cells[4], r.id, r.first, r.output)
       line.cells[2].className = r.verdict === 'AC' ? 'good' : 'bad'
     }
   }
@@ -316,13 +347,18 @@ function practicePanel() {
   el.innerHTML = `<h2>Offline judge · 16 tests</h2><div class="inner">
     <p><a href="/problem/000">000. Count Right</a> · <button class="link" type="button" id="smoke" disabled>Test checker offline</button></p>
     <p><a id="runner" download="wnjudge.py">Download wnjudge.py</a> once into your VS Code folder. Requires Python 3 and GNU g++ with C++23. Only run your own trusted code. This runs on your computer without a sandbox.</p>
-    <p>In the terminal, replace main.cpp with your filename.</p>
-    <pre>python3 wnjudge.py main.cpp</pre>
+    <p>Download the updated runner for problems 003–032. Replace main.cpp with your filename and keep the problem number.</p>
+    <pre id="command"></pre>
     <p>Choose the problem above, then open the <code>.wnresult</code> file created beside your source. The browser checks it locally. Practice verdicts stay on this device.</p>
     <label for="checkResult">Check offline result</label><input id="checkResult" type="file" accept=".wnresult">
     <p role="status" id="checked"></p></div>`
   document.querySelector('.upload').after(el)
   const checked = $('checked')
+  const updateCommand = () => {
+    $('command').textContent = 'python3 wnjudge.py main.cpp ' + $('pick').value
+  }
+  $('pick').addEventListener('change', updateCommand)
+  updateCommand()
   fetch('/practice.json')
     .then((r) => r.json())
     .then((pack) => {
@@ -331,6 +367,7 @@ function practicePanel() {
       $('smoke').disabled = false
       $('smoke').onclick = async () => {
         $('pick').value = '000'
+        updateCommand()
         await check(
           new Blob([JSON.stringify({ version: pack.version, results: pack.sample })]),
           true,
@@ -349,6 +386,10 @@ function practicePanel() {
           const data = JSON.parse(await file.text())
           if (data.version !== pack.version) {
             checked.textContent = 'Download the current runner and rerun your file.'
+            return
+          }
+          if ((data.problem && data.problem !== id) || (!data.problem && pack.types[id])) {
+            checked.textContent = 'Problem mismatch. Run the command shown above for ' + id + '.'
             return
           }
           const actual = data.results,
@@ -386,7 +427,29 @@ function practicePanel() {
             checked.append(' · Checker test only. Use main.cpp to verify your compiler.')
             return
           }
-          rows.unshift({ id, at: Date.now(), verdict, passed, first })
+          if (first && pack.types[id]) {
+            const d = document.createElement('details'),
+              summary = document.createElement('summary'),
+              pre = document.createElement('pre')
+            summary.textContent = 'Reveal first failing test'
+            pre.textContent =
+              'Input\n' +
+              pack.groups[pack.types[id]][first - 1] +
+              '\nExpected\n' +
+              expected[first - 1] +
+              '\nYour result\n' +
+              actual[first - 1]
+            d.append(summary, pre)
+            checked.append(d)
+          }
+          rows.unshift({
+            id,
+            at: Date.now(),
+            verdict,
+            passed,
+            first,
+            output: first ? actual[first - 1] : null,
+          })
           rows = rows.slice(0, 100)
           show()
           try {
@@ -420,7 +483,7 @@ function connection() {
     retry.textContent = 'Reconnect'
     network.append(retry)
   } else if (ready) {
-    network.textContent = '✓ Ready offline · All 3 problems saved · 16 tests each'
+    network.textContent = '✓ Ready offline · 33 problems saved · Hints, solutions and tests ready'
   }
   if ($('submit')) {
     $('submit').textContent = offline ? 'Save draft on device' : 'Submit'
@@ -479,6 +542,7 @@ function drafts() {
         return
       }
       $('pick').value = p.id
+      $('pick').dispatchEvent(new Event('change'))
       const files = new DataTransfer()
       files.items.add(new File([draft.source], draft.name, { type: 'text/plain' }))
       $('file').files = files.files

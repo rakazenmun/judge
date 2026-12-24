@@ -1,3 +1,4 @@
+import {flight} from './flight.js'
 export const problems = [
   {
     id: '001',
@@ -51,6 +52,7 @@ export const problems = [
       ['RRR', 3],
     ],
   },
+  ...flight.tasks,
 ]
 export const sampleSource = `#include <iostream>
 #include <string>

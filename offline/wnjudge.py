@@ -28,11 +28,11 @@ def run(exe, folder, data):
         if len(raw) > 4096:
             return 'WA'
         text = raw.strip()
-        return int(text) if text.isdigit() and len(text) <= 8 and str(int(text)).encode() == text else 'WA'
+        return int(text) if text.isdigit() and len(text) <= 10 and str(int(text)).encode() == text else 'WA'
 
 def main():
-    if len(sys.argv) != 2:
-        sys.exit('Usage: python3 wnjudge.py main.cpp')
+    if len(sys.argv) not in (2,3):
+        sys.exit('Usage: python3 wnjudge.py main.cpp 003')
     src = Path(sys.argv[1]).resolve()
     if not src.is_file() or src.suffix not in ('.cpp','.cc','.cxx'):
         sys.exit('Choose your own C++ source file.')
@@ -40,7 +40,11 @@ def main():
     compiler = os.environ.get('CXX') or next((shutil.which('g++-'+str(i)) for i in range(20,10,-1) if shutil.which('g++-'+str(i))), None) or shutil.which('g++')
     if not compiler:
         sys.exit('Install GNU g++ or set CXX to your compiler.')
-    inputs = json.loads(gzip.decompress(base64.b64decode(PACK)))
+    pack = json.loads(gzip.decompress(base64.b64decode(PACK)))
+    problem = sys.argv[2].zfill(3) if len(sys.argv)==3 else None
+    if problem and problem not in pack['types'] and problem not in ['000','001','002']:
+        sys.exit('Unknown problem number')
+    inputs = pack[pack['types'].get(problem,'cows')]
     with tempfile.TemporaryDirectory() as folder:
         exe = str(Path(folder) / ('solution.exe' if os.name == 'nt' else 'solution'))
         try:
@@ -50,7 +54,7 @@ def main():
             compiled = False
         results = [run(exe,folder,s) for s in inputs] if compiled else ['CE']
     target = src.with_suffix(src.suffix+'.wnresult')
-    target.write_text(json.dumps(dict(version=VERSION,results=results)),encoding='utf8')
+    target.write_text(json.dumps(dict(version=VERSION,results=results,problem=problem)),encoding='utf8')
     print('Open Submit code → Check offline result and choose',target)
 
 if __name__ == '__main__':

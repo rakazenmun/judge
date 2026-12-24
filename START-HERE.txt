@@ -10,7 +10,7 @@ are already installed. On Mac use Homebrew GCC for bits/stdc++.h. If needed,
 run CXX=g++-15 python3 offline.py with your actual compiler name.
 Use the same compiler as VS Code. If CPH is unavailable the upload still works.
 
-All three problems, local samples, 16 judge tests per problem, and a dated rakazen
+All 33 problems, local samples, 16 judge tests per problem, and a dated rakazen
 rating history are included. Send to CPH requires the installed VS Code extension
 and a folder open on this computer. Use the VS Code tab for a terminal fallback.
 

@@ -1,6 +1,10 @@
+import { flight, flightInputs } from './public/flight.js'
 import { randomBytes } from 'node:crypto'
 
 export function answer(id, s) {
+  const task = flight.tasks.find((p) => p.id === id)
+  if (task)
+    return task.samples.find(([x]) => x === s)?.[1] ?? task.answers[flightInputs(task).indexOf(s)]
   if (id === '000') return s.split('R').length - 1
   if (id === '002') {
     let t = 0,
@@ -46,7 +50,9 @@ export function cases() {
     'L'.repeat(999998) + 'RL',
   ]
 }
-export async function judge(id, source, run, inputs = cases()) {
+export async function judge(id, source, run, inputs) {
+  const task = flight.tasks.find((p) => p.id === id)
+  inputs ??= task ? flightInputs(task) : cases()
   const results = await run(source, inputs)
   const total = inputs.length
   if (!Array.isArray(results)) throw Error('Invalid sandbox response')
@@ -57,9 +63,9 @@ export async function judge(id, source, run, inputs = cases()) {
     first = null,
     verdict = 'AC'
   for (const [i, value] of results.entries()) {
-    if (typeof value !== 'string' || !/^(?:[0-9]{1,8}|WA|TLE|RTE)$/.test(value))
+    if (typeof value !== 'string' || !/^(?:[0-9]{1,10}|WA|TLE|RTE)$/.test(value))
       throw Error('Invalid sandbox output')
-    if (value === String(answer(id, inputs[i]))) passed++
+    if (value === String(task ? task.answers[i] : answer(id, inputs[i]))) passed++
     else if (first === null) {
       first = i + 1
       verdict = ['TLE', 'RTE'].includes(value) ? value : 'WA'

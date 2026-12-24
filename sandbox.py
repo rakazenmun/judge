@@ -55,7 +55,7 @@ def run_case(executable, data):
             out.seek(0)
             raw = out.read(4097)
             text = raw.strip()
-            if len(raw) > 4096 or not text.isdigit() or len(text) > 8:
+            if len(raw) > 4096 or not text.isdigit() or len(text) > 10:
                 return "WA"
             return text.decode("ascii")
 

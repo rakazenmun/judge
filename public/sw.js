@@ -1,8 +1,9 @@
 // Bump this version whenever a cached asset changes.
-const version = 'wnbase-public-v3'
+const version = 'wnbase-public-flight-v4'
 const assets = [
   '/index.html',
   '/app.js',
+  '/flight.js',
   '/profile.js',
   '/problems.js',
   '/style.css',
@@ -12,6 +13,7 @@ const assets = [
 ]
 const pages = [
   '/',
+  ...Array.from({ length: 30 }, (_, i) => '/problem/' + String(i + 3).padStart(3, '0')),
   '/problem/000',
   '/problem/001',
   '/problem/002',

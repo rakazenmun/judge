@@ -601,3 +601,30 @@ dialog input {
 #practice input {
   max-width: 100%;
 }
+.study details,
+#checked details {
+  margin: 12px 0;
+  border: 1px solid #ccd4df;
+  border-radius: 4px;
+  padding: 10px;
+  color: #20242a;
+}
+summary {
+  cursor: pointer;
+  color: #17478b;
+  font-weight: bold;
+}
+.study pre,
+#checked pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  max-height: 420px;
+  overflow: auto;
+}
+#failing {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 55vh;
+  overflow: auto;
+}
