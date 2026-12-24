@@ -587,3 +587,17 @@ dialog input {
 #drafts p {
   font-size: 14px;
 }
+#practice,
+#practiceRows {
+  margin: 18px 0;
+  max-width: 680px;
+  overflow-wrap: anywhere;
+}
+#practice pre {
+  background: #f3f5f8;
+  padding: 10px;
+  white-space: pre-wrap;
+}
+#practice input {
+  max-width: 100%;
+}

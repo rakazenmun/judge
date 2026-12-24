@@ -1,5 +1,5 @@
 // Bump this version whenever a cached asset changes.
-const version = 'wnbase-public-v1'
+const version = 'wnbase-public-v2'
 const assets = [
   '/index.html',
   '/app.js',
@@ -7,6 +7,7 @@ const assets = [
   '/problems.js',
   '/style.css',
   '/rating.json',
+  '/practice.json',
   '/mark.svg',
 ]
 const pages = [

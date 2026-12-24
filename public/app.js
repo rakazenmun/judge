@@ -265,6 +265,117 @@ function script(src, key) {
     document.head.append(s)
   })
 }
+function practicePanel() {
+  const key = 'wnbase.localResults'
+  let rows = []
+  try {
+    const saved = JSON.parse(localStorage.getItem(key))
+    if (Array.isArray(saved)) rows = saved.filter((r) => r && problems.some((p) => p.id === r.id))
+  } catch {}
+  function show() {
+    if (!['submit', 'submissions', 'status'].includes(page)) return
+    let box = $('practiceRows')
+    if (!box) {
+      box = document.createElement('section')
+      box.id = 'practiceRows'
+      main.append(box)
+    }
+    box.replaceChildren()
+    if (!rows.length) return
+    box.innerHTML =
+      '<h2>Offline results · This device</h2><div class="tablewrap"><table><thead><tr><th>When</th><th>Problem</th><th>Verdict</th><th>Passed</th><th>First fail</th></tr></thead><tbody></tbody></table></div>'
+    for (const r of rows) {
+      const line = box.querySelector('tbody').insertRow()
+      for (const field of [
+        new Date(r.at).toLocaleString(),
+        name(r.id),
+        r.verdict,
+        r.passed + '/16',
+        r.first || '—',
+      ])
+        line.insertCell().textContent = field
+      line.cells[2].className = r.verdict === 'AC' ? 'good' : 'bad'
+    }
+  }
+  show()
+  if (page !== 'submit') return
+  const el = document.createElement('section')
+  el.id = 'practice'
+  el.innerHTML = `<h2>Offline judge · 16 tests</h2><div class="inner">
+    <p><a id="runner" download="wnjudge.py">Download wnjudge.py</a> once into your VS Code folder. Requires Python 3 and GNU g++ with C++23. Only run your own trusted code. This runs on your computer without a sandbox.</p>
+    <p>In the terminal, replace main.cpp with your filename.</p>
+    <pre>python3 wnjudge.py main.cpp</pre>
+    <p>Choose the problem above, then open the <code>.wnresult</code> file created beside your source. The browser checks it locally. Practice verdicts stay on this device.</p>
+    <label for="checkResult">Check offline result</label><input id="checkResult" type="file" accept=".wnresult">
+    <p role="status" id="checked"></p></div>`
+  document.querySelector('.upload').after(el)
+  const checked = $('checked')
+  fetch('/practice.json')
+    .then((r) => r.json())
+    .then((pack) => {
+      const url = URL.createObjectURL(new Blob([pack.runner], { type: 'application/octet-stream' }))
+      $('runner').href = url
+      $('checkResult').onchange = async (e) => {
+        const file = e.target.files[0]
+        if (!file) return
+        e.target.value = ''
+        const id = $('pick').value
+        try {
+          if (file.size > 4096) throw Error()
+          const data = JSON.parse(await file.text())
+          if (data.version !== pack.version) {
+            checked.textContent = 'Download the current runner and rerun your file.'
+            return
+          }
+          const actual = data.results,
+            expected = pack.answers[id]
+          if (!Array.isArray(actual)) throw Error()
+          const ce = actual.length === 1 && actual[0] === 'CE'
+          if (
+            !ce &&
+            (actual.length !== expected.length ||
+              actual.some((x) => !Number.isInteger(x) && !['RTE', 'TLE', 'WA'].includes(x)))
+          )
+            throw Error()
+          let passed = 0,
+            first = null,
+            verdict = ce ? 'CE' : 'AC'
+          if (!ce)
+            actual.forEach((x, i) => {
+              if (x === expected[i]) passed++
+              else if (!first) {
+                first = i + 1
+                verdict = typeof x === 'string' ? x : 'WA'
+              }
+            })
+          checked.className = verdict === 'AC' ? 'good' : 'bad'
+          checked.textContent =
+            name(id) +
+            ' · ' +
+            verdict +
+            ' · ' +
+            passed +
+            '/' +
+            expected.length +
+            (first ? ' · First fail #' + first : '')
+          rows.unshift({ id, at: Date.now(), verdict, passed, first })
+          rows = rows.slice(0, 100)
+          show()
+          try {
+            localStorage.setItem(key, JSON.stringify(rows))
+          } catch {
+            checked.append(' · Could not save history')
+          }
+        } catch {
+          checked.textContent = 'Choose a valid .wnresult from wnjudge.py.'
+        }
+      }
+    })
+    .catch(() => {
+      checked.textContent = 'Test pack unavailable. Reload once online.'
+    })
+}
+
 const network = document.createElement('div')
 network.id = 'network'
 network.setAttribute('role', 'status')
@@ -275,13 +386,13 @@ function connection() {
   offline = !navigator.onLine || !!config.disconnected
   network.replaceChildren()
   if (offline) {
-    network.append('Offline practice · Run samples in VS Code. Sign-in and judging need internet. ')
+    network.append('Offline practice · Use Submit code for local judging. ')
     const retry = document.createElement('a')
     retry.href = location.href
     retry.textContent = 'Reconnect'
     network.append(retry)
   } else if (ready) {
-    network.textContent = '✓ Ready offline · Both problems and samples saved in this browser'
+    network.textContent = '✓ Ready offline · Both problems, samples and 16 judge tests saved'
   }
   if ($('submit')) {
     $('submit').textContent = offline ? 'Save draft on device' : 'Submit'
@@ -400,6 +511,7 @@ async function init() {
     config = { disconnected: true }
   }
   if (!config.local) {
+    practicePanel()
     drafts()
     connection()
     addEventListener('offline', () => {

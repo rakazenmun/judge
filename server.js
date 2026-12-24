@@ -1,8 +1,9 @@
+import { practice } from './practice.js'
 import express from 'express'
 import helmet from 'helmet'
 import { rateLimit } from 'express-rate-limit'
 import { clerkMiddleware, getAuth } from '@clerk/express'
-import pg from 'pg'
+import { storage } from './storage.js'
 import { problems, companion } from './public/problems.js'
 import { judge, runner } from './judge.js'
 
@@ -11,17 +12,9 @@ const env = process.env,
 const origin = env.PUBLIC_ORIGIN || 'https://judge.wnbase.com'
 const auth = !!(env.CLERK_PUBLISHABLE_KEY && env.CLERK_SECRET_KEY)
 const run = runner(env)
-if (production && (!auth || !run || !env.DATABASE_URL || !env.JUDGE0_URL.startsWith('https://')))
-  throw Error('Configure Clerk, DATABASE_URL and HTTPS Judge0. See README.')
-const db = env.DATABASE_URL
-  ? new pg.Pool({ connectionString: env.DATABASE_URL, max: 4 })
-  : new (await import('@electric-sql/pglite')).PGlite()
-const q = async (sql, args = []) => (await db.query(sql, args)).rows
-await q(`CREATE TABLE IF NOT EXISTS wn_submissions (
- id serial PRIMARY KEY, owner text NOT NULL, problem text NOT NULL, source text,
- verdict text NOT NULL DEFAULT 'Queued', passed int DEFAULT 0, total int, done int DEFAULT 0,
- first int, created timestamptz DEFAULT now(), started timestamptz)`)
-await q('CREATE INDEX IF NOT EXISTS wn_history ON wn_submissions(owner,id DESC)')
+if (production && (!auth || !run || !env.JUDGE0_URL.startsWith('https://')))
+  throw Error('Configure Clerk and HTTPS Judge0. See README.')
+const rpc = await storage(env, production)
 const app = express()
 app.set('trust proxy', 1)
 app.use(
@@ -31,8 +24,9 @@ app.use(
   }),
 )
 app.use(express.static('public', { index: false }))
+app.get('/practice.json', (req, res) => res.json(practice))
 app.get('/health', async (req, res) => {
-  await q('SELECT 1')
+  await rpc('health')
   res.send('ok')
 })
 app.get('/api/config', (req, res) =>
@@ -57,23 +51,14 @@ app.use('/api', express.json({ limit: '256kb' }), async (req, res, next) => {
     next()
   })
 })
-const columns = 'id,problem,verdict,passed,total,done,first,created'
-app.get('/api/status', async (req, res) =>
-  res.json(await q('SELECT ' + columns + ' FROM wn_submissions ORDER BY id DESC LIMIT 100')),
-)
+app.get('/api/status', async (req, res) => res.json(await rpc('status')))
 app.get('/api/submissions', async (req, res) =>
-  res.json(
-    await q(
-      'SELECT ' + columns + ' FROM wn_submissions WHERE owner=$1 ORDER BY id DESC LIMIT 100',
-      [req.owner],
-    ),
-  ),
+  res.json(await rpc('history', { owner: req.owner })),
 )
 app.get('/api/submissions/:id', async (req, res) => {
-  const [row] = await q('SELECT ' + columns + ' FROM wn_submissions WHERE owner=$1 AND id=$2', [
-    req.owner,
-    req.params.id,
-  ])
+  if (!/^[1-9][0-9]{0,9}$/.test(req.params.id) || Number(req.params.id) > 2147483647)
+    return res.sendStatus(404)
+  const [row] = await rpc('history', { owner: req.owner, id: req.params.id })
   if (!row) return res.sendStatus(404)
   res.json(row)
 })
@@ -95,10 +80,7 @@ app.post(
       Buffer.byteLength(source) > 65536
     )
       return res.status(400).json({ error: 'Choose a nonempty C++ source up to 64 KiB.' })
-    const [row] = await q(
-      "INSERT INTO wn_submissions(owner,problem,source) SELECT $1,$2,$3 WHERE (SELECT count(*) FROM wn_submissions WHERE owner=$1 AND verdict IN ('Queued','Running'))<2 RETURNING id",
-      [req.owner, problem, source],
-    )
+    const row = await rpc('submit', { owner: req.owner, problem, source })
     if (!row) return res.status(429).json({ error: 'Wait for a pending submission to finish.' })
     res.status(202).json(row)
     work()
@@ -118,30 +100,15 @@ async function work() {
   if (busy || !run || !auth) return
   busy = true
   try {
-    await q(
-      "UPDATE wn_submissions SET verdict='Judge error',source=NULL WHERE verdict='Running' AND started<now()-interval '35 minutes'",
-    )
-    const [row] = await q(
-      "UPDATE wn_submissions SET verdict='Running',started=now() WHERE id=(SELECT id FROM wn_submissions WHERE verdict='Queued' ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING id,problem,source",
-    )
+    const row = await rpc('claim')
     if (!row) return
+    const id = row.id
     try {
-      const r = await judge(row.problem, row.source, run, (p) =>
-        q('UPDATE wn_submissions SET passed=$2,first=$3,total=$4,done=$5 WHERE id=$1', [
-          row.id,
-          p.passed,
-          p.first,
-          p.total,
-          p.done,
-        ]),
-      )
-      await q(
-        'UPDATE wn_submissions SET verdict=$2,passed=$3,total=$4,first=$5,source=NULL WHERE id=$1',
-        [row.id, r.verdict, r.passed, r.total, r.first],
-      )
+      const result = await judge(row.problem, row.source, run, (p) => rpc('progress', { id, ...p }))
+      await rpc('finish', { id, ...result })
     } catch (e) {
-      console.error('Judge', row.id, e.message)
-      await q("UPDATE wn_submissions SET verdict='Judge error',source=NULL WHERE id=$1", [row.id])
+      console.error('Judge', id, e.message)
+      await rpc('finish', { id, verdict: 'Judge error' })
     }
   } catch (e) {
     console.error(e.message)
