@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: wnbase-judge
+    runtime: node
+    plan: free
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /health
+    domains:
+      - judge.wnbase.com
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: NODE_ENV
+        value: production
+      - key: PUBLIC_ORIGIN
+        value: https://judge.wnbase.com
+      - key: DATABASE_URL
+        sync: false
+      - key: CLERK_PUBLISHABLE_KEY
+        sync: false
+      - key: CLERK_SECRET_KEY
+        sync: false
+      - key: JUDGE0_URL
+        sync: false
+      - key: JUDGE0_LANGUAGE_ID
+        sync: false
+      - key: JUDGE0_TOKEN
+        sync: false

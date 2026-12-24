@@ -1,0 +1,304 @@
+import { profile, stats } from './profile.js'
+import { problems, companion } from './problems.js'
+const $ = (id) => document.getElementById(id)
+const route = location.pathname,
+  page = route.split('/')[1]
+const current =
+  page === 'problem' ? problems.find((p) => p.id === route.split('/')[2]) : problems[0]
+const name = (id) => problems.find((p) => p.id === id)?.name || 'Archived'
+const main = $('main')
+const selected =
+  new URLSearchParams(location.search).get('problem') || sessionStorage.getItem('lastProblem')
+if (page === 'problem' && current) sessionStorage.setItem('lastProblem', current.id)
+if (['', 'problem'].includes(page) && current)
+  document.querySelector('nav a[href="/submit"]').href = '/submit?problem=' + current.id
+let config = {},
+  user = null,
+  historyRows = [],
+  loaded = false,
+  timer
+const message = (s = '') => {
+  $('notice').textContent = s
+  $('notice').hidden = !s
+}
+function modal(title, body) {
+  $('modalTitle').textContent = title
+  $('modalText').innerHTML = body
+  document.querySelector('dialog').showModal()
+}
+$('close').onclick = () => document.querySelector('dialog').close()
+document
+  .querySelectorAll('nav a')
+  .forEach((a) =>
+    a.classList.toggle(
+      'active',
+      a.pathname === (['', 'problem'].includes(page) ? '/problems' : route),
+    ),
+  )
+$('search').action = '/problems'
+function cow(flip) {
+  return `<div><svg viewBox="0 0 36 24" aria-hidden="true" shape-rendering="crispEdges">
+ <g transform="${flip ? 'translate(36 0) scale(-1 1)' : ''}" fill="#243147">
+ <path d="M2 7h3V5h18v2h4v10h-2v5h-3v-4H11v4H8v-5H5V9H3v5H1v-4h1z"/>
+ <path fill="#fff" d="M6 7h17v2h2v7H7V9H6z"/>
+ <path d="M8 7h6v4h-2v2H8zm8 6h5v4h-5zm-3 4h2v4h-2zm6 0h2v4h-2z"/>
+ <path d="M20 5h2V2h2v2h5V2h2v3h4v3h-3v7H22V8h-3V5z"/>
+ <path fill="#fff" d="M23 6h7v5h-7z"/>
+ <path d="M23 7h2v2h-2zm6 0h2v2h-2z"/>
+ <path fill="#edb19e" d="M24 11h8v3h-8z"/><path d="M26 12h1v1h-1zm4 0h1v1h-1z"/>
+ </g></svg>${flip ? 'L' : 'R'}</div>`
+}
+function statement(p) {
+  const other = problems.find((x) => x !== p)
+  document.title = p.id + '. ' + p.name + ' – WNBase Judge'
+  return `<div class="layout"><div><div class="tabs"><a class="selected" href="/problem/${p.id}">Statement</a><a href="/submit?problem=${p.id}">Submit code</a><a href="/submissions?problem=${p.id}">My submissions</a></div>
+ <div class="heading"><h1>${p.id}. ${p.name}</h1>
+ <div class="limits">time limit per test: 2 seconds<br>memory limit per test: 256 megabytes<br>input: standard input<br>output: standard output</div></div>
+ <article><p>${p.lines[0]}</p>
+ <div class="figure" aria-label="Illustration of cows facing left and right">${[...(p.id === '001' ? 'RRLLRR' : 'RRRLL')].map((x) => cow(x === 'L')).join('')}</div>
+ ${p.lines
+   .slice(1)
+   .map((t) => '<p>' + t + '</p>')
+   .join('')}
+ <h2>Input</h2><p>The only line contains a string of <i>n</i> characters (<i>1 ≤ n ≤ 10<sup>6</sup></i>). Each character is either <code>L</code> or <code>R</code>.</p>
+ <h2>Output</h2><p>${p.output}</p></article>
+ <div class="pager"><a href="/problems">All problems</a><a href="/problem/${other.id}">${other.id}. ${other.name} →</a></div></div>
+ <aside><section><h2>Submit solution</h2><div class="inner"><div class="row"><span>GNU C++23</span><a class="primary" style="text-decoration:none" href="/submit?problem=${p.id}">Submit code</a></div></div></section>
+ <section><h2>Local testing</h2><div class="inner"><p>Run the ${p.samples.length} samples in VS Code with Competitive Programming Helper.</p>
+ <div class="row"><button class="secondary" id="send">Send to CPH</button><a href="/vscode?p=${p.id}">Setup</a></div>
+ <div id="delivery" role="status"></div></div></section>
+ <section><h2>My submissions</h2><div id="recent"></div></section>
+ </aside></div>`
+}
+function list() {
+  const query = new URLSearchParams(location.search).get('q')?.trim() || ''
+  $('search').elements.q.value = query
+  const found = problems.filter((p) =>
+    (p.id + ' ' + p.name).toLowerCase().includes(query.toLowerCase()),
+  )
+  return `<h1 class="page">Problemset</h1><div class="tablewrap"><table><thead><tr><th>#</th><th>Problem</th><th>Time</th><th>Memory</th><th>Status</th></tr></thead><tbody>${found.map((p) => `<tr><td>${p.id}</td><td><a href="/problem/${p.id}">${p.name}</a></td><td>2 s</td><td>256 MB</td><td id="p${p.id}">—</td></tr>`).join('')}</tbody></table></div>${found.length ? '' : '<p>No matching problems. <a href="/problems">Clear search</a></p>'}`
+}
+function guide() {
+  const id = new URLSearchParams(location.search).get('p')
+  const p = problems.find((x) => x.id === id) || problems[0]
+  return `<div class="guide"><h1 class="page">Local testing with VS Code</h1>
+ <h2>1. Open a working folder</h2><p>Install <a href="https://marketplace.visualstudio.com/items?itemName=DivyanshuAgrawal.competitive-programming-helper">Competitive Programming Helper</a> in desktop VS Code. Open a folder, set C++ as the default language and open the CPH view. Keep VS Code running on this computer.</p>
+ <h2>2. Send the samples</h2><p>On <a href="/problem/${p.id}">${p.name}</a>, select <b>Send to CPH</b>. Allow local network access if asked. The browser sends the problem and its public tests to <code>127.0.0.1:27121</code>. Check that VS Code opens your source file with ${p.samples.length} tests.</p>
+ <h2>3. Run and submit</h2><p>Use CPH’s Run Testcases command. Save your C++ file, then upload it on the problem page. Hidden tests stay on the judge.</p>
+ <h2>If your browser blocks the import</h2><p>With VS Code open, run this in a terminal on macOS or Linux. It sends the same public samples to your local CPH listener.</p>
+ <pre style="white-space:pre-wrap;overflow-wrap:anywhere;background:#f3f5f8;padding:14px"><code id="curl"></code></pre><button class="secondary" id="copy">Copy command</button></div>`
+}
+if (page === 'problems') main.innerHTML = list()
+else if (page === 'submit') {
+  main.innerHTML = `<h1 class="page">Submit solution</h1><div class="upload"><form class="inner" id="submitForm">
+ <label for="pick">Problem</label><select id="pick">${problems.map(p=>'<option value="'+p.id+'" '+(selected===p.id?'selected':'')+'>'+p.id+'. '+p.name+'</option>').join('')}</select>
+ <label for="language">Language</label><select id="language"><option>GNU C++23</option></select>
+ <label for="file">Choose file</label><input type="file" id="file" accept=".cpp,.cc,.cxx">
+ <button class="primary" id="submit">Submit</button><p class="hint" id="policy">C++ source only · 64 KiB maximum</p></form></div>`
+} else if (page === 'profile') {
+  main.innerHTML = '<div id="profile"></div>'
+} else if (page === 'submissions' || page === 'status') {
+  const filter = new URLSearchParams(location.search).get('problem')
+  main.innerHTML =
+    (page === 'status' ? '<h1 class="page">Status' : '<h1 class="page">My submissions') +
+    (problems.some((p) => p.id === filter) ? ' · ' + name(filter) : '') +
+    '</h1><div id="recent"></div>'
+} else if (page === 'vscode') {
+  main.innerHTML = guide()
+  const id = new URLSearchParams(location.search).get('p')
+  $('curl').textContent =
+    'curl -fsS ' +
+    location.origin +
+    '/api/problems/' +
+    (problems.some((p) => p.id === id) ? id : '001') +
+    ' | curl -fsS --data-binary @- http://127.0.0.1:27121/'
+  $('copy').onclick = async () => {
+    await navigator.clipboard.writeText($('curl').textContent)
+    $('copy').textContent = 'Copied'
+  }
+} else if (!current)
+  main.innerHTML = '<p>Problem not found. <a href="/problems">All problems</a></p>'
+else {
+  main.innerHTML = statement(current)
+  $('send').onclick = async () => {
+    const el = $('delivery')
+    el.className = 'hint'
+    $('send').disabled = true
+    try {
+      await fetch('http://127.0.0.1:27121/', {
+        method: 'POST',
+        mode: 'no-cors',
+        credentials: 'omit',
+        referrerPolicy: 'no-referrer',
+        body: JSON.stringify(companion(current, location.origin)),
+        signal: AbortSignal.timeout(6000),
+      })
+      el.textContent = 'Request sent. Check VS Code for ' + current.samples.length + ' samples.'
+    } catch {
+      el.innerHTML =
+        'Could not reach CPH. <a href="/vscode?p=' + current.id + '">Try the terminal command</a>.'
+    }
+    $('send').disabled = false
+  }
+}
+if (page === 'submit') {
+  $('submitForm').onsubmit = async (e) => {
+    e.preventDefault()
+    if (!user) return signIn()
+    if (!config.ready)
+      return message(
+        config.local
+          ? 'Install GNU g++ or set CXX and restart offline mode.'
+          : 'The judge is not configured yet.',
+      )
+    const file = $('file').files[0]
+    if (!file || !file.size || file.size > 65536 || !/[.](cpp|cxx|cc)$/i.test(file.name))
+      return message('Choose a C++ file up to 64 KiB.')
+    $('submit').disabled = true
+    try {
+      if (
+        config.local &&
+        !confirm('Run ' + file.name + ' on this computer? Only run your own trusted C++ files.')
+      )
+        return
+      const r = await api({ problem: $('pick').value, source: await file.text() })
+      location.href = '/submissions?entry=' + r.id
+    } catch (err) {
+      message(err.message)
+    } finally {
+      $('submit').disabled = false
+    }
+  }
+}
+function renderHistory() {
+  if (page === 'profile') stats(historyRows)
+  for (const p of problems) {
+    const cell = $('p' + p.id),
+      rs = historyRows.filter((x) => x.problem === p.id)
+    if (cell && rs.length)
+      cell.innerHTML = rs.some((x) => x.verdict === 'AC')
+        ? '<span class="good">Solved</span>'
+        : 'Attempted'
+  }
+  if (!$('recent')) return
+  const full = page === 'submissions' || page === 'status',
+    pid = full ? new URLSearchParams(location.search).get('problem') : current.id
+  const rows = historyRows.filter((r) => !pid || r.problem === pid).slice(0, full ? 100 : 4)
+  const box = $('recent')
+  if (!user) {
+    box.innerHTML =
+      '<div class="empty"><button class="link" id="login2">Sign in</button> to see your submissions.</div>'
+    $('login2').onclick = signIn
+    return
+  }
+  if (!rows.length) {
+    box.innerHTML = '<div class="empty">No submissions yet.</div>'
+    return
+  }
+  const titles = [
+    '#',
+    ...(full ? ['When', 'Problem', 'Language'] : []),
+    'Verdict',
+    'Passed',
+    'First fail',
+  ]
+  box.innerHTML = `<div class="${full ? 'tablewrap' : ''}"><table><thead><tr>${titles.map((t) => '<th>' + t + '</th>').join('')}</tr></thead><tbody>${rows
+    .map((r) => {
+      const pending = ['Running', 'Queued'].includes(r.verdict)
+      return `<tr><td>${r.id}</td>${full ? '<td>' + new Date(r.created).toLocaleString() + '</td><td><a href="/problem/' + r.problem + '">' + name(r.problem) + '</a></td><td>GNU C++23</td>' : ''}<td class="${pending ? 'pending' : r.verdict === 'AC' ? 'good' : 'bad'}">${r.verdict}${pending && r.done ? ' ' + r.done + '/' + r.total : ''}</td><td>${r.total && r.verdict !== 'CE' ? r.passed + '/' + r.total : '—'}</td><td>${r.first || '—'}</td></tr>`
+    })
+    .join('')}</tbody></table></div>`
+}
+async function api(data) {
+  const token = config.local ? config.token : await window.Clerk.session.getToken()
+  const response = await fetch(page === 'status' ? '/api/status' : '/api/submissions', {
+    method: data ? 'POST' : 'GET',
+    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: data ? JSON.stringify(data) : undefined,
+  })
+  const result = await response.json().catch(() => ({}))
+  if (!response.ok) throw Error(result.error || 'Unable to load submissions. Check your session.')
+  return result
+}
+async function refresh() {
+  clearTimeout(timer)
+  if (user) {
+    const who = user.id
+    try {
+      const rows = await api()
+      if (who !== user?.id) return
+      historyRows = rows
+    } catch (e) {
+      message(e.message)
+      timer = setTimeout(refresh, 8000)
+      return
+    }
+  }
+  renderHistory()
+  if (
+    (page === 'status' && user) ||
+    historyRows.some((x) => ['Queued', 'Running'].includes(x.verdict))
+  )
+    timer = setTimeout(refresh, config.local ? 900 : 3500)
+}
+function signIn() {
+  if (loaded) return window.Clerk.openSignIn()
+  modal(
+    'Sign in',
+    config.key
+      ? 'Clerk is still loading. Please try again in a moment.'
+      : 'This local preview has no Clerk keys. Sign-in and hidden judging are unavailable. You can still send samples to CPH.',
+  )
+}
+$('login').onclick = signIn
+renderHistory()
+function script(src, key) {
+  return new Promise((resolve, reject) => {
+    const s = document.createElement('script')
+    if (key) s.dataset.clerkPublishableKey = key
+    s.crossOrigin = 'anonymous'
+    s.src = src
+    s.onload = resolve
+    s.onerror = reject
+    document.head.append(s)
+  })
+}
+async function init() {
+  config = await (await fetch('/api/config')).json()
+  if (page === 'profile') profile(config.local)
+  if (config.local) {
+    user = { id: 'local' }
+    $('account').innerHTML = '<small>Offline &nbsp; | &nbsp; <a href="/profile">rakazen</a></small>'
+    if ($('policy'))
+      $('policy').textContent =
+        'Runs on your computer with ' +
+        (config.compiler || 'no compiler detected') +
+        '. Only submit your own trusted code.'
+    if ($('language')) $('language').options[0].textContent = config.compiler || 'No compiler found'
+    refresh()
+    return
+  }
+  if (!config.key) return
+  const domain = atob(config.key.split('_')[2]).replace(/\$$/, '')
+  const base = 'https://' + domain + '/npm/@clerk/'
+  await script(base + 'ui@1/dist/ui.browser.js')
+  await script(base + 'clerk-js@6/dist/clerk.browser.js', config.key)
+  const c = window.Clerk
+  await c.load({ ui: { ClerkUI: window.__internal_ClerkUICtor } })
+  loaded = true
+  let last
+  function change({ user: next }) {
+    if (last === (next?.id || '')) return
+    last = next?.id || ''
+    user = next
+    historyRows = []
+    $('login').hidden = !!user
+    if (user) c.mountUserButton($('user'))
+    else if ($('user').childNodes.length) c.unmountUserButton($('user'))
+    renderHistory()
+    refresh()
+  }
+  change(c)
+  c.addListener(change)
+}
+init().catch(() => message('Sign-in could not load. Check the Clerk configuration and reload.'))
