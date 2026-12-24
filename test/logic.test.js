@@ -36,16 +36,16 @@ test('all published CPH samples', () => {
       assert.equal(answer(p.id, t.input.trim()), Number(t.output))
 })
 test('verdict, passed count, first failure and compilation stop', async () => {
-  const result = async (status) =>
-    judge(
-      '002',
-      'fixture',
-      async (_, s) => ({ status, output: '0' }),
-      () => {},
-      ['LR', 'RL', 'LL'],
-    )
-  assert.deepEqual(await result(3), { first: 2, passed: 2, total: 3, verdict: 'WA' })
-  assert.equal((await result(5)).verdict, 'TLE')
-  assert.equal((await result(6)).first, null)
-  assert.equal((await result(11)).verdict, 'RTE')
+  const result = (values) => judge('002', 'fixture', async () => values, ['LR', 'RL', 'LL'])
+  assert.deepEqual(await result(['0', '0', '0']), {
+    first: 2,
+    passed: 2,
+    total: 3,
+    done: 3,
+    verdict: 'WA',
+  })
+  assert.equal((await result(['TLE', '0', '0'])).verdict, 'TLE')
+  assert.equal((await result(['CE'])).first, null)
+  assert.equal((await result(['RTE', '0', '0'])).verdict, 'RTE')
+  await assert.rejects(result([]))
 })

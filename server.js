@@ -5,15 +5,15 @@ import { rateLimit } from 'express-rate-limit'
 import { clerkMiddleware, getAuth } from '@clerk/express'
 import { storage } from './storage.js'
 import { problems, companion } from './public/problems.js'
-import { judge, runner } from './judge.js'
+import { runner } from './modal-runner.js'
+import { judge } from './judge.js'
 
 const env = process.env,
   production = env.NODE_ENV === 'production' || !!env.RENDER
 const origin = env.PUBLIC_ORIGIN || 'https://judge.wnbase.com'
 const auth = !!(env.CLERK_PUBLISHABLE_KEY && env.CLERK_SECRET_KEY)
 const run = runner(env)
-if (production && (!auth || !run || !env.JUDGE0_URL.startsWith('https://')))
-  throw Error('Configure Clerk and HTTPS Judge0. See README.')
+if (production && (!auth || !run)) throw Error('Configure Clerk and Modal tokens. See README.')
 const rpc = await storage(env, production)
 const app = express()
 app.set('trust proxy', 1)
@@ -104,7 +104,7 @@ async function work() {
     if (!row) return
     const id = row.id
     try {
-      const result = await judge(row.problem, row.source, run, (p) => rpc('progress', { id, ...p }))
+      const result = await judge(row.problem, row.source, run)
       await rpc('finish', { id, ...result })
     } catch (e) {
       console.error('Judge', id, e.message)

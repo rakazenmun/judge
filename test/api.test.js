@@ -1,14 +1,12 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import http from 'node:http'
 import { generateKeyPairSync, sign } from 'node:crypto'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { setTimeout as pause } from 'node:timers/promises'
-import { answer } from '../judge.js'
 
 test(
-  'Clerk local verification, queue, Judge0 protocol and private history',
+  'Clerk local verification, queue, Modal sandbox lifecycle and private history',
   { timeout: 60000 },
   async (t) => {
     const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
@@ -36,28 +34,8 @@ test(
         sign('sha256', Buffer.from(unsigned), privateKey).toString('base64url')
       )
     }
-    const runs = []
-    const mock = http.createServer(async (req, res) => {
-      res.setHeader('Content-Type', 'application/json')
-      if (req.method === 'POST') {
-        let raw = ''
-        for await (const data of req) raw += data
-        const job = JSON.parse(raw)
-        runs.push(job)
-        return res.end(JSON.stringify({ token: String(runs.length) }))
-      }
-      const input = Buffer.from(runs.at(-1).stdin, 'base64').toString().trim()
-      res.end(
-        JSON.stringify({
-          status: { id: 3 },
-          stdout: Buffer.from(String(answer('001', input)) + '\n').toString('base64'),
-        }),
-      )
-    })
-    mock.listen(0, '127.0.0.1')
-    await once(mock, 'listening')
     const port = 34561
-    const server = spawn(process.execPath, ['server.js'], {
+    const server = spawn(process.execPath, ['--import', './fixtures/modal-mock.js', 'server.js'], {
       env: {
         PATH: process.env.PATH,
         PORT: String(port),
@@ -65,14 +43,15 @@ test(
         CLERK_JWT_KEY: publicKey.export({ type: 'spki', format: 'pem' }),
         CLERK_PUBLISHABLE_KEY: 'pk_test_' + Buffer.from(domain + '$').toString('base64'),
         CLERK_SECRET_KEY: 'sk_test_fixture',
-        JUDGE0_URL: 'http://127.0.0.1:' + mock.address().port,
-        JUDGE0_LANGUAGE_ID: '105',
+        MODAL_TOKEN_ID: 'fixture',
+        MODAL_TOKEN_SECRET: 'fixture',
       },
     })
     t.after(() => {
-      mock.close()
       server.kill()
     })
+    let logs = ''
+    server.stdout.on('data', (chunk) => (logs += chunk))
     server.stderr.on('data', (c) => console.error(String(c).slice(-450)))
     await Promise.race([once(server.stdout, 'data'), once(server, 'exit')])
     const endpoint = 'http://127.0.0.1:' + port + '/api/submissions'
@@ -96,7 +75,6 @@ test(
     assert.equal(last.passed, 16)
     assert.equal(last.source, undefined)
     assert.deepEqual(await (await req('user_b')).json(), [])
-    assert.equal(runs.length, 16)
-    assert.ok(runs.every((j) => j.enable_network === false))
+    assert.match(logs, /sandbox terminated/)
   },
 )

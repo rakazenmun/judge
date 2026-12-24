@@ -45,84 +45,24 @@ export function cases() {
     'L'.repeat(999998) + 'RL',
   ]
 }
-const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms))
-export function runner(env) {
-  const {
-    JUDGE0_URL: base,
-    JUDGE0_LANGUAGE_ID: id,
-    JUDGE0_TOKEN: token,
-    JUDGE0_RAPID_KEY: key,
-  } = env
-  if (!base || !id) return null
-  const headers = { 'Content-Type': 'application/json' }
-  if (token) headers['X-Auth-Token'] = token
-  if (key) {
-    headers['X-RapidAPI-Key'] = key
-    headers['X-RapidAPI-Host'] = new URL(base).hostname
-  }
-  async function request(path, body) {
-    const res = await fetch(base.replace(/\/$/, '') + path, {
-      method: body ? 'POST' : 'GET',
-      headers,
-      body: body && JSON.stringify(body),
-      redirect: 'error',
-      signal: AbortSignal.timeout(20000),
-    })
-    if (!res.ok) throw Error('Runner HTTP ' + res.status)
-    return res.json()
-  }
-  return async (source, input) => {
-    const { token } = await request('/submissions?base64_encoded=true&wait=false', {
-      language_id: Number(id),
-      compiler_options: '-std=gnu++23 -O2',
-      source_code: Buffer.from(source).toString('base64'),
-      stdin: Buffer.from(input + '\n').toString('base64'),
-      cpu_time_limit: 2,
-      wall_time_limit: 5,
-      memory_limit: 262144,
-      max_file_size: 1024,
-      enable_network: false,
-    })
-    if (!token) throw Error('Missing submission token')
-    for (let attempt = 0; attempt < 40; attempt++) {
-      await sleep(attempt < 3 ? 500 : 1500)
-      const r = await request(
-        '/submissions/' +
-          encodeURIComponent(token) +
-          '?base64_encoded=true&fields=status,stdout,time,memory',
-      )
-      if (r.status.id < 3) continue
-      if (r.status.id === 13) throw Error('Runner internal error')
-      return {
-        status: r.status.id,
-        output: Buffer.from(r.stdout || '', 'base64')
-          .toString()
-          .trim(),
-      }
-    }
-    throw Error('Runner unavailable')
-  }
-}
-export async function judge(id, source, run, progress, inputs = cases()) {
+export async function judge(id, source, run, inputs = cases()) {
+  const results = await run(source, inputs)
+  const total = inputs.length
+  if (!Array.isArray(results)) throw Error('Invalid sandbox response')
+  if (results.length === 1 && results[0] === 'CE')
+    return { verdict: 'CE', passed: 0, total, first: null, done: 0 }
+  if (results.length !== total) throw Error('Incomplete sandbox response')
   let passed = 0,
     first = null,
     verdict = 'AC'
-  for (let i = 0; i < inputs.length; i++) {
-    const s = inputs[i],
-      r = await run(source, s)
-    const result =
-      r.status === 3
-        ? r.output === String(answer(id, s))
-          ? 'AC'
-          : 'WA'
-        : { 4: 'WA', 5: 'TLE', 6: 'CE' }[r.status] || 'RTE'
-    if (result === 'AC') passed++
-    else if (!first) {
+  for (const [i, value] of results.entries()) {
+    if (typeof value !== 'string' || !/^(?:[0-9]{1,8}|WA|TLE|RTE)$/.test(value))
+      throw Error('Invalid sandbox output')
+    if (value === String(answer(id, inputs[i]))) passed++
+    else if (first === null) {
       first = i + 1
-      verdict = result
+      verdict = ['TLE', 'RTE'].includes(value) ? value : 'WA'
     }
-    if (result === 'CE') return { verdict: 'CE', passed: 0, total: inputs.length, first: null }
-    await progress({ passed, first, total: inputs.length, done: i + 1 })
   }
-  return { passed, first, total: inputs.length, verdict }
+  return { passed, first, total, verdict, done: total }
 }

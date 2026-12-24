@@ -23,9 +23,7 @@ services:
         sync: false
       - key: CLERK_SECRET_KEY
         sync: false
-      - key: JUDGE0_URL
+      - key: MODAL_TOKEN_ID
         sync: false
-      - key: JUDGE0_LANGUAGE_ID
-        sync: false
-      - key: JUDGE0_TOKEN
+      - key: MODAL_TOKEN_SECRET
         sync: false
