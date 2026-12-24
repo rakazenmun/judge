@@ -35,7 +35,7 @@ const practice = tasks.map((t) => ({
 }))
 
 const guide = []
-for (const file of readdirSync(at('data/guide')).filter((f) => f.endsWith('.js')).sort())
+for (const file of readdirSync(at('data/guide')).filter((f) => f.endsWith('.js') && f !== 'lib.js').sort())
   guide.push(...(await import(at('data/guide/' + file))).default)
 
 function draft(p) {
