@@ -338,7 +338,9 @@ export async function editor(id) {
           show(desk.tab)
         } else if (desk.draft.blocks) maker.change(target)
       }
-      $('desk').onkeydown = (e) => e.target.classList.contains('code') && typing(e)
+      $('desk').onkeydown = (e) => {
+        if (e.target.classList.contains('code')) typing(e)
+      }
       $('desk').onclick = (e) => {
         const data = e.target.closest('button')?.dataset
         if (!data) return
