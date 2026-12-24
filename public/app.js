@@ -175,9 +175,9 @@ if (offline.on()) {
       ready()
     }
     if (config.stale) say('The database needs an update. Run supabase.sql in the Supabase SQL editor.')
-    else if (state.user) {
+    if (state.user) {
       await refresh()
-      if (['problems', 'guide', 'profile'].includes($('main').dataset.page)) show()
+      if (['problems', 'guide', 'profile'].includes($('main').dataset.page) || location.pathname === '/polygon') show()
     } else show()
   } catch (e) {
     ready()

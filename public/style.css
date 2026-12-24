@@ -116,6 +116,9 @@ nav .active::after {
   white-space: nowrap;
   cursor: pointer;
 }
+.switch[hidden] {
+  display: none;
+}
 .switch input {
   position: absolute;
   opacity: 0;

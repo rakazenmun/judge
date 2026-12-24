@@ -17,7 +17,7 @@ Open http://127.0.0.1:3000. Without keys you can read problems and use offline m
 
 1. In Supabase, run all of `supabase.sql` in the SQL editor. It is safe to run again. Old submissions stay. Until you run a new version, the site shows a notice and keeps judging.
 2. In Render, set the variables listed in `.env.example`. `PUBLIC_ORIGIN` must match the site address exactly, with no slash at the end.
-3. Set `ADMIN_USER_ID` to your Clerk user ID. The Polygon page shows your ID until this is set. The admin approves problems and can edit every problem.
+3. Set `ADMIN_USER_ID` to your Clerk user ID. The Polygon page shows your ID until this is set. The admin approves problems, and can edit or delete every problem. The **Anyone can publish** switch on the Polygon page lets authors publish without approval.
 4. Check `/health` for the site and `/health/db` for the database.
 
 On start, the server adds the problems from `data/seeds.br` to the database. It updates them when the file changes, but never touches a problem that someone edited in Polygon.
@@ -34,7 +34,7 @@ Open Polygon and press New problem. You only need C++.
 
 **Use code instead of blocks** turns the blocks into testlib code. Then you can edit the generator, script, validator and checker yourself, and set the result you expect from each solution.
 
-A problem can go to review only after its current version passes. Editing a published problem keeps the old version live until the new one is approved.
+A problem can go to review only after its current version passes. Editing a published problem keeps the old version live until the new one is published. Authors can delete their own problems. Old submissions stay, and the number is not used again.
 
 Limits: 100 tests, 8 MB per test, 24 MB in total, 10 seconds and 512 MB per run.
 

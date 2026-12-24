@@ -30,15 +30,24 @@ let list = null,
   fresh = 0,
   wait = null,
   stale = false,
+  down = false,
+  auto = false,
   seeding = null
 async function catalog() {
   if (list && Date.now() < fresh) return list
-  wait ??= rpc('catalog')
-    .then((rows) => {
+  wait ??= Promise.all([
+    rpc('catalog'),
+    rpc('version').catch(() => 0),
+    rpc('settings').catch(() => ({})),
+  ])
+    .then(([rows, version, settings]) => {
       const have = new Set(rows.map((p) => p.code))
-      list = [...rows, ...seedLive.filter((p) => !have.has(p.code))].sort((a, b) => (a.code < b.code ? -1 : 1))
+      list = [...rows.filter((p) => p.live), ...seedLive.filter((p) => !have.has(p.code))]
+      list.sort((a, b) => (a.code < b.code ? -1 : 1))
       fresh = Date.now() + 30000
-      stale = false
+      stale = version < 3
+      down = false
+      auto = !!settings.auto
       seeding ??= seed(rows).catch((e) => console.error('Seed', e.message))
     })
     .catch((e) => {
@@ -46,6 +55,7 @@ async function catalog() {
       list ??= seedLive
       fresh = Date.now() + 15000
       stale = /Unknown operation|HTTP 40[04]/.test(e.message)
+      down = true
     })
     .finally(() => (wait = null))
   await wait
@@ -92,14 +102,16 @@ app.get('/health/db', async (req, res) => {
   await rpc('health')
   res.send('ok')
 })
-app.get('/api/config', (req, res) =>
+app.get('/api/config', async (req, res) => {
+  await catalog()
   res.json({
     origin,
     key: auth ? env.CLERK_PUBLISHABLE_KEY : null,
     admin: !!env.ADMIN_USER_ID,
+    auto,
     stale,
-  }),
-)
+  })
+})
 app.get('/api/problems', async (req, res) => {
   const rows = (await catalog()).map(({ code, live, solved }) => ({ code, solved, ...live }))
   res.json({ problems: rows, guide })
@@ -203,24 +215,37 @@ app.post('/api/polygon/:id/build', limit(30, 'Build limit reached. Try again lat
   reply(res, await rpc('build', desk(req)))
   work()
 })
-app.post('/api/polygon/:id/review', async (req, res) => reply(res, await rpc('review', desk(req))))
+app.delete('/api/polygon/:id', async (req, res) => {
+  const row = await rpc('delete', desk(req))
+  fresh = 0
+  reply(res, row)
+})
+async function publish(req, rev) {
+  const p = await rpc('get', desk(req, { full: true }))
+  if (!p?.tests) return p && { error: 'Check this version first.' }
+  const row = await rpc('decide', desk(req, { admin: true, approve: true, rev, live: open(p.draft, p.tests) }))
+  fresh = 0
+  return row
+}
+app.post('/api/polygon/:id/review', async (req, res) => {
+  const row = await rpc('review', desk(req))
+  reply(res, row && !row.error && (req.admin || auto) ? await publish(req, row.rev) : row)
+})
 app.post('/api/polygon/:id/decide', small, async (req, res) => {
   if (!req.admin) return res.sendStatus(403)
   const { approve, rev, note } = req.body || {}
-  const p = await rpc('get', desk(req, { full: true }))
-  if (!p) return res.sendStatus(404)
-  if (approve && !p.tests) return res.status(409).json({ error: 'Build this version first.' })
-  const row = await rpc(
-    'decide',
-    desk(req, {
-      approve: !!approve,
-      rev,
-      note: String(note || '').slice(0, 2000),
-      live: approve ? open(p.draft, p.tests) : null,
-    }),
+  reply(
+    res,
+    approve
+      ? await publish(req, rev)
+      : await rpc('decide', desk(req, { approve: false, rev, note: String(note || '').slice(0, 2000) })),
   )
-  fresh = 0
-  reply(res, row)
+})
+app.put('/api/settings', small, async (req, res) => {
+  if (!req.admin) return res.sendStatus(403)
+  await rpc('set', { key: 'auto', value: !!req.body?.auto })
+  auto = !!req.body?.auto
+  res.json({ auto })
 })
 
 app.use('/api', (req, res) => res.sendStatus(404))
@@ -231,7 +256,12 @@ app.use((err, req, res, next) => {
   console.error(err.message)
   if (res.headersSent) return next(err)
   res.status(err.status || 500).json({
-    error: err.status === 413 ? 'This is too large to save.' : 'Unable to complete this request.',
+    error:
+      err.status === 413
+        ? 'This is too large to save.'
+        : stale
+          ? 'The database needs an update first. Run supabase.sql in the Supabase SQL editor.'
+          : 'Unable to complete this request.',
   })
 })
 
@@ -266,7 +296,7 @@ async function work() {
   if (busy || !run || !auth || Date.now() < pause) return
   busy = true
   try {
-    while ((await submission()) || (!stale && (await packages())));
+    while ((await submission()) || (!down && (await packages())));
   } catch (e) {
     pause = Date.now() + 30000
     console.error(e.message)

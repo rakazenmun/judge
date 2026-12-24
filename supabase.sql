@@ -5,7 +5,8 @@ create table if not exists public.wn_submissions (
  first int, created timestamptz default now(), started timestamptz);
 alter table public.wn_submissions
  add column if not exists ms int, add column if not exists kb int, add column if not exists log text,
- add column if not exists tests jsonb, add column if not exists tries int not null default 0;
+ add column if not exists tests jsonb, add column if not exists tries int not null default 0,
+ add column if not exists score int, add column if not exists parts jsonb;
 create index if not exists wn_history on public.wn_submissions(owner,id desc);
 create index if not exists wn_queue on public.wn_submissions(id) where verdict in ('Queued','Running');
 
@@ -21,11 +22,14 @@ create table if not exists public.wn_marks (
  color text not null check (color in ('green','yellow','orange','red')),
  primary key (owner,problem));
 
+create table if not exists public.wn_settings (key text primary key, value jsonb not null);
+
 alter table public.wn_submissions enable row level security;
 alter table public.wn_problems enable row level security;
 alter table public.wn_marks enable row level security;
-revoke all on public.wn_submissions, public.wn_problems, public.wn_marks from public, anon, authenticated;
-grant select,insert,update,delete on public.wn_submissions, public.wn_problems, public.wn_marks to service_role;
+alter table public.wn_settings enable row level security;
+revoke all on public.wn_submissions, public.wn_problems, public.wn_marks, public.wn_settings from public, anon, authenticated;
+grant select,insert,update,delete on public.wn_submissions, public.wn_problems, public.wn_marks, public.wn_settings to service_role;
 grant usage on sequence public.wn_submissions_id_seq, public.wn_problems_id_seq to service_role;
 
 create or replace function public.wn_judge(op text, payload jsonb)
@@ -41,10 +45,18 @@ begin
   if op='health' then
     perform 1 from public.wn_problems limit 1;
     return 'true'::jsonb;
+  elsif op='version' then return '3'::jsonb;
+  elsif op='settings' then
+    select coalesce(jsonb_object_agg(key,value),'{}'::jsonb) into result from public.wn_settings;
+    return result;
+  elsif op='set' then
+    insert into public.wn_settings values(payload->>'key',payload->'value')
+      on conflict (key) do update set value=excluded.value;
+    return 'true'::jsonb;
 
   elsif op in ('status','history') then
     select coalesce(jsonb_agg(t order by t.id desc),'[]'::jsonb) into result from (
-      select id,problem,verdict,passed,total,first,ms,kb,created,owner=uid as mine from public.wn_submissions
+      select id,problem,verdict,score,passed,total,first,ms,kb,created,owner=uid as mine from public.wn_submissions
       where (op='status' or owner=uid) and (prob is null or problem=prob)
       order by id desc limit 100
     ) t;
@@ -57,6 +69,8 @@ begin
     return jsonb_build_object(
       'solved',(select coalesce(jsonb_object_agg(problem,ok),'{}'::jsonb) from (
         select problem,bool_or(verdict='AC') ok from public.wn_submissions where owner=uid group by problem) s),
+      'scores',(select coalesce(jsonb_object_agg(problem,best),'{}'::jsonb) from (
+        select problem,max(score) best from public.wn_submissions where owner=uid and score is not null group by problem) s),
       'marks',(select coalesce(jsonb_object_agg(problem,color),'{}'::jsonb) from public.wn_marks where owner=uid),
       'total',(select count(*) from public.wn_submissions where owner=uid));
   elsif op='mark' then
@@ -81,7 +95,8 @@ begin
   elsif op='finish' then
     update public.wn_submissions set verdict=payload->>'verdict',passed=(payload->>'passed')::int,
       total=(payload->>'total')::int,first=(payload->>'first')::int,ms=(payload->>'ms')::int,
-      kb=(payload->>'kb')::int,log=payload->>'log',tests=payload->'tests'
+      kb=(payload->>'kb')::int,log=payload->>'log',tests=payload->'tests',
+      score=(payload->>'score')::int,parts=payload->'parts'
       where id=job and verdict='Running';
     return 'true'::jsonb;
   elsif op='retry' then
@@ -92,7 +107,7 @@ begin
   elsif op='catalog' then
     select coalesce(jsonb_agg(jsonb_build_object('code',q.code,'live',q.live,'rev',q.rev,'solved',(
       select count(distinct s.owner) from public.wn_submissions s where s.problem=q.code and s.verdict='AC')) order by q.code),'[]'::jsonb)
-      into result from public.wn_problems q where q.live is not null;
+      into result from public.wn_problems q where q.live is not null or q.state='deleted';
     return result;
   elsif op='tests' then
     select live_tests into result from public.wn_problems where code=prob and live is not null;
@@ -107,11 +122,11 @@ begin
 
   elsif op='desk' then
     select coalesce(jsonb_agg(t order by t.updated desc),'[]'::jsonb) into result from (
-      select id,code,draft->>'name' as name,state,build,built=rev as ready,live is not null as published,updated,owner=uid as mine
-      from public.wn_problems where owner=uid or boss) t;
+      select id,code,draft->>'name' as name,state,build,built=rev as ready,live is not null as published,updated,owner=uid as mine,owner='wnbase' as base
+      from public.wn_problems where (owner=uid or boss) and state<>'deleted') t;
     return result;
   elsif op='create' then
-    if (select count(*) from public.wn_problems where owner=uid and live is null)>=30 then return 'null'::jsonb; end if;
+    if (select count(*) from public.wn_problems where owner=uid and live is null and state<>'deleted')>=30 then return 'null'::jsonb; end if;
     insert into public.wn_problems(owner,draft) values(uid,payload->'draft') returning id into job;
     return jsonb_build_object('id',job);
   elsif op='claimBuild' then
@@ -135,10 +150,15 @@ begin
       where id=job and build='running';
     return 'true'::jsonb;
 
-  elsif op in ('get','save','build','review','decide') then
-    select * into p from public.wn_problems where id=job and (owner=uid or boss) for update;
+  elsif op in ('get','save','build','review','decide','delete') then
+    select * into p from public.wn_problems where id=job and (owner=uid or boss) and state<>'deleted' for update;
     if not found then return 'null'::jsonb; end if;
-    if op='save' then
+    if op='delete' then
+      if p.code is null then delete from public.wn_problems where id=job;
+      else update public.wn_problems set state='deleted',rev=rev+1,draft='{}',note=null,build=null,built=null,
+        report=null,tests=null,live=null,live_tests=null,updated=now() where id=job; end if;
+      return 'true'::jsonb;
+    elsif op='save' then
       if p.rev<>(payload->>'rev')::int then return jsonb_build_object('error','This problem changed in another tab. Reload it first.'); end if;
       update public.wn_problems set draft=payload->'draft',rev=rev+1,state='draft',note=null,updated=now() where id=job;
     elsif op='build' then

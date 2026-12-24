@@ -81,4 +81,25 @@ test('submissions, labels and Polygon', { skip: !linux, timeout: 180000 }, async
   const shown = (await call('', 'problems')).data.problems.find((p) => p.code === live.code)
   assert.equal(shown.name, 'Echo')
   assert.equal(shown.solutions, undefined)
+
+  assert.equal((await call('amy', 'settings', 'PUT', { auto: true })).status, 403)
+  assert.deepEqual((await call('boss', 'settings', 'PUT', { auto: true })).data, { auto: true })
+  assert.equal((await call('', 'config')).data.auto, true)
+  draft.name = 'Echo 2'
+  const saved = (await call('amy', desk, 'PUT', { draft, rev: built.rev })).data
+  await call('amy', desk + '/build', 'POST')
+  await until(async () => (await call('amy', desk)).data.built === saved.rev)
+  assert.equal((await call('amy', desk + '/review', 'POST')).data.state, 'published')
+  const find = async (code) => (await call('', 'problems')).data.problems.find((p) => p.code === code)
+  assert.equal((await find(live.code)).name, 'Echo 2')
+
+  assert.equal((await call('ben', desk, 'DELETE')).status, 404)
+  assert.equal((await call('amy', desk, 'DELETE')).status, 200)
+  assert.equal(await find(live.code), undefined)
+  assert.equal((await call('amy', desk)).status, 404)
+  const base = (await call('boss', 'polygon')).data.find((p) => p.code === '002')
+  assert.equal((await call('amy', 'polygon/' + base.id, 'DELETE')).status, 404)
+  assert.equal((await call('boss', 'polygon/' + base.id, 'DELETE')).status, 200)
+  assert.equal(await find('002'), undefined)
+  assert.ok(await find('003'))
 })

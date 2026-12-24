@@ -81,7 +81,7 @@ int main() {
 export function polygon() {
   return {
     title: 'Polygon',
-    html: `<div class="box"><div class="cap"><h2>Polygon</h2><button class="primary" id="new">New problem</button></div><div id="rows"><div class="empty">Loading…</div></div></div><p class="hint" id="boss"></p>`,
+    html: `<div class="box"><div class="cap"><h2>Polygon</h2><span class="row"><label class="switch" id="open" hidden><input type="checkbox" role="switch"><i></i>Anyone can publish</label><button class="primary" id="new">New problem</button></span></div><div id="rows"><div class="empty">Loading…</div></div></div><p class="hint" id="boss"></p>`,
     ready() {
       $('new').onclick = async () => {
         try {
@@ -101,19 +101,52 @@ export function polygon() {
       const rows = await api('polygon')
       rows.sort((a, b) => (b.state === 'pending') - (a.state === 'pending'))
       $('rows').innerHTML = rows.length
-        ? `<div class="wide"><table><thead><tr><th>Name</th><th>Number</th><th>State</th><th>Author</th><th>Changed</th></tr></thead><tbody>${rows
+        ? `<div class="wide"><table><thead><tr><th>Name</th><th>Number</th><th>State</th><th>Author</th><th>Changed</th><th></th></tr></thead><tbody>${rows
             .map(
               (p) =>
-                `<tr><td><a href="/polygon/${p.id}">${esc(p.name)}</a></td><td>${p.published ? `<a href="/problem/${p.code}">${esc(p.code)}</a>` : ''}</td><td>${states[p.state]}${p.published && p.state !== 'published' ? ' · old version is live' : ''}</td><td>${p.mine ? 'You' : 'Someone else'}</td><td>${new Date(p.updated).toLocaleDateString([], { dateStyle: 'medium' })}</td></tr>`,
+                `<tr><td><a href="/polygon/${p.id}">${esc(p.name)}</a></td><td>${p.published ? `<a href="/problem/${p.code}">${esc(p.code)}</a>` : ''}</td><td>${states[p.state]}${p.published && p.state !== 'published' ? ', old version is live' : ''}</td><td>${p.mine ? 'You' : p.base ? 'Built in' : 'Someone else'}</td><td>${new Date(p.updated).toLocaleDateString([], { dateStyle: 'medium' })}</td><td class="num"><button class="link" data-remove="${p.id}">Delete</button></td></tr>`,
             )
             .join('')}</tbody></table></div>`
         : '<div class="empty">No problems yet. Press New problem to start.</div>'
-      if (state.config.admin) return
-      $('boss').textContent =
-        'Nobody can approve problems yet. The owner must set ADMIN_USER_ID on the server. Your user ID is ' +
-        state.user.id +
-        '.'
+      $('rows').onclick = async (e) => {
+        const p = rows.find((p) => p.id === Number(e.target.dataset.remove))
+        if (!p || !(await remove(p, p.name))) return
+        e.target.closest('tr').remove()
+      }
+      $('open').hidden = !state.me.admin
+      const box = $('open').firstChild
+      box.checked = state.config.auto
+      box.onchange = async () => {
+        try {
+          state.config.auto = (await api('settings', 'PUT', { auto: box.checked })).auto
+        } catch (e) {
+          say(e.message)
+        }
+        box.checked = state.config.auto
+        note()
+      }
+      note()
     },
+  }
+}
+function note() {
+  $('boss').textContent = !state.config.admin
+    ? `Nobody can approve problems yet. The owner must set ADMIN_USER_ID on the server. Your user ID is ${state.user.id}.`
+    : !state.me.admin
+      ? ''
+      : state.config.auto
+        ? 'Problems go live as soon as they pass the check and the author presses Publish.'
+        : 'You approve each problem before it goes live.'
+}
+async function remove(p, name) {
+  const live = p.published ? ' People can no longer open it. Old submissions stay.' : ''
+  if (!confirm(`Delete "${name}"?${live} You cannot undo this.`)) return
+  try {
+    await api('polygon/' + p.id, 'DELETE')
+    if (p.published) await load()
+    return true
+  } catch (e) {
+    say(e.message)
   }
 }
 
@@ -212,7 +245,9 @@ function bar() {
   const live = p.published && p.code ? `<a href="/problem/${p.code}">See problem ${esc(p.code)}</a>` : ''
   const judge = state.me.admin && p.state === 'pending' && !p.mine
   const run = draft.blocks ? 'Check' : 'Build'
+  const direct = state.me.admin || state.config.auto
   $('bar').innerHTML = `<div><b>${esc(draft.name)}</b> <span class="chip ${p.state}">${states[p.state]}</span> ${live}</div><div class="row">
+    <button type="button" class="link" id="remove">Delete</button>
     ${draft.blocks ? '<button type="button" class="link" id="swap">Use code instead of blocks</button>' : ''}
     <button type="button" class="secondary" id="save" ${dirty ? '' : 'disabled'}>${dirty ? 'Save' : 'Saved'}</button>
     <button type="button" class="secondary" id="run">${run}</button>
@@ -221,7 +256,7 @@ function bar() {
         ? `<button type="button" class="secondary" id="reject">Ask for changes</button><button type="button" class="primary" id="approve">Approve</button>`
         : ['pending', 'published'].includes(p.state)
           ? ''
-          : `<button type="button" class="primary" id="review" ${ready ? '' : `disabled title="Press ${run} first"`}>${state.me.admin ? 'Publish' : 'Send for review'}</button>`
+          : `<button type="button" class="primary" id="review" ${ready ? '' : `disabled title="Press ${run} first"`}>${direct ? 'Publish' : 'Send for review'}</button>`
     }</div>${p.note ? `<p class="warn">Reviewer: ${esc(p.note)}</p>` : ''}`
   const act = (id, work) => {
     if (!$(id)) return
@@ -233,7 +268,7 @@ function bar() {
       } catch (e) {
         say(e.message)
       }
-      bar()
+      if ($('bar')) bar()
     }
   }
   const send = async (path, body) => (desk.p = await api(`polygon/${p.id}/${path}`, 'POST', body))
@@ -252,7 +287,12 @@ function bar() {
   })
   act('review', async () => {
     await send('review')
-    if (state.me.admin) await decide(true)
+    if (direct) await load()
+  })
+  act('remove', async () => {
+    if (!(await remove(p, draft.name))) return
+    forget()
+    go('/polygon')
   })
   act('approve', () => decide(true))
   act('reject', async () => {
