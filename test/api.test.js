@@ -8,7 +8,7 @@ const linux = process.platform === 'linux' && !spawnSync('g++', ['--version']).e
 const port = 34561
 const origin = 'https://judge.wnbase.com'
 
-test('submissions, labels and the workshop', { skip: !linux, timeout: 180000 }, async (t) => {
+test('submissions, labels and Polygon', { skip: !linux, timeout: 180000 }, async (t) => {
   const server = spawn(process.execPath, ['--import', './fixtures/modal-mock.js', 'server.js'], {
     env: { PATH: process.env.PATH, PORT: port, NODE_ENV: 'test', ADMIN_USER_ID: 'boss', ...env },
     stdio: 'ignore',
@@ -54,8 +54,8 @@ test('submissions, labels and the workshop', { skip: !linux, timeout: 180000 }, 
   const me = (await call('amy', 'me')).data
   assert.deepEqual([me.solved, me.marks, me.total, me.admin], [{ '000': true }, { '000': 'green' }, 1, false])
 
-  const { id } = (await call('amy', 'workshop', 'POST')).data
-  const desk = 'workshop/' + id
+  const { id } = (await call('amy', 'polygon', 'POST')).data
+  const desk = 'polygon/' + id
   assert.equal((await call('ben', desk)).status, 404)
   const { draft } = (await call('amy', desk)).data
   draft.name = 'Echo'

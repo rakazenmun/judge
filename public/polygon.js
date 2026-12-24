@@ -2,6 +2,9 @@ import { $, go, say } from './ui.js'
 import { esc } from './text.js'
 import { api, state, load } from './data.js'
 import { statement, missing, typing } from './pages.js'
+import { desk, reach, field, code, text, options, cut, limits, extras, preview as pane } from './form.js'
+import { fill, check, describe } from './blocks.js'
+import * as maker from './maker.js'
 
 const states = {
   draft: 'Draft',
@@ -75,14 +78,14 @@ int main() {
 }
 
 // List
-export function workshop() {
+export function polygon() {
   return {
-    title: 'Workshop',
-    html: `<div class="box"><div class="cap"><h2>Workshop</h2><button class="primary" id="new">New problem</button></div><div id="rows"><div class="empty">Loading…</div></div></div><p class="hint" id="boss"></p>`,
+    title: 'Polygon',
+    html: `<div class="box"><div class="cap"><h2>Polygon</h2><button class="primary" id="new">New problem</button></div><div id="rows"><div class="empty">Loading…</div></div></div><p class="hint" id="boss"></p>`,
     ready() {
       $('new').onclick = async () => {
         try {
-          go('/workshop/' + (await api('workshop', 'POST')).id)
+          go('/polygon/' + (await api('polygon', 'POST')).id)
         } catch (e) {
           say(e.message)
         }
@@ -95,13 +98,13 @@ export function workshop() {
           '<div class="empty"><button class="link" data-login>Sign in</button> to write problems.</div>'
         return
       }
-      const rows = await api('workshop')
+      const rows = await api('polygon')
       rows.sort((a, b) => (b.state === 'pending') - (a.state === 'pending'))
       $('rows').innerHTML = rows.length
         ? `<div class="wide"><table><thead><tr><th>Name</th><th>Number</th><th>State</th><th>Author</th><th>Changed</th></tr></thead><tbody>${rows
             .map(
               (p) =>
-                `<tr><td><a href="/workshop/${p.id}">${esc(p.name)}</a></td><td>${p.published ? `<a href="/problem/${p.code}">${esc(p.code)}</a>` : ''}</td><td>${states[p.state]}${p.published && p.state !== 'published' ? ' · old version is live' : ''}</td><td>${p.mine ? 'You' : 'Someone else'}</td><td>${new Date(p.updated).toLocaleDateString([], { dateStyle: 'medium' })}</td></tr>`,
+                `<tr><td><a href="/polygon/${p.id}">${esc(p.name)}</a></td><td>${p.published ? `<a href="/problem/${p.code}">${esc(p.code)}</a>` : ''}</td><td>${states[p.state]}${p.published && p.state !== 'published' ? ' · old version is live' : ''}</td><td>${p.mine ? 'You' : 'Someone else'}</td><td>${new Date(p.updated).toLocaleDateString([], { dateStyle: 'medium' })}</td></tr>`,
             )
             .join('')}</tbody></table></div>`
         : '<div class="empty">No problems yet. Press New problem to start.</div>'
@@ -123,36 +126,19 @@ const tabs = {
   solutions: 'Solutions',
   build: 'Build',
 }
-let p, draft, tab, dirty
-
-addEventListener('beforeunload', (e) => dirty && e.preventDefault())
-export const unsaved = () => dirty
-export const forget = () => (dirty = false)
-
-const reach = (path) => path.split('.').reduce((x, key) => x[key], draft)
-const field = (path, name, rows, hint = '') => `<label>${name}${hint && `<small>${hint}</small>`}
-  <textarea data-path="${path}" rows="${rows}">${esc(reach(path))}</textarea></label>`
-const code = (path, rows = 18) =>
-  `<textarea class="code" data-path="${path}" rows="${rows}" spellcheck="false" autocapitalize="off">${esc(reach(path))}</textarea>`
-const text = (path, name, type = 'text', more = '') =>
-  `<label>${name}<input type="${type}" data-path="${path}" value="${esc(reach(path))}" ${more}></label>`
-const options = (list, now) =>
-  Object.entries(list)
-    .map(([key, name]) => `<option value="${key}" ${key === now ? 'selected' : ''}>${name}</option>`)
-    .join('')
-const cut = (path) => `<button type="button" class="link" data-cut="${path}">Remove</button>`
+addEventListener('beforeunload', (e) => desk.dirty && e.preventDefault())
+export const unsaved = () => desk.dirty
+export const forget = () => (desk.dirty = false)
 
 const views = {
   statement: () => `<div class="split"><div class="fields one">
-    ${text('name', 'Name')}
-    <div class="trio">${text('rating', 'Rating', 'number', 'min="800" max="3500" step="100"')}${text('time', 'Time limit, ms', 'number', 'min="250" max="10000" step="250"')}${text('memory', 'Memory limit, MB', 'number', 'min="16" max="512" step="16"')}</div>
+    ${text('name', 'Name')}${limits()}
     ${field('legend', 'Statement', 9, 'Math goes in $…$, code in `…`, bold in **…**.')}
-    ${field('input', 'Input', 5)}${field('output', 'Output', 3)}${field('hint', 'Hint', 3, 'Hidden until the reader opens it. Leave empty for none.')}${field('editorial', 'Solution', 6, 'Hidden until the reader opens it. Put code between ``` lines.')}
-    </div><div class="box preview"><div class="cap"><h2>Preview</h2></div><div class="in" id="preview"></div></div></div>`,
+    ${field('input', 'Input', 5)}${field('output', 'Output', 3)}${extras()}</div>${pane}</div>`,
 
   tests: () => `<div class="box"><div class="cap"><h2>Written tests</h2><button type="button" class="secondary" data-add="tests">Add test</button></div><div class="in">
     ${
-      draft.tests
+      desk.draft.tests
         .map(
           (t, i) => `<details class="test" ${t.input ? '' : 'open'}><summary><b>#${i + 1}</b><span>${t.input.length.toLocaleString()} characters</span>${t.sample ? '<span class="good">Example</span>' : ''}</summary>
       <div class="fields one"><label>Input${code(`tests.${i}.input`, 5)}</label>
@@ -162,19 +148,19 @@ const views = {
         .join('') || '<p class="hint">Add examples and small edge cases here. Outputs come from your main solution.</p>'
     }</div></div>
     <div class="box"><div class="cap"><h2>Generators</h2><button type="button" class="secondary" data-add="generators">Add generator</button></div><div class="in fields one">
-    ${draft.generators.map((g, i) => `<div class="file">${text(`generators.${i}.name`, 'Name')}${code(`generators.${i}.source`)}${cut(`generators.${i}`)}</div>`).join('') || '<p class="hint">A generator is a C++ program that prints one test. It can use testlib.</p>'}
+    ${desk.draft.generators.map((g, i) => `<div class="file">${text(`generators.${i}.name`, 'Name')}${code(`generators.${i}.source`)}${cut(`generators.${i}`)}</div>`).join('') || '<p class="hint">A generator is a C++ program that prints one test. It can use testlib.</p>'}
     ${field('script', 'Script', 7, 'One test per line: generator name, then its arguments. Example: gen 100 50')}</div></div>`,
 
-  validator: () => `<div class="box"><div class="cap"><h2>Validator</h2>${draft.validator ? '' : '<button type="button" class="secondary" data-fill="validator">Start from an example</button>'}</div><div class="in">
+  validator: () => `<div class="box"><div class="cap"><h2>Validator</h2>${desk.draft.validator ? '' : '<button type="button" class="secondary" data-fill="validator">Start from an example</button>'}</div><div class="in">
     <p class="hint">Reads each test and fails if it breaks the limits. Without one, bad tests can slip through.</p>${code('validator', 24)}</div></div>`,
 
   checker: () => `<div class="box"><div class="cap"><h2>Checker</h2></div><div class="in fields one">
-    <label>How to compare answers<select data-path="checker.kind" data-redraw>${options(checks, draft.checker.kind)}</select></label>
-    ${draft.checker.kind === 'custom' ? `<p class="hint">Use this when more than one answer is correct.</p>${code('checker.source', 24)}` : ''}</div></div>`,
+    <label>How to compare answers<select data-path="checker.kind" data-redraw>${options(checks, desk.draft.checker.kind)}</select></label>
+    ${desk.draft.checker.kind === 'custom' ? `<p class="hint">Use this when more than one answer is correct.</p>${code('checker.source', 24)}` : ''}</div></div>`,
 
   solutions: () => `<div class="box"><div class="cap"><h2>Solutions</h2><button type="button" class="secondary" data-add="solutions">Add solution</button></div><div class="in fields one">
     <p class="hint">The main solution makes the answers. Add slow and wrong ones too, and the build checks that they fail.</p>
-    ${draft.solutions
+    ${desk.draft.solutions
       .map(
         (s, i) =>
           `<div class="file"><div class="trio">${text(`solutions.${i}.name`, 'Name')}<label>Expected result<select data-path="solutions.${i}.expect">${options(expects, s.expect)}</select></label></div>${code(`solutions.${i}.source`)}${cut(`solutions.${i}`)}</div>`,
@@ -182,12 +168,12 @@ const views = {
       .join('')}</div></div>`,
 
   build: () => {
-    if (['queued', 'running'].includes(p.build))
-      return `<div class="box"><div class="cap"><h2>Build</h2></div><div class="empty">${p.build === 'queued' ? 'Waiting to start…' : 'Building. This takes about a minute…'}</div></div>`
-    const r = p.report
+    if (['queued', 'running'].includes(desk.p.build))
+      return `<div class="box"><div class="cap"><h2>Build</h2></div><div class="empty">${desk.p.build === 'queued' ? 'Waiting to start…' : 'Building. This takes about a minute…'}</div></div>`
+    const r = desk.p.report
     if (!r)
       return '<div class="box"><div class="cap"><h2>Build</h2></div><div class="empty">Not built yet. A build makes the tests, checks them, and runs every solution.</div></div>'
-    const old = p.build_rev !== p.rev ? '<p class="hint">You changed the problem after this build.</p>' : ''
+    const old = desk.p.build_rev !== desk.p.rev ? '<p class="hint">You changed the problem after this build.</p>' : ''
     return `<div class="box"><div class="cap"><h2>Build</h2><span class="${r.ok ? 'good' : 'bad'}">${r.ok ? 'Everything passed' : 'Failed'}</span></div><div class="in">${old}
       ${r.errors.map((e) => `<pre class="error">${esc(e)}</pre>`).join('')}${r.warnings.map((w) => `<p class="warn">${esc(w)}</p>`).join('')}
       ${r.solutions.length ? `<h3>Solutions</h3><div class="wide"><table><thead><tr><th>Name</th><th>Expected</th><th>Result</th><th class="num">Slowest test</th></tr></thead><tbody>${r.solutions.map((s) => `<tr><td>${esc(s.name)}</td><td>${expects[s.expect]}</td><td class="${s.ok ? 'good' : 'bad'}">${results[s.got]}${s.first ? ' on test ' + s.first : ''}</td><td class="num">${s.ms} ms</td></tr>`).join('')}</tbody></table></div>` : ''}
@@ -195,37 +181,47 @@ const views = {
   },
 }
 const blanks = {
-  tests: () => ({ input: '', sample: !draft.tests.length, explain: '' }),
-  generators: () => ({ name: draft.generators.length ? 'gen' + (draft.generators.length + 1) : 'gen', source: samples.generator }),
+  tests: () => ({ input: '', sample: !!desk.draft.blocks || !desk.draft.tests.length, explain: '' }),
+  generators: () => ({
+    name: 'gen' + (desk.draft.generators.length || ''),
+    source: samples.generator,
+  }),
   solutions: () => ({
-    name: draft.solutions.length ? 'solution' + (draft.solutions.length + 1) + '.cpp' : 'main.cpp',
+    name: desk.draft.solutions.length ? 'solution' + (desk.draft.solutions.length + 1) + '.cpp' : 'main.cpp',
     source: samples.solution,
-    expect: draft.solutions.length ? 'WA' : 'main',
+    expect: desk.draft.solutions.length ? 'WA' : 'main',
   }),
 }
 
 function preview() {
   if (!$('preview')) return
+  const { p, draft } = desk
   const made = new Map((p.samples || []).map((t) => [t.input.trim(), t.answer]))
+  const wait = draft.blocks ? 'Press Check to see the output' : 'Build to see the output'
   const shown = draft.tests
     .filter((t) => t.sample)
-    .map((t) => ({ ...t, answer: made.get(t.input.trim()) ?? 'Build to see the output' }))
-  $('preview').innerHTML = statement({ ...draft, code: p.code, samples: shown })
+    .map((t) => ({ ...t, answer: made.get(t.input.trim()) ?? wait }))
+  const input = draft.blocks && !check(draft.blocks.lines).length ? draft.blocks.text ?? describe(draft.blocks.lines) : draft.input
+  $('preview').innerHTML = statement({ ...draft, input, code: p.code, samples: shown })
 }
 
+// Bar
 function bar() {
+  const { p, draft, dirty } = desk
   const ready = p.built === p.rev && !dirty
   const live = p.published && p.code ? `<a href="/problem/${p.code}">See problem ${esc(p.code)}</a>` : ''
   const judge = state.me.admin && p.state === 'pending' && !p.mine
+  const run = draft.blocks ? 'Check' : 'Build'
   $('bar').innerHTML = `<div><b>${esc(draft.name)}</b> <span class="chip ${p.state}">${states[p.state]}</span> ${live}</div><div class="row">
+    ${draft.blocks ? '<button type="button" class="link" id="swap">Use code instead of blocks</button>' : ''}
     <button type="button" class="secondary" id="save" ${dirty ? '' : 'disabled'}>${dirty ? 'Save' : 'Saved'}</button>
-    <button type="button" class="secondary" id="build">Build</button>
+    <button type="button" class="secondary" id="run">${run}</button>
     ${
       judge
         ? `<button type="button" class="secondary" id="reject">Ask for changes</button><button type="button" class="primary" id="approve">Approve</button>`
         : ['pending', 'published'].includes(p.state)
           ? ''
-          : `<button type="button" class="primary" id="review" ${ready ? '' : 'disabled title="Build this version first"'}>${state.me.admin ? 'Publish' : 'Send for review'}</button>`
+          : `<button type="button" class="primary" id="review" ${ready ? '' : `disabled title="Press ${run} first"`}>${state.me.admin ? 'Publish' : 'Send for review'}</button>`
     }</div>${p.note ? `<p class="warn">Reviewer: ${esc(p.note)}</p>` : ''}`
   const act = (id, work) => {
     if (!$(id)) return
@@ -240,19 +236,22 @@ function bar() {
       bar()
     }
   }
+  const send = async (path, body) => (desk.p = await api(`polygon/${p.id}/${path}`, 'POST', body))
   const decide = async (approve, note) => {
-    p = await api(`workshop/${p.id}/decide`, 'POST', { approve, note, rev: p.rev })
+    await send('decide', { approve, note, rev: desk.p.rev })
     await load()
   }
   act('save', save)
-  act('build', async () => {
-    if (dirty) await save()
-    p = await api(`workshop/${p.id}/build`, 'POST')
-    show('build')
+  act('run', async () => {
+    const stop = draft.blocks && maker.stop()
+    if (stop) return show(stop[0]), say(stop[1])
+    if (desk.dirty) await save()
+    await send('build')
+    show(draft.blocks ? 'check' : 'build')
     watch()
   })
   act('review', async () => {
-    p = await api(`workshop/${p.id}/review`, 'POST')
+    await send('review')
     if (state.me.admin) await decide(true)
   })
   act('approve', () => decide(true))
@@ -260,82 +259,107 @@ function bar() {
     const note = prompt('What should the author change?')
     if (note) await decide(false, note)
   })
+  act('swap', async () => {
+    if (!confirm('Your blocks turn into C++ code that you can edit. Code cannot turn back into blocks.')) return
+    if (!check(draft.blocks.lines).length) fill(draft)
+    draft.blocks = null
+    desk.dirty = true
+    menu()
+    show('tests')
+  })
 }
 
 async function save() {
-  p = await api('workshop/' + p.id, 'PUT', { draft, rev: p.rev })
-  dirty = false
+  const { p, draft } = desk
+  if (draft.blocks && !check(draft.blocks.lines).length) fill(draft)
+  desk.p = await api('polygon/' + p.id, 'PUT', { draft, rev: p.rev })
+  desk.dirty = false
 }
 
 async function watch() {
-  const id = p.id
-  while (['queued', 'running'].includes(p.build)) {
+  const { id } = desk.p
+  while (['queued', 'running'].includes(desk.p.build)) {
     await new Promise((done) => setTimeout(done, 2000))
-    if (!$('desk') || p.id !== id) return
-    const now = await api('workshop/' + id).catch(() => p)
-    if (now.build === p.build) continue
-    p = now
-    if (tab === 'build') show('build')
+    if (!$('desk') || desk.p.id !== id) return
+    const now = await api('polygon/' + id).catch(() => desk.p)
+    if (now.build === desk.p.build) continue
+    desk.p = now
+    if (['build', 'check'].includes(desk.tab)) show(desk.tab)
     bar()
   }
 }
 
+// Page
+const kit = () => (desk.draft.blocks ? maker : { tabs, views })
+const menu = () =>
+  ($('tabs').innerHTML = Object.entries(kit().tabs)
+    .map(([key, name]) => `<button type="button" data-tab="${key}">${name}</button>`)
+    .join(''))
 function show(name) {
-  tab = name
+  desk.tab = name
   for (const el of $('tabs').children) el.classList.toggle('selected', el.dataset.tab === name)
-  $('desk').innerHTML = views[name]()
-  if (name === 'statement') preview()
+  $('desk').innerHTML = kit().views[name]()
+  if (desk.draft.blocks) maker.after(name)
+  preview()
+}
+function touch() {
+  if (desk.dirty) return
+  desk.dirty = true
+  bar()
 }
 
 export async function editor(id) {
   if (!state.user)
-    return { title: 'Workshop', html: '<div class="empty"><button class="link" data-login>Sign in</button> to edit problems.</div>' }
-  p = await api('workshop/' + id).catch(() => null)
-  if (!p) return missing()
-  draft = p.draft
-  dirty = false
+    return { title: 'Polygon', html: '<div class="empty"><button class="link" data-login>Sign in</button> to edit problems.</div>' }
+  desk.p = await api('polygon/' + id).catch(() => null)
+  if (!desk.p) return missing()
+  desk.draft = desk.p.draft
+  desk.dirty = false
   return {
-    title: draft.name,
-    html: `<div class="tabs" id="tabs">${Object.entries(tabs)
-      .map(([key, name]) => `<button type="button" data-tab="${key}">${name}</button>`)
-      .join('')}</div><div class="bar" id="bar"></div><div id="desk"></div>`,
+    title: desk.draft.name,
+    html: '<div class="tabs" id="tabs"></div><div class="bar" id="bar"></div><div id="desk"></div>',
     ready() {
       let later
-      const change = (e) => {
-        const { path } = e.target.dataset
-        if (!path) return
-        const keys = path.split('.')
-        const key = keys.pop()
-        const at = keys.length ? reach(keys.join('.')) : draft
-        const { type, checked, value } = e.target
-        at[key] = type === 'checkbox' ? checked : type === 'number' ? (value === '' ? null : Number(value)) : value
-        if (!dirty) {
-          dirty = true
-          bar()
+      $('desk').oninput = ({ target }) => {
+        const { path } = target.dataset
+        if (path) {
+          const keys = path.split('.')
+          const key = keys.pop()
+          const at = keys.length ? reach(keys.join('.')) : desk.draft
+          const { type, checked, value } = target
+          at[key] = type === 'checkbox' ? checked : type === 'number' ? (value === '' ? null : Number(value)) : value
         }
+        touch()
+        say()
         clearTimeout(later)
-        if (tab === 'statement') later = setTimeout(preview, 150)
-        if ('redraw' in e.target.dataset) {
-          if (path === 'checker.kind' && value === 'custom') draft.checker.source ||= samples.checker
-          show(tab)
-        }
+        later = setTimeout(preview, 150)
+        if ('redraw' in target.dataset) {
+          if (path === 'checker.kind' && target.value === 'custom') desk.draft.checker.source ||= samples.checker
+          show(desk.tab)
+        } else if (desk.draft.blocks) maker.change(target)
       }
-      $('desk').oninput = change
       $('desk').onkeydown = (e) => e.target.classList.contains('code') && typing(e)
       $('desk').onclick = (e) => {
-        const { add, cut, fill } = e.target.dataset
-        if (add) draft[add].push(blanks[add]())
-        else if (cut) {
-          const [list, i] = cut.split('.')
+        const data = e.target.closest('button')?.dataset
+        if (!data) return
+        if (data.go) return say(), show(data.go), scrollTo(0, 0)
+        const { draft } = desk
+        if (data.add) draft[data.add].push(blanks[data.add]())
+        else if (data.cut) {
+          const [list, i] = data.cut.split('.')
           draft[list].splice(i, 1)
-        } else if (fill) draft[fill] = samples[fill]
-        else return
-        dirty = true
-        show(tab)
-        bar()
+        } else if (data.fill) draft[data.fill] = samples[data.fill]
+        else if (!draft.blocks || !maker.click(data)) return
+        show(desk.tab)
+        touch()
       }
-      $('tabs').onclick = (e) => e.target.dataset.tab && show(e.target.dataset.tab)
-      show('statement')
+      maker.dragging($('desk'), () => {
+        show(desk.tab)
+        touch()
+      })
+      $('tabs').onclick = (e) => e.target.dataset.tab && (say(), show(e.target.dataset.tab))
+      menu()
+      show(Object.keys(kit().tabs)[0])
       bar()
       watch()
     },

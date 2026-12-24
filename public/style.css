@@ -668,6 +668,9 @@ aside td {
   gap: 22px;
   align-items: start;
 }
+.split.wider {
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+}
 .file {
   display: grid;
   gap: 10px;
@@ -680,6 +683,117 @@ aside td {
 }
 .file > .link {
   width: auto;
+}
+
+.palette {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+}
+.line {
+  margin-bottom: 10px;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.line.active {
+  border-color: #2463a7;
+}
+.line.over {
+  border-style: dashed;
+  background: var(--pale);
+}
+.line label {
+  font-size: 13px;
+}
+.slots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-height: 34px;
+  margin-top: 9px;
+}
+.block {
+  display: grid;
+  grid-template-columns: auto minmax(0, auto) auto;
+  align-items: center;
+  gap: 0 9px;
+  padding: 6px 9px;
+  border: 1px solid;
+  border-radius: 5px;
+  color: inherit;
+  font: 13px/1.9 Arial, sans-serif;
+}
+button.block {
+  display: block;
+  font-weight: bold;
+  cursor: grab;
+}
+.block b {
+  cursor: grab;
+}
+.block input,
+.line label input {
+  padding: 3px 5px !important;
+  min-width: 34px;
+  field-sizing: content;
+  font-family: var(--mono);
+}
+.block select {
+  padding: 3px 4px;
+}
+.block button {
+  padding: 0 3px;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.block.number {
+  border-color: #9cbde4;
+  background: #e8f1fc;
+}
+.block.list {
+  border-color: #9ccf9f;
+  background: #e9f6e8;
+}
+.block.text {
+  border-color: #cdb0e0;
+  background: #f5edfa;
+}
+.block.grid {
+  border-color: #ecc28d;
+  background: #fdf1e0;
+}
+.oops {
+  margin: 0;
+  color: #a32020;
+  font-size: 13px;
+}
+.oops:empty {
+  display: none;
+}
+.block .oops {
+  grid-column: 1 / -1;
+}
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.groups td:first-child {
+  width: 150px;
+}
+.groups td > .row {
+  justify-content: start;
+  margin-bottom: 6px;
+}
+.groups input {
+  width: 96px;
+}
+.groups .num input {
+  width: 64px;
 }
 
 .bio {
@@ -720,7 +834,8 @@ aside td {
 @media (max-width: 1130px) {
   nav {
     gap: 16px;
-    overflow-x: auto;
+    overflow: auto hidden;
+    scrollbar-width: none;
   }
   #search {
     display: none;
@@ -735,6 +850,8 @@ aside td {
   }
   .layout,
   .split,
+  .split.wider,
+  .pair,
   .fields {
     grid-template-columns: minmax(0, 1fr);
   }

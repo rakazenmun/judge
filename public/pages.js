@@ -285,7 +285,7 @@ export function submitPage() {
 // Submissions
 const listing = (title, rows, load, every) => ({
   title,
-  html: `<div class="box"><div class="cap"><h2>${title}</h2></div><div id="rows">${table(rows)}</div></div>`,
+  html: `<div class="box"><div class="cap"><h2>${esc(title)}</h2></div><div id="rows">${table(rows)}</div></div>`,
   every,
   async update() {
     if (!state.user && !offline.on()) {
@@ -301,7 +301,7 @@ export function submissions() {
   const code = query('problem')
   let busy = false
   const page = listing(
-    code && find(code) ? 'My submissions · ' + esc(find(code).name) : 'My submissions',
+    code && find(code) ? 'My submissions · ' + find(code).name : 'My submissions',
     last(code),
     () => history(code),
     offline.on() ? 250 : 2500,

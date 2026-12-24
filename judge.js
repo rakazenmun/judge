@@ -67,6 +67,10 @@ export function clean(raw, old = {}) {
   })
   if (p.solutions.filter((s) => s.expect === 'main').length > 1)
     throw Error('Only one solution can be the main one.')
+  if (raw.blocks) {
+    if (JSON.stringify(raw.blocks).length > 50000) throw Error('There are too many blocks.')
+    p.blocks = raw.blocks
+  }
   for (const key of ['set', 'guide', 'cows']) if (old[key]) p[key] = old[key]
   return p
 }

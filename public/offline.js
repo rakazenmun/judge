@@ -4,11 +4,15 @@ const kept = 'wnbase-offline-1'
 const shell = [
   '/',
   '/app.js',
+  '/blocks.js',
   '/compiler.js',
   '/data.js',
+  '/form.js',
+  '/maker.js',
   '/mark.svg',
   '/offline.js',
   '/pages.js',
+  '/polygon.js',
   '/profile.js',
   '/rating.json',
   '/run.js',
@@ -16,7 +20,6 @@ const shell = [
   '/style.css',
   '/text.js',
   '/ui.js',
-  '/workshop.js',
 ]
 const tools = [
   '/katex/katex.mjs',

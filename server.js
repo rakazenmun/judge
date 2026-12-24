@@ -8,6 +8,7 @@ import { promisify } from 'node:util'
 import { storage } from './storage.js'
 import { runner } from './modal-runner.js'
 import { judge, build, blank, clean, open } from './judge.js'
+import { starter } from './public/blocks.js'
 
 const env = process.env
 const production = env.NODE_ENV === 'production' || !!env.RENDER
@@ -172,18 +173,21 @@ app.post(
   },
 )
 
-// Workshop
+// Polygon
 const desk = (req, extra) => ({ owner: req.owner, admin: req.admin, id: number(req.params.id), ...extra })
 const reply = (res, row) =>
   !row ? res.sendStatus(404) : row.error ? res.status(409).json(row) : res.json(row)
-app.get('/api/workshop', async (req, res) => res.json(await rpc('desk', desk(req))))
-app.post('/api/workshop', limit(30, 'Too many new problems. Try again later.'), async (req, res) => {
-  const row = await rpc('create', { owner: req.owner, draft: blank() })
+app.get('/api/polygon', async (req, res) => res.json(await rpc('desk', desk(req))))
+app.post('/api/polygon', limit(30, 'Too many new problems. Try again later.'), async (req, res) => {
+  const row = await rpc('create', {
+    owner: req.owner,
+    draft: { ...blank(), blocks: starter(), solutions: [{ name: 'main.cpp', source: '', expect: 'main' }] },
+  })
   if (!row) return res.status(429).json({ error: 'You can have 30 unpublished problems.' })
   res.status(201).json(row)
 })
-app.get('/api/workshop/:id', async (req, res) => reply(res, await rpc('get', desk(req))))
-app.put('/api/workshop/:id', large, async (req, res) => {
+app.get('/api/polygon/:id', async (req, res) => reply(res, await rpc('get', desk(req))))
+app.put('/api/polygon/:id', large, async (req, res) => {
   const old = await rpc('get', desk(req))
   if (!old) return res.sendStatus(404)
   let draft
@@ -194,13 +198,13 @@ app.put('/api/workshop/:id', large, async (req, res) => {
   }
   reply(res, await rpc('save', desk(req, { draft, rev: req.body.rev })))
 })
-app.post('/api/workshop/:id/build', limit(30, 'Build limit reached. Try again later.'), async (req, res) => {
+app.post('/api/polygon/:id/build', limit(30, 'Build limit reached. Try again later.'), async (req, res) => {
   if (!run) return res.status(503).json({ error: 'Judge not configured.' })
   reply(res, await rpc('build', desk(req)))
   work()
 })
-app.post('/api/workshop/:id/review', async (req, res) => reply(res, await rpc('review', desk(req))))
-app.post('/api/workshop/:id/decide', small, async (req, res) => {
+app.post('/api/polygon/:id/review', async (req, res) => reply(res, await rpc('review', desk(req))))
+app.post('/api/polygon/:id/decide', small, async (req, res) => {
   if (!req.admin) return res.sendStatus(403)
   const { approve, rev, note } = req.body || {}
   const p = await rpc('get', desk(req, { full: true }))

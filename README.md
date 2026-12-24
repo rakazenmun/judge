@@ -17,22 +17,24 @@ Open http://127.0.0.1:3000. Without keys you can read problems and use offline m
 
 1. In Supabase, run all of `supabase.sql` in the SQL editor. It is safe to run again. Old submissions stay. Until you run a new version, the site shows a notice and keeps judging.
 2. In Render, set the variables listed in `.env.example`. `PUBLIC_ORIGIN` must match the site address exactly, with no slash at the end.
-3. Set `ADMIN_USER_ID` to your Clerk user ID. The Workshop page shows your ID until this is set. The admin approves problems and can edit every problem.
+3. Set `ADMIN_USER_ID` to your Clerk user ID. The Polygon page shows your ID until this is set. The admin approves problems and can edit every problem.
 4. Check `/health` for the site and `/health/db` for the database.
 
-On start, the server adds the problems from `data/seeds.br` to the database. It updates them when the file changes, but never touches a problem that someone edited in the Workshop.
+On start, the server adds the problems from `data/seeds.br` to the database. It updates them when the file changes, but never touches a problem that someone edited in Polygon.
 
 ## Write a problem
 
-Open Workshop and press New problem.
+Open Polygon and press New problem. You only need C++.
 
-- **Statement:** plain text with `$math$`, `` `code` ``, `**bold**` and code blocks. The preview updates as you type.
-- **Tests:** write small ones by hand and mark some as examples. Generate big ones with a testlib generator and a script.
-- **Validator:** a testlib program that rejects bad inputs.
-- **Checker:** pick a built-in comparison or write a testlib checker.
-- **Solutions:** one main solution makes the answers. Add slow and wrong ones with the result you expect.
+1. **Question:** write the story and what to print.
+2. **Input:** add blocks line by line. `n = random number from 1 to 100`, `a = n random numbers from 1 to 1000`, random letters, or a grid. Limits can use earlier names, like `n-1` or `2n`. The blocks make the tests, check them, and write the input text for readers.
+3. **Solution:** paste your C++ code. It makes the answers. You can also paste code that should fail, to see if your tests catch it.
+4. **Tests:** choose how many tiny, random, big and extreme tests to make. Add examples, or your own ranges.
+5. **Check:** runs everything in a sandbox. When it passes, publish.
 
-Build runs all of it in a sandbox. A problem can go to review only after its current version builds. Editing a published problem keeps the old version live until the new one is approved.
+**Use code instead of blocks** turns the blocks into testlib code. Then you can edit the generator, script, validator and checker yourself, and set the result you expect from each solution.
+
+A problem can go to review only after its current version passes. Editing a published problem keeps the old version live until the new one is approved.
 
 Limits: 100 tests, 8 MB per test, 24 MB in total, 10 seconds and 512 MB per run.
 
@@ -58,7 +60,7 @@ Offline submissions stay on the device. Labels are sent the next time you are on
 
 ## Built-in problems
 
-`data/cows.js`, `data/practice.json` and `data/guide/*.js` hold the sources. After changing them, run `npm run seed` on Linux with g++ and Python 3. It builds every problem the same way the Workshop does and writes `data/seeds.br`.
+`data/cows.js`, `data/practice.json` and `data/guide/*.js` hold the sources. After changing them, run `npm run seed` on Linux with g++ and Python 3. It builds every problem the same way Polygon does and writes `data/seeds.br`.
 
 The list in `data/guide/list.json` comes from the [USACO Guide](https://usaco.guide), CC BY-NC-SA 4.0. The tests for those problems are our own.
 
