@@ -572,3 +572,18 @@ dialog input {
     font-size: 10px;
   }
 }
+#network:not(:empty) {
+  padding: 8px 4px;
+  font-size: 13px;
+  color: #38604b;
+  border-bottom: 1px solid #ddd;
+}
+#drafts:not(:empty) {
+  margin: 20px 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+#drafts p {
+  font-size: 14px;
+}

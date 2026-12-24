@@ -1,0 +1,56 @@
+// Bump this version whenever a cached asset changes.
+const version = 'wnbase-public-v1'
+const assets = [
+  '/index.html',
+  '/app.js',
+  '/profile.js',
+  '/problems.js',
+  '/style.css',
+  '/rating.json',
+  '/mark.svg',
+]
+const pages = [
+  '/',
+  '/problem/001',
+  '/problem/002',
+  '/problems',
+  '/submit',
+  '/submissions',
+  '/status',
+  '/profile',
+  '/vscode',
+]
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    (async () => {
+      const cache = await caches.open(version)
+      await cache.addAll(
+        assets.map((path) => new Request(path, { cache: 'reload', credentials: 'omit' })),
+      )
+      await self.skipWaiting()
+    })(),
+  )
+})
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    (async () => {
+      for (const key of await caches.keys())
+        if (key.startsWith('wnbase-public-') && key !== version) await caches.delete(key)
+      await self.clients.claim()
+    })(),
+  )
+})
+self.addEventListener('fetch', (event) => {
+  const request = event.request
+  const url = new URL(request.url)
+  if (request.method !== 'GET' || url.origin !== self.location.origin) return
+  const path =
+    request.mode === 'navigate' && pages.includes(url.pathname) ? '/index.html' : url.pathname
+  if (!assets.includes(path)) return
+  event.respondWith(
+    (async () => {
+      const cache = await caches.open(version)
+      return (await cache.match(path)) || fetch(request)
+    })(),
+  )
+})

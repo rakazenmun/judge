@@ -7,6 +7,7 @@ const current =
   page === 'problem' ? problems.find((p) => p.id === route.split('/')[2]) : problems[0]
 const name = (id) => problems.find((p) => p.id === id)?.name || 'Archived'
 const main = $('main')
+let offline = false
 const selected =
   new URLSearchParams(location.search).get('problem') || sessionStorage.getItem('lastProblem')
 if (page === 'problem' && current) sessionStorage.setItem('lastProblem', current.id)
@@ -91,7 +92,7 @@ function guide() {
 if (page === 'problems') main.innerHTML = list()
 else if (page === 'submit') {
   main.innerHTML = `<h1 class="page">Submit solution</h1><div class="upload"><form class="inner" id="submitForm">
- <label for="pick">Problem</label><select id="pick">${problems.map(p=>'<option value="'+p.id+'" '+(selected===p.id?'selected':'')+'>'+p.id+'. '+p.name+'</option>').join('')}</select>
+ <label for="pick">Problem</label><select id="pick">${problems.map((p) => '<option value="' + p.id + '" ' + (selected === p.id ? 'selected' : '') + '>' + p.id + '. ' + p.name + '</option>').join('')}</select>
  <label for="language">Language</label><select id="language"><option>GNU C++23</option></select>
  <label for="file">Choose file</label><input type="file" id="file" accept=".cpp,.cc,.cxx">
  <button class="primary" id="submit">Submit</button><p class="hint" id="policy">C++ source only · 64 KiB maximum</p></form></div>`
@@ -106,12 +107,11 @@ else if (page === 'submit') {
 } else if (page === 'vscode') {
   main.innerHTML = guide()
   const id = new URLSearchParams(location.search).get('p')
+  const payload = JSON.stringify(
+    companion(problems.find((p) => p.id === id) || problems[0], location.origin),
+  )
   $('curl').textContent =
-    'curl -fsS ' +
-    location.origin +
-    '/api/problems/' +
-    (problems.some((p) => p.id === id) ? id : '001') +
-    ' | curl -fsS --data-binary @- http://127.0.0.1:27121/'
+    "curl -fsS --data-binary '" + payload.replaceAll("'", "'\\''") + "' http://127.0.0.1:27121/"
   $('copy').onclick = async () => {
     await navigator.clipboard.writeText($('curl').textContent)
     $('copy').textContent = 'Copied'
@@ -144,6 +144,7 @@ else {
 if (page === 'submit') {
   $('submitForm').onsubmit = async (e) => {
     e.preventDefault()
+    if (offline) return saveDraft()
     if (!user) return signIn()
     if (!config.ready)
       return message(
@@ -171,6 +172,7 @@ if (page === 'submit') {
   }
 }
 function renderHistory() {
+  if (offline) return
   if (page === 'profile') stats(historyRows)
   for (const p of problems) {
     const cell = $('p' + p.id),
@@ -263,8 +265,160 @@ function script(src, key) {
     document.head.append(s)
   })
 }
+const network = document.createElement('div')
+network.id = 'network'
+network.setAttribute('role', 'status')
+main.before(network)
+let ready = false
+function connection() {
+  if (config.local) return
+  offline = !navigator.onLine || !!config.disconnected
+  network.replaceChildren()
+  if (offline) {
+    network.append('Offline practice · Run samples in VS Code. Sign-in and judging need internet. ')
+    const retry = document.createElement('a')
+    retry.href = location.href
+    retry.textContent = 'Reconnect'
+    network.append(retry)
+  } else if (ready) {
+    network.textContent = '✓ Ready offline · Both problems and samples saved in this browser'
+  }
+  if ($('submit')) {
+    $('submit').textContent = offline ? 'Save draft on device' : 'Submit'
+    $('policy').textContent = offline
+      ? 'Anyone using this browser profile can open saved drafts. Submit manually after reconnecting.'
+      : 'C++ source only · 64 KiB maximum'
+  }
+  if (offline && $('recent')) $('recent').textContent = 'Reconnect for live results.'
+  if (offline && $('login')) $('login').hidden = true
+}
+async function cachePractice() {
+  if (!('serviceWorker' in navigator)) throw Error()
+  const reg = await navigator.serviceWorker.register('/sw.js')
+  const worker = reg.installing
+  if (worker)
+    await new Promise((resolve, reject) => {
+      function check() {
+        if (worker.state === 'activated') resolve()
+        if (worker.state === 'redundant') reject(Error())
+      }
+      worker.addEventListener('statechange', check)
+      check()
+    })
+  await navigator.serviceWorker.ready
+  ready = true
+  connection()
+}
+const draftKey = 'wnbase.draft.'
+function drafts() {
+  if (!['submit', 'submissions'].includes(page)) return
+  let box = $('drafts')
+  if (!box) {
+    box = document.createElement('section')
+    box.id = 'drafts'
+    main.append(box)
+  }
+  box.replaceChildren()
+  for (const p of problems) {
+    const key = draftKey + p.id
+    let draft
+    try {
+      draft = JSON.parse(localStorage.getItem(key))
+    } catch {
+      continue
+    }
+    if (!draft) continue
+    if (!box.childNodes.length) box.innerHTML = '<h2>Drafts on this device</h2>'
+    const row = document.createElement('p')
+    row.append(p.name + ' · ' + draft.name + ' · ' + new Date(draft.time).toLocaleString() + ' ')
+    const load = document.createElement('button')
+    load.className = 'link'
+    load.textContent = 'Open'
+    load.onclick = () => {
+      if (page !== 'submit') {
+        location.href = '/submit?problem=' + p.id + '&draft=1'
+        return
+      }
+      $('pick').value = p.id
+      const files = new DataTransfer()
+      files.items.add(new File([draft.source], draft.name, { type: 'text/plain' }))
+      $('file').files = files.files
+      message(
+        'Draft loaded for ' +
+          p.name +
+          '. ' +
+          (offline ? 'Reconnect to submit.' : 'Review the problem and click Submit.'),
+      )
+    }
+    const remove = document.createElement('button')
+    remove.className = 'link'
+    remove.textContent = 'Delete'
+    remove.onclick = () => {
+      if (confirm('Delete this local draft?')) {
+        localStorage.removeItem(key)
+        drafts()
+      }
+    }
+    row.append(load, ' · ', remove)
+    box.append(row)
+    if (
+      page === 'submit' &&
+      selected === p.id &&
+      new URLSearchParams(location.search).has('draft')
+    ) {
+      history.replaceState(null, '', '/submit?problem=' + p.id)
+      load.click()
+    }
+  }
+}
+async function saveDraft() {
+  const file = $('file').files[0],
+    id = $('pick').value
+  if (!file?.size || file.size > 65536 || !/[.](cpp|cxx|cc)$/i.test(file.name))
+    return message('Choose a C++ file up to 64 KiB.')
+  try {
+    const key = draftKey + id
+    if (localStorage.getItem(key) && !confirm('Replace the saved draft for ' + name(id) + '?'))
+      return
+    localStorage.setItem(
+      key,
+      JSON.stringify({ source: await file.text(), name: file.name, time: Date.now() }),
+    )
+    drafts()
+    message('Saved on this device. Reconnect and submit manually.')
+  } catch {
+    message('Could not save. Keep the original file in VS Code.')
+  }
+}
+
 async function init() {
-  config = await (await fetch('/api/config')).json()
+  try {
+    config = await (
+      await fetch('/api/config', { cache: 'no-store', signal: AbortSignal.timeout(6500) })
+    ).json()
+  } catch {
+    config = { disconnected: true }
+  }
+  if (!config.local) {
+    drafts()
+    connection()
+    addEventListener('offline', () => {
+      config.disconnected = true
+      connection()
+    })
+    addEventListener('online', () => {
+      if (offline) connection()
+    })
+    if (!offline)
+      cachePractice().catch(() => {
+        if (!offline)
+          network.textContent = 'Offline copy unavailable. Allow site storage and reload.'
+      })
+    if (offline) {
+      if (page === 'profile') await profile(true)
+      return
+    }
+  }
   if (page === 'profile') profile(config.local)
   if (config.local) {
     user = { id: 'local' }

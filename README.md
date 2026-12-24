@@ -45,3 +45,9 @@ Run `python3 offline.py` on the laptop. See START-HERE.txt. Only use trusted cod
 ## Profile and status
 
 The profile graph is Codeforces history, initially rakazen, with a saved snapshot for offline use. It does not assign a WNBase rating. Use Profile to look up a different public CF handle online. The solved count uses the last 100 personal submissions. Status shows the last 100 anonymized results to signed-in users. My submissions filters to the current user.
+
+## Browser offline practice
+
+Visit the deployed HTTPS site in a normal browser window and wait for “Ready offline”. Bookmark the same origin and try reopening /problems with Wi-Fi off before leaving. The service worker caches public resources only. Bump the cache version in public/sw.js when updating them. Clearing site data removes the offline copy and local drafts.
+
+Run samples in VS Code with CPH. The VS Code tab includes a self-contained terminal command for localhost if the browser blocks the button. On Submit code, save a draft per problem on a trusted device. Drafts are browser-local and visible to other users of the same browser profile. After reconnecting, click Reconnect, sign in, open a draft and submit manually. Live verdicts require the server. Use the separate Python runner for full offline judging.
