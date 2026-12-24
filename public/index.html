@@ -5,47 +5,33 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>WNBase Judge</title>
     <link rel="icon" href="/mark.svg" />
+    <link rel="stylesheet" href="/katex/katex.min.css" />
     <link rel="stylesheet" href="/style.css" />
   </head>
   <body>
-    <header>
+    <header class="top">
       <a class="logo" href="/" aria-label="WNBase Judge home"
-        ><img src="/mark.svg" alt="" width="51" height="46" /><span
-          >WNBase<span>Judge</span></span
-        ></a
+        ><img src="/mark.svg" alt="" width="51" height="46" /><span>WNBase<span>Judge</span></span></a
       >
-      <div id="account">
-        <button class="link" id="login">Sign in</button><span id="user"></span>
-      </div>
+      <div id="account"></div>
     </header>
     <nav>
-      <a href="/problems">Problemset</a><a href="/submit">Submit code</a
-      ><a href="/submissions">My submissions</a><a href="/status">Status</a
-      ><a href="/profile">Profile</a><a href="/vscode">VS Code</a>
+      <a href="/problems" data-menu="problems">Problemset</a>
+      <a href="/guide/bronze" data-menu="guide">Guide</a>
+      <a href="/submit" data-menu="submit">Submit</a>
+      <a href="/submissions" data-menu="submissions">My submissions</a>
+      <a href="/status" data-menu="status" class="live">Status</a>
+      <a href="/workshop" data-menu="workshop" class="live">Workshop</a>
+      <a href="/profile" data-menu="profile">Profile</a>
+      <a href="/vscode" data-menu="vscode">VS Code</a>
       <form id="search" role="search">
-        <input
-          placeholder="Find a problem"
-          aria-label="Find a problem"
-          name="q"
-          maxlength="50"
-        /><button aria-label="Search">
-          <svg width="16" height="16" viewBox="0 0 20 20">
-            <g fill="none" stroke="currentColor" stroke-width="2">
-              <circle cx="8" cy="8" r="6" />
-              <path d="m12.5 12.5 5 5" />
-            </g>
-          </svg>
-        </button>
+        <input id="q" placeholder="Find a problem" aria-label="Find a problem" maxlength="50" />
       </form>
+      <label class="switch"><input type="checkbox" id="offline" role="switch" /><i></i>Offline mode</label>
     </nav>
     <div id="notice" role="status" hidden></div>
     <main id="main"></main>
-    <footer><a href="/problems">WNBase Judge</a> · Competitive programming archive</footer>
-    <dialog>
-      <button id="close" aria-label="Close">×</button>
-      <h2 id="modalTitle"></h2>
-      <div id="modalText"></div>
-    </dialog>
+    <footer>WNBase Judge</footer>
     <script type="module" src="/app.js"></script>
   </body>
 </html>

@@ -1,0 +1,83 @@
+import * as offline from './offline.js'
+import { recall, store } from './ui.js'
+
+const nobody = () => ({ solved: {}, marks: {}, total: 0 })
+export const state = {
+  config: {},
+  user: recall('user', null),
+  me: recall('me', nobody()),
+  problems: [],
+  guide: [],
+}
+export const find = (code) => state.problems.find((p) => p.code === code)
+
+let open
+export const signed = new Promise((done) => (open = done))
+export const ready = () => open()
+
+export function become(user) {
+  const changed = user?.id !== state.user?.id
+  state.user = user
+  store('user', user)
+  if (!changed) return false
+  state.me = nobody()
+  store('me', state.me)
+  sessionStorage.clear()
+  return true
+}
+
+export async function api(path, method = 'GET', body) {
+  await signed
+  const token = await window.Clerk?.session?.getToken()
+  if (!token) throw Error('Sign in first.')
+  const headers = { Authorization: 'Bearer ' + token }
+  if (body) headers['Content-Type'] = 'application/json'
+  const res = await fetch('/api/' + path, { method, headers, body: body && JSON.stringify(body) })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw Error(data.error || 'The judge did not answer. Try again.')
+  return data
+}
+
+export async function load() {
+  const list = offline.on() ? await offline.list() : await (await fetch('/api/problems')).json()
+  Object.assign(state, list)
+}
+
+// Progress
+export async function refresh() {
+  if (offline.on()) {
+    const old = recall('me', nobody())
+    const solved = { ...old.solved }
+    const subs = await offline.history()
+    for (const s of subs) solved[s.problem] ||= s.verdict === 'AC'
+    state.me = { solved, marks: { ...old.marks, ...recall('marks', {}) }, total: subs.length }
+    return
+  }
+  for (const [code, color] of Object.entries(recall('marks', {})))
+    await api('marks/' + code, 'PUT', { color })
+  localStorage.removeItem('wn.marks')
+  state.me = await api('me')
+  store('me', state.me)
+}
+
+export async function mark(code, color) {
+  state.me.marks[code] = color
+  if (offline.on()) return store('marks', { ...recall('marks', {}), [code]: color })
+  store('me', state.me)
+  await api('marks/' + code, 'PUT', { color })
+}
+
+// Submissions
+const cached = (key) => JSON.parse(sessionStorage.getItem(key))
+export const last = (code = '') => (offline.on() ? null : cached('history' + code))
+export async function history(code = '') {
+  if (offline.on()) return (await offline.history()).filter((s) => !code || s.problem === code)
+  const rows = await api('submissions' + (code && '?problem=' + code))
+  sessionStorage.setItem('history' + code, JSON.stringify(rows))
+  return rows
+}
+export const status = () => api('status')
+export const submission = (id) =>
+  offline.on() ? offline.submission(id) : api('submissions/' + id)
+export const submit = (code, source) =>
+  offline.on() ? offline.submit(find(code), source) : api('submissions', 'POST', { problem: code, source })

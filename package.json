@@ -1,20 +1,22 @@
 {
   "name": "wnbase-judge",
-  "version": "1.0.0",
-  "description": "",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
   "main": "server.js",
   "scripts": {
+    "postinstall": "node scripts/vendor.js",
+    "seed": "node scripts/seed.js",
     "test": "node --test",
     "start": "node server.js"
   },
-  "keywords": [],
-  "author": "",
-  "type": "module",
   "dependencies": {
     "@clerk/express": "^2.1.112",
+    "@yowasp/clang": "22.0.0-git20695-13",
     "express": "^5.3.0",
     "express-rate-limit": "^8.7.6",
     "helmet": "^9.0.0",
+    "katex": "0.19.1",
     "modal": "0.12.1"
   },
   "engines": {

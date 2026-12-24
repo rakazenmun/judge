@@ -1,0 +1,255 @@
+import { db } from './store.js'
+
+const kept = 'wnbase-offline-1'
+const shell = [
+  '/',
+  '/app.js',
+  '/compiler.js',
+  '/data.js',
+  '/mark.svg',
+  '/offline.js',
+  '/pages.js',
+  '/profile.js',
+  '/rating.json',
+  '/run.js',
+  '/store.js',
+  '/style.css',
+  '/text.js',
+  '/ui.js',
+  '/workshop.js',
+]
+const tools = [
+  '/katex/katex.mjs',
+  '/katex/katex.min.css',
+  '/testlib.h',
+  '/clang/bundle.js',
+  '/clang/llvm-resources.tar',
+  '/clang/llvm.core.wasm',
+  '/clang/llvm.core2.wasm',
+  '/clang/llvm.core3.wasm',
+  '/clang/llvm.core4.wasm',
+]
+const weight = 105100000
+
+export const on = () => localStorage.getItem('wn.offline') === '1'
+
+// Setup
+async function grab(path, options) {
+  const res = await fetch(path, options)
+  if (!res.ok) throw Error('Could not download ' + path)
+  return res
+}
+
+export async function prepare(say = () => {}) {
+  await navigator.serviceWorker.register('/sw.js')
+  const box = await caches.open(kept)
+  const css = await (await grab('/katex/katex.min.css')).text()
+  const fonts = [...new Set(css.match(/fonts\/[\w-]+\.woff2/g))].map((f) => '/katex/' + f)
+  let got = 0
+  for (const path of [...tools, ...fonts]) {
+    if (await box.match(path)) continue
+    const res = await grab(path)
+    const count = new TransformStream({
+      transform(part, out) {
+        got += part.length
+        say('Downloading the C++ compiler', got / weight)
+        out.enqueue(part)
+      },
+    })
+    const type = res.headers.get('Content-Type')
+    await box.put(
+      path,
+      new Response(res.body.pipeThrough(count), { headers: { 'Content-Type': type } }),
+    )
+  }
+  const fresh = await Promise.all(shell.map((path) => grab(path, { cache: 'no-cache' })))
+  await Promise.all(shell.map((path, i) => box.put(path, fresh[i])))
+
+  const list = await (await grab('/api/problems', { cache: 'no-cache' })).json()
+  let done = 0
+  for (const p of list.problems) {
+    say('Saving problems', done++ / list.problems.length)
+    if ((await db('tests', 'get', p.code))?.v === p.v) continue
+    const pack = await (await grab('/api/tests/' + p.code)).json()
+    await db('tests', 'put', pack, p.code)
+  }
+  await db('kept', 'put', list, 'list')
+  say('Getting bits/stdc++.h ready')
+  await warm()
+  for (const key of await caches.keys()) if (key !== kept) await caches.delete(key)
+}
+
+export async function turn(yes) {
+  const box = await caches.open(kept)
+  if (yes) {
+    await box.put('/on', new Response('1'))
+    localStorage.setItem('wn.offline', '1')
+  } else {
+    await box.delete('/on')
+    localStorage.removeItem('wn.offline')
+  }
+}
+export const saved = async () => (await caches.has(kept)) && !!(await db('kept', 'get', 'list'))
+export const list = () => db('kept', 'get', 'list')
+export const warm = () => ask('warm')
+
+// Workers
+let builder,
+  runner,
+  count = 0
+const waiting = new Map()
+function ask(op, data = {}) {
+  if (!builder) {
+    builder = new Worker('/compiler.js', { type: 'module' })
+    builder.onmessage = ({ data }) => {
+      const [done, fail] = waiting.get(data.id)
+      waiting.delete(data.id)
+      data.error ? fail(Error(data.error)) : done(data.value)
+    }
+    builder.onerror = (e) => {
+      for (const [, fail] of waiting.values()) fail(Error(e.message || 'The compiler did not load.'))
+      waiting.clear()
+      builder = null
+    }
+  }
+  return new Promise((done, fail) => {
+    waiting.set(++count, [done, fail])
+    builder.postMessage({ id: count, op, ...data })
+  })
+}
+function exec(job, ms) {
+  runner ??= new Worker('/run.js', { type: 'module' })
+  return new Promise((done) => {
+    const late = setTimeout(() => {
+      runner.terminate()
+      runner = null
+      done({ late: true, ms, kb: 0, out: '', err: '' })
+    }, ms + 1000)
+    runner.onmessage = ({ data }) => {
+      clearTimeout(late)
+      done(data)
+    }
+    runner.postMessage(job)
+  })
+}
+
+// Checkers
+const clip = (s, n = 500) => (s.length > n ? s.slice(0, n) + '...' : s)
+const split = (s) => (s.trim() ? s.trim().split(/\s+/) : [])
+const number = (s) => (/^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(s) ? Number(s) : null)
+export function compare(kind, out, answer) {
+  let got, want
+  const word = kind === 'lines' ? 'line' : 'token'
+  if (kind === 'lines')
+    [got, want] = [out, answer].map((s) =>
+      s
+        .trimEnd()
+        .split('\n')
+        .map((x) => x.trimEnd()),
+    )
+  else [got, want] = [out, answer].map(split)
+  if (kind === 'nocase') [got, want] = [got, want].map((x) => x.map((s) => s.toLowerCase()))
+  for (let i = 0; i < Math.min(got.length, want.length); i++) {
+    if (got[i] === want[i]) continue
+    if (kind === 'float') {
+      const x = number(got[i]),
+        y = number(want[i])
+      if (x !== null && y !== null && Math.abs(x - y) <= 1e-6 * Math.max(1, Math.abs(y))) continue
+    }
+    return [false, `${word} ${i + 1}: expected ${clip(want[i], 60)}, found ${clip(got[i], 60)}`]
+  }
+  if (got.length !== want.length)
+    return [false, `expected ${want.length} ${word}s, found ${got.length}`]
+  return [true, '']
+}
+const checkers = new Map()
+async function checker(p) {
+  if (p.checker.kind !== 'custom') return (test, out) => compare(p.checker.kind, out, test.answer)
+  if (!checkers.has(p.v)) {
+    const { wasm, log } = await ask('compile', { source: p.checker.source, memory: 512 })
+    if (!wasm) throw Error('The checker does not compile here.\n' + log)
+    checkers.set(p.v, await WebAssembly.compile(wasm))
+  }
+  const module = checkers.get(p.v)
+  return async (test, out) => {
+    const files = { input: test.input, output: out, answer: test.answer }
+    const args = ['check', '/input', '/output', '/answer']
+    const r = await exec({ module, args, files }, 20000)
+    if (r.late || r.trap || r.code > 2) throw Error('The checker failed. ' + (r.err || r.trap || ''))
+    return [r.code === 0, clip(r.err.trim(), 300)]
+  }
+}
+
+// Judge
+function verdict(r, p) {
+  const limit = p.time * 2
+  if (r.late || r.ms > limit) return ['TLE', '']
+  if (r.kb > (p.memory + 64) * 1024 || /bad_alloc/.test(r.err)) return ['MLE', '']
+  if (r.trap === 'depth')
+    return ['RTE', 'The recursion is too deep for a browser. Submit online to check this one.']
+  if (r.trap === 'output') return ['RTE', 'Output limit exceeded']
+  if (r.trap) return ['RTE', r.trap]
+  if (r.code) return ['RTE', 'Exit code ' + r.code]
+  return ['', '']
+}
+export async function judge(p, source, say) {
+  const total = p.count
+  say('Compiling')
+  const [{ tests }, made] = await Promise.all([
+    db('tests', 'get', p.code),
+    ask('compile', { source, memory: p.memory }),
+  ])
+  if (!made.wasm) return { verdict: 'CE', passed: 0, total, first: null, log: made.log, tests: [] }
+  const [module, check] = await Promise.all([WebAssembly.compile(made.wasm), checker(p)])
+  const rows = []
+  for (const [i, test] of tests.entries()) {
+    say('Running on test ' + (i + 1))
+    const r = await exec({ module, input: test.input }, p.time * 2)
+    let [v, note] = verdict(r, p)
+    if (!v) {
+      let good
+      ;[good, note] = await check(test, r.out)
+      v = good ? 'AC' : 'WA'
+    }
+    rows.push({
+      v,
+      note,
+      ms: r.ms,
+      kb: Math.max(0, r.kb - 65536),
+      input: clip(test.input),
+      answer: clip(test.answer),
+      out: clip(r.out),
+    })
+    if (v !== 'AC') break
+  }
+  const last = rows.at(-1)
+  const passed = rows.filter((t) => t.v === 'AC').length
+  return {
+    verdict: last.v,
+    passed,
+    total,
+    first: last.v === 'AC' ? null : rows.length,
+    ms: Math.max(...rows.map((t) => t.ms)),
+    kb: Math.max(...rows.map((t) => t.kb)),
+    log: made.log,
+    tests: rows,
+  }
+}
+
+// Submissions
+const pending = []
+export const history = async () => [...pending, ...(await db('subs', 'getAll')).reverse()]
+export const submission = (id) => db('subs', 'get', Number(id))
+export function submit(p, source) {
+  const row = { problem: p.code, source, verdict: 'Running', created: new Date().toISOString(), mine: true }
+  pending.unshift(row)
+  judge(p, source, (step) => (row.step = step))
+    .then((result) => Object.assign(row, result))
+    .catch((e) => Object.assign(row, { verdict: 'Judge error', log: e.message, tests: [] }))
+    .then(async () => {
+      delete row.step
+      await db('subs', 'add', row)
+      pending.splice(pending.indexOf(row), 1)
+    })
+  return row
+}

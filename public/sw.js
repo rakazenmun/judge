@@ -1,60 +1,24 @@
-// Bump this version whenever a cached asset changes.
-const version = 'wnbase-public-flight-v4'
-const assets = [
-  '/index.html',
-  '/app.js',
-  '/flight.js',
-  '/profile.js',
-  '/problems.js',
-  '/style.css',
-  '/rating.json',
-  '/practice.json',
-  '/mark.svg',
-]
-const pages = [
-  '/',
-  ...Array.from({ length: 30 }, (_, i) => '/problem/' + String(i + 3).padStart(3, '0')),
-  '/problem/000',
-  '/problem/001',
-  '/problem/002',
-  '/problems',
-  '/submit',
-  '/submissions',
-  '/status',
-  '/profile',
-  '/vscode',
-]
-self.addEventListener('install', (event) => {
-  event.waitUntil(
+const kept = 'wnbase-offline-1'
+
+self.addEventListener('install', () => self.skipWaiting())
+self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()))
+self.addEventListener('fetch', (e) => {
+  const url = new URL(e.request.url)
+  if (e.request.method !== 'GET' || url.origin !== location.origin) return
+  if (url.pathname.startsWith('/api/')) return
+  const key = e.request.mode === 'navigate' ? '/' : url.pathname
+  e.respondWith(
     (async () => {
-      const cache = await caches.open(version)
-      await cache.addAll(
-        assets.map((path) => new Request(path, { cache: 'reload', credentials: 'omit' })),
-      )
-      await self.skipWaiting()
-    })(),
-  )
-})
-self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    (async () => {
-      for (const key of await caches.keys())
-        if (key.startsWith('wnbase-public-') && key !== version) await caches.delete(key)
-      await self.clients.claim()
-    })(),
-  )
-})
-self.addEventListener('fetch', (event) => {
-  const request = event.request
-  const url = new URL(request.url)
-  if (request.method !== 'GET' || url.origin !== self.location.origin) return
-  const path =
-    request.mode === 'navigate' && pages.includes(url.pathname) ? '/index.html' : url.pathname
-  if (!assets.includes(path)) return
-  event.respondWith(
-    (async () => {
-      const cache = await caches.open(version)
-      return (await cache.match(path)) || fetch(request)
+      const box = await caches.open(kept)
+      const old = await box.match(key)
+      if (old && ((await box.match('/on')) || /^\/(clang|katex)\//.test(key))) return old
+      try {
+        return await fetch(e.request)
+      } catch (err) {
+        const copy = old || (await caches.match(key === '/' ? '/index.html' : key))
+        if (copy) return copy
+        throw err
+      }
     })(),
   )
 })
