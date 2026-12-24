@@ -89,7 +89,7 @@ export function bronze(code, p) {
     generators,
     script: script.join('\n'),
     validator: p.valid ? tool('registerValidation(argc, argv);', p.valid, '    inf.readEof();\n') : checks(lines, p.extra),
-    checker: p.checker ? { kind: 'custom', source: p.checker } : p.compare && { kind: p.compare, source: '' },
+    checker: p.checker ? { kind: 'custom', source: tool('registerTestlibCmd(argc, argv);', p.checker) } : p.compare && { kind: p.compare, source: '' },
     solution,
     brute: p.brute && program(p.brute),
     wrong: (p.wrong || []).map(program),
