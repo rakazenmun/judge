@@ -204,8 +204,16 @@ export async function judge(p, source, say) {
   ])
   if (!made.wasm) return { verdict: 'CE', passed: 0, total, first: null, log: made.log, tests: [] }
   const [module, check] = await Promise.all([WebAssembly.compile(made.wasm), checker(p)])
-  const rows = []
+  const kind = p.scoring?.kind || 'all'
+  const parts = p.scoring?.parts || []
+  const homes = tests.map((t, i) => parts.filter((part) => part.tests.includes(i + 1)))
+  const rows = [],
+    dead = new Set()
   for (const [i, test] of tests.entries()) {
+    if (homes[i].length && homes[i].every((part) => dead.has(part))) {
+      rows.push({ v: 'SKIP' })
+      continue
+    }
     say('Running on test ' + (i + 1))
     const r = await exec({ module, input: test.input }, p.time * 2)
     let [v, note] = verdict(r, p)
@@ -223,17 +231,34 @@ export async function judge(p, source, say) {
       answer: clip(test.answer),
       out: clip(r.out),
     })
-    if (v !== 'AC') break
+    if (v === 'AC') continue
+    if (kind === 'all') break
+    for (const part of homes[i]) dead.add(part)
   }
-  const last = rows.at(-1)
-  const passed = rows.filter((t) => t.v === 'AC').length
+  const ran = rows.filter((t) => t.v !== 'SKIP')
+  const bad = (n) => !['AC', 'SKIP'].includes(rows[n - 1].v)
+  const first = rows.findIndex((t, i) => bad(i + 1)) + 1 || null
+  const ends = parts.map((part) => {
+    const miss = part.tests.find(bad) || null
+    return { points: part.points, got: miss ? 0 : part.points, first: miss, v: miss ? rows[miss - 1].v : 'AC' }
+  })
+  const hidden = rows.filter((t, i) => !tests[i].sample)
+  const count = hidden.length ? hidden : rows
+  const score =
+    kind === 'parts'
+      ? ends.reduce((n, x) => n + x.got, 0)
+      : kind === 'tests'
+        ? Math.floor((100 * count.filter((t) => t.v === 'AC').length) / count.length)
+        : null
   return {
-    verdict: last.v,
-    passed,
+    verdict: !first ? 'AC' : score ? 'PC' : rows[first - 1].v,
+    passed: ran.filter((t) => t.v === 'AC').length,
     total,
-    first: last.v === 'AC' ? null : rows.length,
-    ms: Math.max(...rows.map((t) => t.ms)),
-    kb: Math.max(...rows.map((t) => t.kb)),
+    first,
+    score,
+    parts: kind === 'parts' ? ends : null,
+    ms: Math.max(...ran.map((t) => t.ms)),
+    kb: Math.max(...ran.map((t) => t.kb)),
     log: made.log,
     tests: rows,
   }

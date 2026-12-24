@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
+import { numbers } from './public/blocks.js'
 
 const testlib = readFileSync(new URL('./lib/testlib.h', import.meta.url), 'utf8')
 const kinds = ['tokens', 'lines', 'nocase', 'float', 'custom']
@@ -22,6 +23,8 @@ export const blank = () => ({
   validator: '',
   checker: { kind: 'tokens', source: '' },
   solutions: [],
+  scoring: 'all',
+  parts: [],
 })
 
 export function clean(raw, old = {}) {
@@ -52,6 +55,7 @@ export function clean(raw, old = {}) {
     input: text(t.input, 4000000),
     sample: !!t.sample,
     explain: text(t.explain || '', 5000),
+    part: whole(t.part || 0, 0, 20, 'Subtask'),
   }))
   p.generators = rows(raw.generators, 20).map((g) => ({
     name: named(g.name),
@@ -67,13 +71,29 @@ export function clean(raw, old = {}) {
   })
   if (p.solutions.filter((s) => s.expect === 'main').length > 1)
     throw Error('Only one solution can be the main one.')
-  if (raw.blocks) {
-    if (JSON.stringify(raw.blocks).length > 50000) throw Error('There are too many blocks.')
-    p.blocks = raw.blocks
+  p.scoring = raw.scoring || 'all'
+  if (!['all', 'tests', 'parts'].includes(p.scoring)) throw Error('Choose how to score.')
+  p.parts = rows(raw.parts || [], 20).map((part) => ({
+    points: whole(part.points, 1, 1000, 'Points'),
+    text: text(part.text || '', 500),
+    tests: text(part.tests || '', 1000),
+    own: Object.fromEntries(
+      Object.entries(part.own || {}).map(([name, ends]) => [named(name), rows(ends, 2).map((x) => text(x, 60))]),
+    ),
+  }))
+  for (const key of ['blocks', 'spare']) {
+    if (!raw[key]) continue
+    if (JSON.stringify(raw[key]).length > 50000) throw Error('There are too many blocks.')
+    p[key] = raw[key]
   }
   for (const key of ['set', 'guide', 'cows']) if (old[key]) p[key] = old[key]
   return p
 }
+
+const scoring = (p) => ({
+  kind: p.scoring || 'all',
+  parts: (p.parts || []).map(({ points, text, tests }) => ({ points, text, tests: numbers(tests) })),
+})
 
 export function open(p, tests) {
   const live = {}
@@ -83,6 +103,7 @@ export function open(p, tests) {
     .filter((t) => t.sample)
     .map(({ input, answer, explain }) => ({ input, answer, explain }))
   live.count = tests.length
+  if (p.scoring && p.scoring !== 'all') live.scoring = scoring(p)
   live.v = createHash('sha256').update(JSON.stringify([live, tests])).digest('hex').slice(0, 12)
   return live
 }
@@ -96,24 +117,29 @@ export async function judge(p, tests, source, run) {
     time: p.time,
     memory: p.memory,
     checker: p.checker,
-    tests: tests.map(({ input, answer }) => ({ input, answer })),
+    scoring: p.scoring?.kind,
+    parts: p.scoring?.parts,
+    tests: tests.map(({ input, answer, sample }) => ({ input, answer, sample })),
     testlib: lib(p.checker.source),
   }
   const seconds = Math.min(900, 150 + Math.ceil((tests.length * (p.time * 2 + 1500)) / 1000))
   const r = await run(job, seconds)
   const total = tests.length
   if (r.verdict === 'CE') return { verdict: 'CE', passed: 0, total, first: null, log: r.log }
-  if (!['AC', 'WA', 'TLE', 'MLE', 'RTE'].includes(r.verdict) || !r.tests?.length)
+  if (!['AC', 'PC', 'WA', 'TLE', 'MLE', 'RTE'].includes(r.verdict) || !r.tests?.length)
     throw Error('Invalid sandbox response')
-  const passed = r.tests.filter((t) => t.v === 'AC').length
+  const ran = r.tests.filter((t) => t.v !== 'SKIP')
+  const passed = ran.filter((t) => t.v === 'AC').length
   if (r.verdict === 'AC' && passed !== total) throw Error('Incomplete sandbox response')
   return {
     verdict: r.verdict,
     passed,
     total,
-    first: r.verdict === 'AC' ? null : passed + 1,
-    ms: Math.max(...r.tests.map((t) => t.ms)),
-    kb: Math.max(...r.tests.map((t) => t.kb)),
+    first: r.first,
+    score: r.score,
+    parts: r.parts,
+    ms: Math.max(...ran.map((t) => t.ms)),
+    kb: Math.max(...ran.map((t) => t.kb)),
     log: r.log,
     tests: r.tests,
   }
@@ -122,6 +148,7 @@ export async function judge(p, tests, source, run) {
 export const buildJob = (p) => ({
   op: 'build',
   ...p,
+  parts: scoring(p).parts,
   testlib: lib(p.validator, p.checker.source, ...p.generators.map((g) => g.source)),
 })
 

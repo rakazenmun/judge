@@ -1,7 +1,7 @@
 import * as offline from './offline.js'
 import { recall, store } from './ui.js'
 
-const nobody = () => ({ solved: {}, marks: {}, total: 0 })
+const nobody = () => ({ solved: {}, scores: {}, marks: {}, total: 0 })
 export const state = {
   config: {},
   user: recall('user', null),
@@ -47,10 +47,14 @@ export async function load() {
 export async function refresh() {
   if (offline.on()) {
     const old = recall('me', nobody())
-    const solved = { ...old.solved }
+    const solved = { ...old.solved },
+      scores = { ...old.scores }
     const subs = await offline.history()
-    for (const s of subs) solved[s.problem] ||= s.verdict === 'AC'
-    state.me = { solved, marks: { ...old.marks, ...recall('marks', {}) }, total: subs.length }
+    for (const s of subs) {
+      solved[s.problem] ||= s.verdict === 'AC'
+      scores[s.problem] = Math.max(scores[s.problem] || 0, s.score || 0)
+    }
+    state.me = { solved, scores, marks: { ...old.marks, ...recall('marks', {}) }, total: subs.length }
     return
   }
   for (const [code, color] of Object.entries(recall('marks', {})))

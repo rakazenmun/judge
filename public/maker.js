@@ -1,7 +1,7 @@
 import { $, say } from './ui.js'
 import { esc, render } from './text.js'
-import { desk, field, code, text, options, cut, limits, extras, preview } from './form.js'
-import { check, describe, example, make } from './blocks.js'
+import { desk, field, code, text, options, cut, limits, extras, preview, scoring, points, sum } from './form.js'
+import { check, describe, example, make, plan } from './blocks.js'
 
 export const tabs = {
   question: 'Question',
@@ -97,11 +97,24 @@ function move([fromLine, from], l, i) {
 // Views
 const next = (name) =>
   `<div class="pager"><span></span><button type="button" class="primary" data-go="${name}">Next: ${tabs[name]}</button></div>`
-const range = (g, name, b, i) => {
-  const [from, to] = g.own[name] || ['', '']
-  return `<span class="row"><b>${esc(name)}</b> from <input data-own="${i}.${esc(name)}.0" value="${esc(from)}" placeholder="${esc(b.from)}" size="8" aria-label="${esc(name)} from"> to <input data-own="${i}.${esc(name)}.1" value="${esc(to)}" placeholder="${esc(b.to)}" size="8" aria-label="${esc(name)} to"></span>`
-}
-const total = () => groups().reduce((n, g) => n + (g.count || 0), 0)
+const ranged = () =>
+  lines()
+    .flatMap((line) => line.items)
+    .filter((b) => b.kind === 'number' || (b.kind === 'list' && b.order !== 'shuffle'))
+const ranges = (own, at) =>
+  ranged()
+    .map((b) => {
+      const end = (i) =>
+        `<input data-own="${at}.${esc(b.name)}.${i}" value="${esc(own[b.name]?.[i])}" placeholder="${esc(i ? b.to : b.from)}" size="8" aria-label="${esc(b.name)} ${i ? 'to' : 'from'}">`
+      return `<span class="row"><b>${esc(b.name)}</b> from ${end(0)} to ${end(1)}</span>`
+    })
+    .join('')
+const split = () => (desk.draft.scoring === 'parts' ? desk.draft.parts.length : 1)
+const total = () => groups().reduce((n, g) => n + (g.count || 0) * (g.kind === 'own' ? 1 : split()), 0)
+const home = (path, now) =>
+  desk.draft.scoring === 'parts'
+    ? `<label>Subtask <select data-path="${path}" data-number>${options(Object.fromEntries(desk.draft.parts.map((part, k) => [k + 1, k + 1])), String(now || split()))}</select></label>`
+    : ''
 const origin = (how) => {
   const [, kind, seed, ...own] = how.split(' ')
   return how === 'manual' ? 'Written by you' : `${kinds[own.length ? 'own' : kind][0]} (${seed})`
@@ -154,18 +167,23 @@ export const views = {
       .map(
         (t, i) => `<div class="file"><div class="pair"><label>Input ${i + 1}${code(`tests.${i}.input`, Math.min(8, t.input.split('\n').length + 1))}</label>
       ${t.sample ? field(`tests.${i}.explain`, 'Explanation', 3) : '<p class="hint">Hidden. Readers do not see this one.</p>'}</div>
-      <div class="row"><label class="check"><input type="checkbox" data-path="tests.${i}.sample" data-redraw ${t.sample ? 'checked' : ''}> Show as an example</label>${cut(`tests.${i}`)}</div></div>`,
+      <div class="row"><label class="check"><input type="checkbox" data-path="tests.${i}.sample" data-redraw ${t.sample ? 'checked' : ''}> Show as an example</label>${t.sample ? '' : home(`tests.${i}.part`, t.part)}${cut(`tests.${i}`)}</div></div>`,
       )
       .join('')}</div></div>
+    ${scoring(
+      `<div class="wide"><table class="groups"><tbody>${desk.draft.parts
+        .map(
+          (part, k) =>
+            `<tr><td><b>Subtask ${k + 1}</b></td><td>${ranges(part.own, `parts.${k}`)}${desk.draft.parts.length > 1 ? cut(`parts.${k}`) : ''}</td>${points(k)}</tr>`,
+        )
+        .join('')}</tbody></table></div><div class="in row"><button type="button" class="secondary" data-part>Add a subtask</button><span id="sum">${sum()} points in total</span></div>`,
+      ' Give a subtask smaller limits to make it easier. Each one gets its own set of the tests below.',
+    )}
     <div class="box"><div class="cap"><h2>Hidden tests from your blocks</h2><span id="total">${total()} tests</span></div><div class="wide"><table class="groups"><tbody>${groups()
       .map(
         (g, i) => `<tr><td><b>${kinds[g.kind][0]}</b></td><td>${
           g.kind === 'own'
-            ? lines()
-                .flatMap((line) => line.items)
-                .filter((b) => b.kind === 'number' || (b.kind === 'list' && b.order !== 'shuffle'))
-                .map((b) => range(g, b.name, b, i))
-                .join('') + `<button type="button" class="link" data-cut-group="${i}">Remove</button>`
+            ? `${ranges(g.own, `groups.${i}`)}<span class="row">${home(`blocks.groups.${i}.part`, g.part)}<button type="button" class="link" data-cut-group="${i}">Remove</button></span>`
             : kinds[g.kind][1]
         }</td><td class="num"><input type="number" min="0" max="50" data-path="blocks.groups.${i}.count" value="${g.count}" aria-label="How many ${kinds[g.kind][0]} tests"></td></tr>`,
       )
@@ -186,7 +204,7 @@ export const views = {
       ${r.solutions
         .slice(1)
         .filter((s) => s.ok)
-        .map((s) => `<p>${esc(s.name)} fails on test ${s.first}, as it should.</p>`)
+        .map((s) => `<p>${esc(s.name)} fails on test ${s.first}, as it should.${s.score == null ? '' : ` It gets ${s.score} points${s.parts?.some((x) => x.got) ? ' from subtask ' + s.parts.flatMap((x, k) => (x.got ? [k + 1] : [])).join(', ') : ''}.`}</p>`)
         .join('')}
       ${r.ok ? `<details><summary>All tests</summary><div class="wide"><table><thead><tr><th>#</th><th>From</th><th class="num">Size</th><th class="num">Your solution</th></tr></thead><tbody>${r.tests.map((t) => `<tr><td>${t.n}</td><td>${origin(t.how)}</td><td class="num">${t.bytes.toLocaleString()} B</td><td class="num">${t.ms} ms</td></tr>`).join('')}</tbody></table></div></details>` : ''}</div></div>`
   },
@@ -196,19 +214,31 @@ export const views = {
 export const after = (name) => name === 'input' && side()
 export function change(el) {
   if (el.dataset.own) {
-    const [i, name, end] = el.dataset.own.split('.')
-    const g = groups()[i]
-    const b = lines().flatMap((line) => line.items).find((x) => x.name === name)
-    const now = g.own[name] || [b.from, b.to]
-    now[end] = el.value || (end === '0' ? b.from : b.to)
-    g.own[name] = now
-    return true
+    const [kind, i, name, end] = el.dataset.own.split('.')
+    const { own } = kind === 'parts' ? desk.draft.parts[i] : groups()[i]
+    const b = ranged().find((x) => x.name === name)
+    const now = own[name] || [b.from, b.to]
+    now[end] = el.value.trim() || (end === '0' ? b.from : b.to)
+    own[name] = now
+    if (now[0] === b.from && now[1] === b.to) delete own[name]
+    return
   }
   if (el.closest('.line') || el.dataset.path === 'blocks.text') {
     el.size = Math.max(2, el.value.length)
     side()
   }
   if ($('total')) $('total').textContent = total() + ' tests'
+  if ($('sum')) $('sum').textContent = sum() + ' points in total'
+}
+export function divide() {
+  const { draft } = desk
+  if (draft.scoring !== 'parts' || draft.parts.length) return
+  const big = ranged().find((b) => b.kind === 'number')
+  const own = big ? { [big.name]: [big.from, big.to.length > 4 || big.to.includes('^') ? '1000' : '10'] } : {}
+  draft.parts = [
+    { points: 30, own },
+    { points: 70, own: {} },
+  ]
 }
 export function click(data) {
   const { draft } = desk
@@ -222,6 +252,7 @@ export function click(data) {
     lines()[l].items.splice(i, 1)
   } else if ('text' in data) draft.blocks.text = draft.blocks.text === null ? (check(lines()).length ? '' : describe(lines())) : null
   else if ('wrong' in data) draft.solutions.push({ name: `wrong${draft.solutions.length}.cpp`, source: '', expect: 'fail' })
+  else if ('part' in data) draft.parts.push({ points: 10, own: {} })
   else if ('ranges' in data) groups().push({ kind: 'own', count: 3, own: {} })
   else if (data.cutGroup) groups().splice(data.cutGroup, 1)
   else if ('random' in data) {
@@ -235,6 +266,12 @@ export function stop() {
   const [bad] = check(lines())
   if (bad) return ['input', bad.text]
   if (!draft.solutions[0].source.trim()) return ['solution', 'Paste your solution first.']
+  if (draft.scoring === 'parts' && draft.parts.some((part) => !(part.points >= 1))) return ['cases', 'Give every subtask at least 1 point.']
+  try {
+    plan(draft)
+  } catch (e) {
+    return ['cases', 'Ranges: use plain numbers, like 1000 or 10^5. ' + e.message]
+  }
   if (total() + draft.tests.length === 0) return ['cases', 'Add at least one test.']
   if (total() + draft.tests.length > 100) return ['cases', 'Use at most 100 tests.']
 }

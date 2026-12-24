@@ -2,8 +2,8 @@ import { $, go, say } from './ui.js'
 import { esc } from './text.js'
 import { api, state, load } from './data.js'
 import { statement, missing, typing } from './pages.js'
-import { desk, reach, field, code, text, options, cut, limits, extras, preview as pane } from './form.js'
-import { fill, check, describe } from './blocks.js'
+import { desk, reach, field, code, text, options, cut, limits, extras, scoring, points, sum, preview as pane } from './form.js'
+import { fill, sound, describe, limitText, starter } from './blocks.js'
 import * as maker from './maker.js'
 
 const states = {
@@ -30,6 +30,7 @@ const expects = {
 }
 const results = {
   AC: 'Accepted',
+  PC: 'Partial, failed',
   WA: 'Wrong answer',
   TLE: 'Time limit exceeded',
   MLE: 'Memory limit exceeded',
@@ -163,6 +164,7 @@ addEventListener('beforeunload', (e) => desk.dirty && e.preventDefault())
 export const unsaved = () => desk.dirty
 export const forget = () => (desk.dirty = false)
 
+const length = (s) => `${s.length.toLocaleString()} character${s.length === 1 ? '' : 's'}`
 const views = {
   statement: () => `<div class="split"><div class="fields one">
     ${text('name', 'Name')}${limits()}
@@ -173,7 +175,7 @@ const views = {
     ${
       desk.draft.tests
         .map(
-          (t, i) => `<details class="test" ${t.input ? '' : 'open'}><summary><b>#${i + 1}</b><span>${t.input.length.toLocaleString()} characters</span>${t.sample ? '<span class="good">Example</span>' : ''}</summary>
+          (t, i) => `<details class="test" ${t.input ? '' : 'open'}><summary><b>#${i + 1}</b><span>${length(t.input)}</span>${t.sample ? '<span class="good">Example</span>' : ''}</summary>
       <div class="fields one"><label>Input${code(`tests.${i}.input`, 5)}</label>
       <label class="check"><input type="checkbox" data-path="tests.${i}.sample" data-redraw ${t.sample ? 'checked' : ''}> Show as an example</label>
       ${t.sample ? field(`tests.${i}.explain`, 'Explanation', 3) : ''}${cut(`tests.${i}`)}</div></details>`,
@@ -182,7 +184,16 @@ const views = {
     }</div></div>
     <div class="box"><div class="cap"><h2>Generators</h2><button type="button" class="secondary" data-add="generators">Add generator</button></div><div class="in fields one">
     ${desk.draft.generators.map((g, i) => `<div class="file">${text(`generators.${i}.name`, 'Name')}${code(`generators.${i}.source`)}${cut(`generators.${i}`)}</div>`).join('') || '<p class="hint">A generator is a C++ program that prints one test. It can use testlib.</p>'}
-    ${field('script', 'Script', 7, 'One test per line: generator name, then its arguments. Example: gen 100 50')}</div></div>`,
+    ${field('script', 'Script', 7, 'One test per line: generator name, then its arguments. Example: gen 100 50')}</div></div>
+    ${scoring(
+      `<div class="wide"><table class="groups"><tbody>${desk.draft.parts
+        .map(
+          (part, k) =>
+            `<tr><td><b>Subtask ${k + 1}</b></td><td><div class="trio">${text(`parts.${k}.tests`, 'Tests')}${text(`parts.${k}.text`, 'Limits shown to readers')}</div>${cut(`parts.${k}`)}</td>${points(k)}</tr>`,
+        )
+        .join('')}</tbody></table></div><div class="in row"><button type="button" class="secondary" data-add="parts">Add a subtask</button><span id="sum">${sum()} points in total</span></div>`,
+      ' Write test numbers like 3-8, 12. Written tests come first, then the script.',
+    )}`,
 
   validator: () => `<div class="box"><div class="cap"><h2>Validator</h2>${desk.draft.validator ? '' : '<button type="button" class="secondary" data-fill="validator">Start from an example</button>'}</div><div class="in">
     <p class="hint">Reads each test and fails if it breaks the limits. Without one, bad tests can slip through.</p>${code('validator', 24)}</div></div>`,
@@ -209,11 +220,12 @@ const views = {
     const old = desk.p.build_rev !== desk.p.rev ? '<p class="hint">You changed the problem after this build.</p>' : ''
     return `<div class="box"><div class="cap"><h2>Build</h2><span class="${r.ok ? 'good' : 'bad'}">${r.ok ? 'Everything passed' : 'Failed'}</span></div><div class="in">${old}
       ${r.errors.map((e) => `<pre class="error">${esc(e)}</pre>`).join('')}${r.warnings.map((w) => `<p class="warn">${esc(w)}</p>`).join('')}
-      ${r.solutions.length ? `<h3>Solutions</h3><div class="wide"><table><thead><tr><th>Name</th><th>Expected</th><th>Result</th><th class="num">Slowest test</th></tr></thead><tbody>${r.solutions.map((s) => `<tr><td>${esc(s.name)}</td><td>${expects[s.expect]}</td><td class="${s.ok ? 'good' : 'bad'}">${results[s.got]}${s.first ? ' on test ' + s.first : ''}</td><td class="num">${s.ms} ms</td></tr>`).join('')}</tbody></table></div>` : ''}
+      ${r.solutions.length ? `<h3>Solutions</h3><div class="wide"><table><thead><tr><th>Name</th><th>Expected</th><th>Result</th><th class="num">Points</th><th class="num">Slowest test</th></tr></thead><tbody>${r.solutions.map((s) => `<tr><td>${esc(s.name)}</td><td>${expects[s.expect]}</td><td class="${s.ok ? 'good' : 'bad'}">${results[s.got]}${s.first ? ' on test ' + s.first : ''}</td><td class="num">${s.score ?? ''}</td><td class="num">${s.ms} ms</td></tr>`).join('')}</tbody></table></div>` : ''}
       ${r.tests.length ? `<h3>Tests</h3><div class="wide"><table><thead><tr><th>#</th><th>From</th><th class="num">Size</th><th class="num">Main solution</th></tr></thead><tbody>${r.tests.map((t) => `<tr><td>${t.n}</td><td>${t.how === 'manual' ? 'Written' : '<code>' + esc(t.how) + '</code>'}</td><td class="num">${t.bytes.toLocaleString()} B</td><td class="num">${t.ms} ms</td></tr>`).join('')}</tbody></table></div>` : ''}</div></div>`
   },
 }
 const blanks = {
+  parts: () => ({ points: 10, tests: '', text: '', own: {} }),
   tests: () => ({ input: '', sample: !!desk.draft.blocks || !desk.draft.tests.length, explain: '' }),
   generators: () => ({
     name: 'gen' + (desk.draft.generators.length || ''),
@@ -234,8 +246,14 @@ function preview() {
   const shown = draft.tests
     .filter((t) => t.sample)
     .map((t) => ({ ...t, answer: made.get(t.input.trim()) ?? wait }))
-  const input = draft.blocks && !check(draft.blocks.lines).length ? draft.blocks.text ?? describe(draft.blocks.lines) : draft.input
-  $('preview').innerHTML = statement({ ...draft, input, code: p.code, samples: shown })
+  const good = draft.blocks && sound(draft)
+  const input = good ? draft.blocks.text ?? describe(draft.blocks.lines) : draft.input
+  const parts = draft.parts.map((part) => ({
+    ...part,
+    text: good ? limitText(draft.blocks.lines, part.own) : part.text,
+  }))
+  const score = draft.scoring === 'all' ? null : { kind: draft.scoring, parts }
+  $('preview').innerHTML = statement({ ...draft, input, code: p.code, samples: shown, scoring: score })
 }
 
 // Bar
@@ -248,7 +266,7 @@ function bar() {
   const direct = state.me.admin || state.config.auto
   $('bar').innerHTML = `<div><b>${esc(draft.name)}</b> <span class="chip ${p.state}">${states[p.state]}</span> ${live}</div><div class="row">
     <button type="button" class="link" id="remove">Delete</button>
-    ${draft.blocks ? '<button type="button" class="link" id="swap">Use code instead of blocks</button>' : ''}
+    <button type="button" class="link" id="swap">${draft.blocks ? 'Use code instead of blocks' : 'Use blocks instead of code'}</button>
     <button type="button" class="secondary" id="save" ${dirty ? '' : 'disabled'}>${dirty ? 'Save' : 'Saved'}</button>
     <button type="button" class="secondary" id="run">${run}</button>
     ${
@@ -300,18 +318,37 @@ function bar() {
     if (note) await decide(false, note)
   })
   act('swap', async () => {
-    if (!confirm('Your blocks turn into C++ code that you can edit. Code cannot turn back into blocks.')) return
-    if (!check(draft.blocks.lines).length) fill(draft)
-    draft.blocks = null
+    if (draft.blocks) {
+      if (!confirm('Your blocks turn into C++ code that you can edit. You can go back to these blocks later, but then the code is lost.')) return
+      if (sound(draft)) fill(draft)
+      draft.spare = draft.blocks
+      draft.blocks = null
+    } else {
+      if (!confirm('This clears the input text, generators, script, validator and checker. Your tests, main solution and code that should fail stay.')) return
+      toBlocks(draft)
+    }
     desk.dirty = true
     menu()
-    show('tests')
+    show(draft.blocks ? 'input' : 'tests')
   })
+}
+
+function toBlocks(draft) {
+  draft.blocks = draft.spare || starter()
+  draft.spare = null
+  if (['custom', 'lines'].includes(draft.checker.kind)) draft.checker = { kind: 'tokens', source: '' }
+  const main = draft.solutions.find((s) => s.expect === 'main') || { source: '' }
+  const bad = draft.solutions.filter((s) => !['main', 'AC'].includes(s.expect))
+  draft.solutions = [
+    { ...main, name: 'main.cpp', expect: 'main' },
+    ...bad.map((s, i) => ({ ...s, name: `wrong${i + 1}.cpp`, expect: 'fail' })),
+  ]
+  for (const part of draft.parts) part.own ||= {}
 }
 
 async function save() {
   const { p, draft } = desk
-  if (draft.blocks && !check(draft.blocks.lines).length) fill(draft)
+  if (draft.blocks && sound(draft)) fill(draft)
   desk.p = await api('polygon/' + p.id, 'PUT', { draft, rev: p.rev })
   desk.dirty = false
 }
@@ -353,7 +390,7 @@ export async function editor(id) {
     return { title: 'Polygon', html: '<div class="empty"><button class="link" data-login>Sign in</button> to edit problems.</div>' }
   desk.p = await api('polygon/' + id).catch(() => null)
   if (!desk.p) return missing()
-  desk.draft = desk.p.draft
+  desk.draft = { scoring: 'all', parts: [], ...desk.p.draft }
   desk.dirty = false
   return {
     title: desk.draft.name,
@@ -367,16 +404,25 @@ export async function editor(id) {
           const key = keys.pop()
           const at = keys.length ? reach(keys.join('.')) : desk.draft
           const { type, checked, value } = target
-          at[key] = type === 'checkbox' ? checked : type === 'number' ? (value === '' ? null : Number(value)) : value
+          at[key] =
+            type === 'checkbox'
+              ? checked
+              : type === 'number' || 'number' in target.dataset
+                ? value === '' ? null : Number(value)
+                : value
         }
         touch()
         say()
+        if (path === 'name') $('bar').querySelector('b').textContent = target.value
+        if (target.matches('.test .code')) target.closest('.test').querySelector('span').textContent = length(target.value)
         clearTimeout(later)
         later = setTimeout(preview, 150)
         if ('redraw' in target.dataset) {
           if (path === 'checker.kind' && target.value === 'custom') desk.draft.checker.source ||= samples.checker
+          if (path === 'scoring') desk.draft.blocks ? maker.divide() : desk.draft.parts.length || desk.draft.parts.push(blanks.parts())
           show(desk.tab)
         } else if (desk.draft.blocks) maker.change(target)
+        else if ($('sum')) $('sum').textContent = sum() + ' points in total'
       }
       $('desk').onkeydown = (e) => {
         if (e.target.classList.contains('code')) typing(e)

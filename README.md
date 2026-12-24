@@ -32,7 +32,9 @@ Open Polygon and press New problem. You only need C++.
 4. **Tests:** choose how many tiny, random, big and extreme tests to make. Add examples, or your own ranges.
 5. **Check:** runs everything in a sandbox. When it passes, publish.
 
-**Use code instead of blocks** turns the blocks into testlib code. Then you can edit the generator, script, validator and checker yourself, and set the result you expect from each solution.
+**Use code instead of blocks** turns the blocks into testlib code. Then you can edit the generator, script, validator and checker yourself, and set the result you expect from each solution. You can switch back to blocks, which clears that code.
+
+**Scoring:** every test must pass, points for each test, or subtasks. A subtask gives its points when all of its tests pass. With blocks, give a subtask smaller limits and it gets its own tests.
 
 A problem can go to review only after its current version passes. Editing a published problem keeps the old version live until the new one is published. Authors can delete their own problems. Old submissions stay, and the number is not used again.
 
@@ -40,7 +42,7 @@ Limits: 100 tests, 8 MB per test, 24 MB in total, 10 seconds and 512 MB per run.
 
 ## Judging
 
-- GNU C++23, `-O2`. Judging stops at the first failed test.
+- GNU C++23, `-O2`. Judging stops at the first failed test, unless the problem gives partial credit.
 - A crash of the sandbox is retried twice before the submission shows "Judging failed".
 - The author of a submission sees its code, compiler output, and each test with input, output and answer. Long text is cut to 500 characters. Other people see only the verdict.
 - Each user can have two submissions waiting and send 20 in ten minutes.

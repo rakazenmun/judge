@@ -11,6 +11,8 @@ const labels = {
 }
 const names = {
   AC: 'Accepted',
+  PC: 'Partial',
+  SKIP: 'Skipped',
   WA: 'Wrong answer',
   TLE: 'Time limit exceeded',
   MLE: 'Memory limit exceeded',
@@ -27,6 +29,10 @@ const dot = (code) => {
   const color = state.me.marks[code]
   return color ? `<i class="dot ${color}" title="${labels[color]}"></i>` : ''
 }
+const best = (code) => {
+  const score = state.me.scores?.[code]
+  return score && !state.me.solved[code] ? `<span class="some">${score}</span>` : ''
+}
 const shade = (code) =>
   state.me.solved[code] ? 'solved' : state.me.solved[code] === false ? 'tried' : ''
 const when = (time) =>
@@ -36,9 +42,11 @@ const login = (why) =>
   `<div class="empty"><button class="link" data-login>Sign in</button> ${why}</div>`
 
 export function verdict(r) {
-  const kind = r.verdict === 'AC' ? 'good' : waiting(r) ? 'pending' : 'bad'
+  const kind = { AC: 'good', PC: 'some', SKIP: 'pending' }[r.verdict] || (waiting(r) ? 'pending' : 'bad')
   const text = r.step || names[r.verdict] || r.verdict
-  return `<span class="${kind}">${esc(text)}${r.first ? ' on test ' + r.first : ''}</span>`
+  const where = r.first && r.verdict !== 'PC' ? ' on test ' + r.first : ''
+  const score = r.score == null || r.verdict === 'AC' ? '' : `, ${r.score} point${r.score === 1 ? '' : 's'}`
+  return `<span class="${kind}">${esc(text)}${where}${score}</span>`
 }
 
 function table(rows, short) {
@@ -95,7 +103,7 @@ export function problemset() {
           ? `<div class="wide"><table class="list"><thead><tr><th>#</th><th>Name</th><th></th><th class="num">Rating</th><th class="num">Solved by</th></tr></thead><tbody>${rows
               .map(
                 (p) =>
-                  `<tr class="${shade(p.code)}"><td>${esc(p.code)}</td><td>${link(p)}</td><td>${dot(p.code)}</td><td class="num">${p.rating || ''}</td><td class="num">${p.solved ? '×' + p.solved : ''}</td></tr>`,
+                  `<tr class="${shade(p.code)}"><td>${esc(p.code)}</td><td>${link(p)}</td><td>${dot(p.code)} ${best(p.code)}</td><td class="num">${p.rating || ''}</td><td class="num">${p.solved ? '×' + p.solved : ''}</td></tr>`,
               )
               .join('')}</tbody></table></div>`
           : '<div class="empty">No problems match.</div>'
@@ -124,7 +132,7 @@ export function bronze() {
             `<div class="box"><div class="cap"><h2>${esc(name)}</h2></div><div class="wide"><table class="guide"><thead><tr><th></th><th>Source</th><th>Problem</th><th>Difficulty</th><th>Tests</th></tr></thead><tbody>${rows
               .map((g) => {
                 const p = find(g.code)
-                return `<tr class="${shade(g.code)}"><td>${dot(g.code)}</td><td>${esc(g.source)}</td><td>${
+                return `<tr class="${shade(g.code)}"><td>${dot(g.code) || best(g.code)}</td><td>${esc(g.source)}</td><td>${
                   p
                     ? link({ code: g.code, name: g.name })
                     : `<a href="${esc(g.url)}" target="_blank" rel="noopener">${esc(g.name)} ↗</a>`
@@ -149,6 +157,15 @@ const cow = (c) => `<div><svg viewBox="0 0 36 24" aria-hidden="true" shape-rende
  <path fill="#edb19e" d="M24 11h8v3h-8z"/><path d="M26 12h1v1h-1zm4 0h1v1h-1z"/>
  </g></svg>${c}</div>`
 
+const scoring = (s) =>
+  !s
+    ? ''
+    : s.kind === 'tests'
+      ? '<h3>Scoring</h3><p>Every hidden test is worth the same. The score is out of 100.</p>'
+      : `<h3>Scoring</h3><p>A subtask gives its points only if all of its tests pass.</p><table class="parts"><thead><tr><th>Subtask</th><th>Points</th><th>Limits</th></tr></thead><tbody>${s.parts
+          .map((part, k) => `<tr><td>${k + 1}</td><td>${part.points ?? ''}</td><td>${part.text ? render(part.text).replace(/^<p>|<\/p>$/g, '') : 'No extra limits'}</td></tr>`)
+          .join('')}</tbody></table>`
+
 export function statement(p) {
   const s = p.time / 1000
   const [first, ...more] = (p.legend || '').split(/\n{2,}/)
@@ -160,6 +177,7 @@ export function statement(p) {
     <div>input: standard input</div><div>output: standard output</div></header>
     ${render(first)}${p.cows ? `<div class="cows">${[...p.cows].map(cow).join('')}</div>` : ''}${render(more.join('\n\n'))}
     ${p.input ? '<h3>Input</h3>' + render(p.input) : ''}${p.output ? '<h3>Output</h3>' + render(p.output) : ''}
+    ${scoring(p.scoring)}
     ${
       p.samples.length
         ? `<h3>Example${p.samples.length > 1 ? 's' : ''}</h3>` +
@@ -322,12 +340,19 @@ export async function submissionPage(id) {
   if (!r) return missing()
   const p = find(r.problem)
   const tests = r.tests || []
+  const ends = r.parts?.length
+    ? `<div class="box"><div class="cap"><h2>Subtasks</h2><b>${r.score} of ${r.parts.reduce((n, x) => n + x.points, 0)} points</b></div><div class="wide"><table><thead><tr><th>Subtask</th><th>Result</th><th class="num">Points</th></tr></thead><tbody>${r.parts
+        .map((x, k) => `<tr><td>${k + 1}</td><td>${verdict({ verdict: x.v, first: x.first })}</td><td class="num">${x.got} of ${x.points}</td></tr>`)
+        .join('')}</tbody></table></div></div>`
+    : r.score == null
+      ? ''
+      : `<div class="box"><div class="cap"><h2>Score</h2><b>${r.score} of 100</b></div></div>`
   const part = (name, text) => (text ? `<h4>${name}</h4><pre>${esc(text)}</pre>` : '')
   return {
     title: 'Submission ' + r.id,
     html: `<div class="box"><div class="cap"><h2>Submission ${r.id}</h2></div>${table([{ ...r, mine: false }])}</div>
       ${r.log && ['CE', 'Judge error'].includes(r.verdict) ? `<div class="box"><div class="cap"><h2>${r.verdict === 'CE' ? 'Compiler output' : 'What happened'}</h2></div><pre class="code">${esc(r.log)}</pre></div>` : ''}
-      <div class="box"><div class="cap"><h2>Source code</h2>${r.source ? '<button class="secondary" type="button" data-copy="source">Copy</button>' : ''}</div>${r.source ? `<pre class="code" id="code">${esc(r.source)}</pre>` : '<div class="empty">The code of older submissions was not saved.</div>'}</div>
+      ${ends}<div class="box"><div class="cap"><h2>Source code</h2>${r.source ? '<button class="secondary" type="button" data-copy="source">Copy</button>' : ''}</div>${r.source ? `<pre class="code" id="code">${esc(r.source)}</pre>` : '<div class="empty">The code of older submissions was not saved.</div>'}</div>
       ${
         tests.length
           ? `<div class="box"><div class="cap"><h2>Tests</h2></div><div class="in">${tests
@@ -335,7 +360,10 @@ export async function submissionPage(id) {
                 (
                   t,
                   i,
-                ) => `<details class="test" ${t.v === 'AC' ? '' : 'open'}><summary><b>#${i + 1}</b> ${verdict({ verdict: t.v })}<span>${t.ms} ms</span><span>${size(t.kb)}</span></summary>
+                ) =>
+                  t.v === 'SKIP'
+                    ? `<div class="test skip"><b>#${i + 1}</b> ${verdict({ verdict: t.v })}</div>`
+                    : `<details class="test" ${i + 1 === r.first ? 'open' : ''}><summary><b>#${i + 1}</b> ${verdict({ verdict: t.v })}<span>${t.ms} ms</span><span>${size(t.kb)}</span></summary>
                 ${part('Input', t.input)}${part('Output', t.out)}${part('Answer', t.answer)}${part('Checker', t.note)}</details>`,
               )
               .join('')}</div></div>`

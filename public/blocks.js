@@ -432,23 +432,82 @@ function reads(b, from, size) {
   ]
 }
 
-export function script(groups) {
-  let seed = 0
-  return groups
-    .flatMap((g) =>
-      Array.from({ length: g.count || 0 }, () => {
-        const own = Object.entries(g.own || {}).map(([name, [from, to]]) => ` ${name} ${value(parse(from), new Map())} ${value(parse(to), new Map())}`)
-        return `blocks ${g.kind === 'own' ? 'random' : g.kind} ${++seed}${own.join('')}`
-      }),
-    )
-    .join('\n')
+const flat = (own) =>
+  Object.entries(own || {})
+    .map(([name, [from, to]]) => ` ${name} ${value(parse(from), new Map())} ${value(parse(to), new Map())}`)
+    .join('')
+export function numbers(text) {
+  const list = (text.match(/\d+(\s*-\s*\d+)?/g) || []).flatMap((span) => {
+    const [from, to = from] = span.split('-').map(Number)
+    return Array.from({ length: Math.max(0, Math.min(to - from + 1, 100)) }, (_, i) => from + i)
+  })
+  return [...new Set(list)].filter(Boolean)
+}
+const spans = (list) =>
+  list
+    .toSorted((a, b) => a - b)
+    .reduce((out, n) => {
+      const end = out.at(-1)
+      end && end[1] === n - 1 ? (end[1] = n) : out.push([n, n])
+      return out
+    }, [])
+    .map(([a, b]) => (a === b ? a : a + '-' + b))
+    .join(', ')
+
+export function plan(draft) {
+  const { groups } = draft.blocks
+  const parts = draft.scoring === 'parts' ? draft.parts : [{}]
+  const last = parts.length - 1
+  const lines = [],
+    homes = draft.tests.map((t) => (t.sample ? null : Math.min((t.part || parts.length) - 1, last)))
+  parts.forEach((part, k) => {
+    for (const g of groups) {
+      if (g.kind === 'own' && Math.min((g.part || parts.length) - 1, last) !== k) continue
+      for (let i = 0; i < (g.count || 0); i++) {
+        const kind = g.kind === 'own' ? 'random' : g.kind
+        lines.push(`blocks ${kind} ${lines.length + 1}${flat({ ...part.own, ...g.own })}`)
+        homes.push(k)
+      }
+    }
+  })
+  return { lines, homes }
+}
+export function limitText(lines, own) {
+  const show = (name) => (name.length > 1 ? `\\mathit{${name}}` : name)
+  const all = lines.flatMap((line) => line.items.map((b) => ({ ...b, many: repeated(line) })))
+  const said = Object.entries(own || {}).flatMap(([name, [from, to]]) => {
+    const b = all.find((x) => x.name === name)
+    if (!b) return []
+    const label = show(name) + (b.kind === 'list' ? (b.many ? '_{i,j}' : '_i') : b.many ? '_i' : '')
+    const [lo, hi] = [from, to].map((x) => pretty(value(parse(x), new Map())))
+    if (lo === hi) return [`$${label} = ${lo}$`]
+    const [low, high] = [from !== b.from, to !== b.to]
+    if (low && high) return [`$${lo} \\le ${label} \\le ${hi}$`]
+    return low ? [`$${label} \\ge ${lo}$`] : high ? [`$${label} \\le ${hi}$`] : []
+  })
+  return said.join(', ')
 }
 
+export function sound({ blocks, parts, tests, scoring }) {
+  if (check(blocks.lines).length) return false
+  try {
+    plan({ blocks, parts, tests, scoring })
+    for (const part of parts) limitText(blocks.lines, part.own)
+    return true
+  } catch {
+    return false
+  }
+}
 export function fill(draft) {
-  const { lines, groups, text } = draft.blocks
+  const { lines, text } = draft.blocks
+  const made = plan(draft)
   draft.generators = [{ name: 'blocks', source: generator(lines) }]
   draft.validator = validator(lines)
-  draft.script = script(groups)
+  draft.script = made.lines.join('\n')
   draft.input = text ?? describe(lines)
+  draft.parts?.forEach((part, k) => {
+    part.tests = spans(made.homes.flatMap((home, i) => (home === k ? [i + 1] : [])))
+    part.text = limitText(lines, part.own)
+  })
   for (const t of draft.tests) t.input = t.input.replace(/[ \t]+$/gm, '').replace(/\n+$/, '')
 }

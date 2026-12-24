@@ -233,6 +233,42 @@ def attempt(box, exe, check, data, answer, job):
     return dict(v=verdict, ms=done["ms"], kb=done["kb"], note=note, out=clip(done["out"][:2000]))
 
 
+def run_all(box, exe, check, job, tests):
+    kind = job.get("scoring", "all")
+    homes = [[k for k, part in enumerate(job.get("parts", [])) if n in part["tests"]] for n in range(1, len(tests) + 1)]
+    rows, dead = [], set()
+    for test, home in zip(tests, homes):
+        if kind == "parts" and home and all(k in dead for k in home):
+            rows.append(dict(v="SKIP"))
+            continue
+        row = attempt(box, exe, check, test["input"].encode(), test["answer"].encode(), job)
+        rows.append(dict(row, input=clip(test["input"]), answer=clip(test["answer"])))
+        if row["v"] != "AC":
+            if kind == "all":
+                break
+            dead.update(home)
+    return rows
+
+
+def grade(job, tests, rows):
+    kind = job.get("scoring", "all")
+    good = [row["v"] == "AC" for row in rows]
+    first = next((n for n, row in enumerate(rows, 1) if row["v"] not in ("AC", "SKIP")), None)
+    score, parts = None, None
+    if kind == "tests":
+        count = [n for n, test in enumerate(tests) if not test.get("sample")] or range(len(tests))
+        score = 100 * sum(good[n] for n in count) // len(count)
+    elif kind == "parts":
+        parts = []
+        for part in job["parts"]:
+            miss = next((n for n in part["tests"] if rows[n - 1]["v"] not in ("AC", "SKIP")), None)
+            parts.append(dict(points=part["points"], got=0 if miss else part["points"], first=miss,
+                              v=rows[miss - 1]["v"] if miss else "AC"))
+        score = sum(part["got"] for part in parts)
+    verdict = "AC" if first is None else "PC" if score else rows[first - 1]["v"]
+    return dict(verdict=verdict, first=first, score=score, parts=parts)
+
+
 def judge(box, job):
     exe, log = box.compile(job["source"], RUNNER)
     if not exe:
@@ -240,13 +276,8 @@ def judge(box, job):
     check = Checker(box, job["checker"])
     if check.kind == "custom" and not check.exe:
         raise RuntimeError("Checker does not compile")
-    rows = []
-    for test in job["tests"]:
-        row = attempt(box, exe, check, test["input"].encode(), test["answer"].encode(), job)
-        rows.append(dict(row, input=clip(test["input"]), answer=clip(test["answer"])))
-        if row["v"] != "AC":
-            break
-    return dict(verdict=rows[-1]["v"], log=log, tests=rows)
+    rows = run_all(box, exe, check, job, job["tests"])
+    return dict(grade(job, job["tests"], rows), log=log, tests=rows)
 
 
 def build(box, job):
@@ -295,6 +326,19 @@ def build(box, job):
         errors.append("Add at least one test.")
     if len(tests) > 100:
         errors.append("Use at most 100 tests.")
+    if job.get("scoring") == "parts":
+        used = set()
+        for k, part in enumerate(job["parts"], 1):
+            used.update(part["tests"])
+            if not part["tests"]:
+                errors.append(f"Subtask {k} has no tests.")
+            elif max(part["tests"]) > len(tests):
+                errors.append(f"Subtask {k} uses test {max(part['tests'])}, but there are only {len(tests)} tests.")
+        left = [n for n, t in enumerate(tests, 1) if not t["sample"] and n not in used]
+        if not job["parts"]:
+            errors.append("Add at least one subtask.")
+        elif left:
+            errors.append(f"Test {left[0]} is not in a subtask.")
     if any(len(t["input"]) > MAX_TEST for t in tests) or sum(len(t["input"]) for t in tests) > MAX_ALL:
         errors.append("Tests are too large. The limits are 8 MB each and 24 MB in total.")
     if errors:
@@ -322,16 +366,12 @@ def build(box, job):
         return report, []
 
     for sol, exe in sols:
-        worst, seen, first = 0, "AC", None
-        for n, test in enumerate(tests, 1):
-            row = attempt(box, exe, check, test["input"].encode(), test["answer"].encode(), job)
-            worst = max(worst, row["ms"])
-            if row["v"] != "AC":
-                seen, first = row["v"], n
-                break
-        expect = sol["expect"]
-        good = seen == "AC" if expect in ("main", "AC") else seen != "AC" if expect == "fail" else seen == expect
-        report["solutions"].append(dict(name=sol["name"], expect=expect, got=seen, first=first, ms=worst, ok=good))
+        rows = run_all(box, exe, check, job, tests)
+        result = grade(job, tests, rows)
+        seen, expect = result["verdict"], sol["expect"]
+        good = seen == "AC" if expect in ("main", "AC") else seen != "AC" if expect == "fail" else any(r["v"] == expect for r in rows)
+        report["solutions"].append(dict(result, name=sol["name"], expect=expect, got=seen, ok=good,
+                                        ms=max(r.get("ms", 0) for r in rows)))
         if not good:
             errors.append(f"Solution {sol['name']} got {seen}, expected {'AC' if expect == 'main' else expect}.")
     report["ok"] = not errors

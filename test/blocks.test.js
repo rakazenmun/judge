@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
 import { blank, build, clean } from '../judge.js'
 import { pack, unpack } from '../modal-runner.js'
-import { check, describe, example, fill, parse, starter } from '../public/blocks.js'
+import { numbers, check, describe, example, fill, parse, starter } from '../public/blocks.js'
 
 const linux = process.platform === 'linux' && !spawnSync('g++', ['--version']).error
 const run = async (job) => {
@@ -68,6 +68,39 @@ test('every block builds valid tests', { skip: !linux, timeout: 300000 }, async 
       }
     }),
   )
+})
+
+test('subtasks get their own tests', { skip: !linux, timeout: 200000 }, async () => {
+  const p = blank()
+  p.blocks = { ...starter(), lines: sets.numbers }
+  p.blocks.groups = [
+    { kind: 'max', count: 1 },
+    { kind: 'own', count: 1, own: { a: ['7', '7'] }, part: 1 },
+  ]
+  p.tests = [
+    { input: '1 1\n5', sample: true, explain: '' },
+    { input: '1 1\n6', sample: false, explain: '' },
+  ]
+  p.scoring = 'parts'
+  p.parts = [
+    { points: 40, own: { n: ['1', '100'] } },
+    { points: 60, own: {} },
+  ]
+  p.solutions = [
+    { name: 'main.cpp', expect: 'main', source: '#include <iostream>\nint main(){int n;std::cin>>n;std::cout<<n;}' },
+    { name: 'small.cpp', expect: 'fail', source: '#include <iostream>\nint main(){int n;std::cin>>n;std::cout<<(n>100?0:n);}' },
+  ]
+  fill(p)
+  assert.deepEqual(p.parts.map((x) => [x.tests, x.text]), [['3-4', '$n \\le 100$'], ['2, 5', '']])
+  assert.deepEqual(numbers('0-3, 2, 7'), [1, 2, 3, 7])
+  const { report, tests } = await build(clean(p), run)
+  assert.deepEqual(report.errors, [])
+  assert.match(tests[2].input, /^100 100\n/)
+  assert.match(tests[4].input, /^200000 200000\n/)
+  assert.deepEqual(report.solutions.map((s) => [s.got, s.score]), [['AC', 100], ['PC', 40]])
+  p.parts[1].tests = '2'
+  const bad = await build({ ...clean(p) }, run)
+  assert.match(bad.report.errors[0], /Test 5 is not in a subtask/)
 })
 
 test('blocks explain mistakes', () => {

@@ -88,3 +88,27 @@ test('a build makes tests and checks every part', { skip: !linux }, async () => 
   assert.equal(bad.report.ok, false)
   assert.match(bad.report.errors[0], /Test 2 is not valid/)
 })
+
+test('partial credit', { skip: !linux }, async () => {
+  const tests = [1, 2, 3, 4, 5].map((n) => ({ input: n + '\n', answer: n + '\n', sample: n === 1 }))
+  const say = (list) => head + `int main(){int n;cin>>n;set<int> bad{${list}};cout<<(bad.count(n)?0:n);}`
+  const go = (scoring, list) => judge({ ...limits, scoring }, tests, say(list), run)
+  const each = { kind: 'tests', parts: [] }
+  const parts = {
+    kind: 'parts',
+    parts: [
+      { points: 30, tests: [2, 3] },
+      { points: 70, tests: [4, 5] },
+    ],
+  }
+  const brief = (r) => [r.verdict, r.score, r.first, r.tests.map((t) => t.v).join(' ')]
+  assert.deepEqual(brief(await go(each, '')), ['AC', 100, null, 'AC AC AC AC AC'])
+  assert.deepEqual(brief(await go(each, '3')), ['PC', 75, 3, 'AC AC WA AC AC'])
+  assert.deepEqual(brief(await go(parts, '4')), ['PC', 30, 4, 'AC AC AC WA SKIP'])
+  assert.deepEqual(brief(await go(parts, '2,5')), ['WA', 0, 2, 'AC WA SKIP AC WA'])
+  assert.deepEqual(brief(await go(undefined, '3')), ['WA', null, 3, 'AC AC WA'])
+  assert.deepEqual((await go(parts, '4')).parts, [
+    { points: 30, got: 30, first: null, v: 'AC' },
+    { points: 70, got: 0, first: 4, v: 'WA' },
+  ])
+})

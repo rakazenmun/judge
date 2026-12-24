@@ -109,6 +109,7 @@ nav .active::after {
   font-size: 12px;
 }
 .switch {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 7px;
@@ -297,6 +298,10 @@ tbody .mine {
 }
 .num.bad {
   color: #a32020;
+}
+.some {
+  color: #a35200;
+  font-weight: bold;
 }
 .pending {
   color: #6b6b6b;
@@ -505,6 +510,12 @@ button:disabled {
 .katex-display {
   overflow: auto hidden;
 }
+.parts {
+  width: auto;
+  margin-bottom: 14px;
+  border: 1px solid var(--line);
+  font-size: 15px;
+}
 .cows {
   display: flex;
   justify-content: center;
@@ -564,6 +575,11 @@ pre.code,
 .test pre {
   max-height: 260px;
   font: 13px/1.45 var(--mono);
+}
+.test.skip {
+  padding: 9px 12px;
+  border: 1px solid var(--soft);
+  border-radius: 4px;
 }
 .test h4 {
   margin: 10px 0 4px;
@@ -797,6 +813,15 @@ button.block {
 }
 .groups .num input {
   width: 64px;
+}
+.groups .trio {
+  grid-template-columns: 150px minmax(180px, 1fr);
+  margin-bottom: 6px;
+}
+.groups .trio input {
+  display: block;
+  width: 100%;
+  margin-top: 5px;
 }
 
 .bio {
