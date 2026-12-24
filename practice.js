@@ -10,5 +10,14 @@ const runner = readFileSync(new URL('./offline/wnjudge.py', import.meta.url), 'u
 export const practice = {
   version,
   runner,
-  answers: { '001': rows.map((r) => r[1]), '002': rows.map((r) => r[2]) },
+  sample: rows.map(([s]) => {
+    let n = 0
+    for (const x of s) if (x === 'R') n++
+    return n
+  }),
+  answers: {
+    '000': rows.map((r) => r[0].split('R').length - 1),
+    '001': rows.map((r) => r[1]),
+    '002': rows.map((r) => r[2]),
+  },
 }

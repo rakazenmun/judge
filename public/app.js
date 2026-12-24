@@ -1,5 +1,5 @@
 import { profile, stats } from './profile.js'
-import { problems, companion } from './problems.js'
+import { problems, companion, sampleSource } from './problems.js'
 const $ = (id) => document.getElementById(id)
 const route = location.pathname,
   page = route.split('/')[1]
@@ -50,19 +50,20 @@ function cow(flip) {
  </g></svg>${flip ? 'L' : 'R'}</div>`
 }
 function statement(p) {
-  const other = problems.find((x) => x !== p)
+  const other = problems[(problems.indexOf(p) + 1) % problems.length]
   document.title = p.id + '. ' + p.name + ' – WNBase Judge'
   return `<div class="layout"><div><div class="tabs"><a class="selected" href="/problem/${p.id}">Statement</a><a href="/submit?problem=${p.id}">Submit code</a><a href="/submissions?problem=${p.id}">My submissions</a></div>
  <div class="heading"><h1>${p.id}. ${p.name}</h1>
  <div class="limits">time limit per test: 2 seconds<br>memory limit per test: 256 megabytes<br>input: standard input<br>output: standard output</div></div>
  <article><p>${p.lines[0]}</p>
- <div class="figure" aria-label="Illustration of cows facing left and right">${[...(p.id === '001' ? 'RRLLRR' : 'RRRLL')].map((x) => cow(x === 'L')).join('')}</div>
+ <div class="figure" aria-label="Illustration of cows facing left and right">${[...p.samples[0][0]].map((x) => cow(x === 'L')).join('')}</div>
  ${p.lines
    .slice(1)
    .map((t) => '<p>' + t + '</p>')
    .join('')}
  <h2>Input</h2><p>The only line contains a string of <i>n</i> characters (<i>1 ≤ n ≤ 10<sup>6</sup></i>). Each character is either <code>L</code> or <code>R</code>.</p>
  <h2>Output</h2><p>${p.output}</p></article>
+ ${p.id === '000' ? '<p><a id="sampleCpp" download="main.cpp">Download main.cpp</a> · Expected offline verdict <b>AC 16/16</b></p><p>Open <a href="/submit?problem=000">Submit code</a> to test the checker or run the file in VS Code.</p>' : ''}
  <div class="pager"><a href="/problems">All problems</a><a href="/problem/${other.id}">${other.id}. ${other.name} →</a></div></div>
  <aside><section><h2>Submit solution</h2><div class="inner"><div class="row"><span>GNU C++23</span><a class="primary" style="text-decoration:none" href="/submit?problem=${p.id}">Submit code</a></div></div></section>
  <section><h2>Local testing</h2><div class="inner"><p>Run the ${p.samples.length} samples in VS Code with Competitive Programming Helper.</p>
@@ -120,6 +121,8 @@ else if (page === 'submit') {
   main.innerHTML = '<p>Problem not found. <a href="/problems">All problems</a></p>'
 else {
   main.innerHTML = statement(current)
+  if ($('sampleCpp'))
+    $('sampleCpp').href = URL.createObjectURL(new Blob([sampleSource], { type: 'text/plain' }))
   $('send').onclick = async () => {
     const el = $('delivery')
     el.className = 'hint'
@@ -261,7 +264,16 @@ function script(src, key) {
     s.crossOrigin = 'anonymous'
     s.src = src
     s.onload = resolve
-    s.onerror = reject
+    s.onerror = () =>
+      reject(
+        new Error(
+          'Cannot load ' +
+            (key ? 'Clerk JS' : 'Clerk UI') +
+            ' from ' +
+            new URL(src).hostname +
+            '. Check Clerk Domains, DNS and browser blocking.',
+        ),
+      )
     document.head.append(s)
   })
 }
@@ -302,6 +314,7 @@ function practicePanel() {
   const el = document.createElement('section')
   el.id = 'practice'
   el.innerHTML = `<h2>Offline judge · 16 tests</h2><div class="inner">
+    <p><a href="/problem/000">000. Count Right</a> · <button class="link" type="button" id="smoke" disabled>Test checker offline</button></p>
     <p><a id="runner" download="wnjudge.py">Download wnjudge.py</a> once into your VS Code folder. Requires Python 3 and GNU g++ with C++23. Only run your own trusted code. This runs on your computer without a sandbox.</p>
     <p>In the terminal, replace main.cpp with your filename.</p>
     <pre>python3 wnjudge.py main.cpp</pre>
@@ -315,10 +328,21 @@ function practicePanel() {
     .then((pack) => {
       const url = URL.createObjectURL(new Blob([pack.runner], { type: 'application/octet-stream' }))
       $('runner').href = url
-      $('checkResult').onchange = async (e) => {
+      $('smoke').disabled = false
+      $('smoke').onclick = async () => {
+        $('pick').value = '000'
+        await check(
+          new Blob([JSON.stringify({ version: pack.version, results: pack.sample })]),
+          true,
+        )
+      }
+      $('checkResult').onchange = (e) => {
         const file = e.target.files[0]
         if (!file) return
         e.target.value = ''
+        check(file, false)
+      }
+      async function check(file, demo) {
         const id = $('pick').value
         try {
           if (file.size > 4096) throw Error()
@@ -358,6 +382,10 @@ function practicePanel() {
             '/' +
             expected.length +
             (first ? ' · First fail #' + first : '')
+          if (demo) {
+            checked.append(' · Checker test only. Use main.cpp to verify your compiler.')
+            return
+          }
           rows.unshift({ id, at: Date.now(), verdict, passed, first })
           rows = rows.slice(0, 100)
           show()
@@ -392,7 +420,7 @@ function connection() {
     retry.textContent = 'Reconnect'
     network.append(retry)
   } else if (ready) {
-    network.textContent = '✓ Ready offline · Both problems, samples and 16 judge tests saved'
+    network.textContent = '✓ Ready offline · All 3 problems saved · 16 tests each'
   }
   if ($('submit')) {
     $('submit').textContent = offline ? 'Save draft on device' : 'Submit'
@@ -545,12 +573,34 @@ async function init() {
     return
   }
   if (!config.key) return
-  const domain = atob(config.key.split('_')[2]).replace(/\$$/, '')
+  const domain = atob(config.key.split('_')[2].replaceAll('-', '+').replaceAll('_', '/')).replace(
+    /\$$/,
+    '',
+  )
+  if (!/^[a-z0-9.-]+$/i.test(domain)) throw Error('Invalid Clerk domain')
+  if (config.key.startsWith('pk_live_') && config.origin && config.origin !== location.origin) {
+    message(
+      'Production sign-in expects ' +
+        config.origin +
+        '. Open that site or check PUBLIC_ORIGIN in Render.',
+    )
+    return
+  }
   const base = 'https://' + domain + '/npm/@clerk/'
   await script(base + 'ui@1/dist/ui.browser.js')
   await script(base + 'clerk-js@6/dist/clerk.browser.js', config.key)
   const c = window.Clerk
-  await c.load({ ui: { ClerkUI: window.__internal_ClerkUICtor } })
+  try {
+    await c.load({ ui: { ClerkUI: window.__internal_ClerkUICtor } })
+  } catch {
+    throw Error(
+      'Clerk could not start on ' +
+        location.hostname +
+        '. Check the production domain and DNS for ' +
+        domain +
+        '.',
+    )
+  }
   loaded = true
   let last
   function change({ user: next }) {
@@ -567,4 +617,10 @@ async function init() {
   change(c)
   c.addListener(change)
 }
-init().catch(() => message('Sign-in could not load. Check the Clerk configuration and reload.'))
+init().catch((err) =>
+  message(
+    /^(Cannot load Clerk|Clerk could not start)/.test(err?.message)
+      ? err.message
+      : 'Sign-in unavailable. Check the Clerk publishable key and domain. Offline practice still works.',
+  ),
+)

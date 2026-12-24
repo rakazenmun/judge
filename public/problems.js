@@ -37,7 +37,31 @@ export const problems = [
       ['RLRL', 2],
     ],
   },
+  {
+    id: '000',
+    name: 'Count Right',
+    lines: [
+      'A line of cows is represented by a string of <code>L</code> and <code>R</code> characters.',
+      'How many cows face right? For example, <code>RRLLR</code> has three right-facing cows.',
+    ],
+    output: 'Print a single integer, the number of occurrences of R.',
+    samples: [
+      ['RRLLR', 3],
+      ['L', 0],
+      ['RRR', 3],
+    ],
+  },
 ]
+export const sampleSource = `#include <iostream>
+#include <string>
+int main() {
+    std::string s;
+    std::cin >> s;
+    int right = 0;
+    for (char c : s) if (c == 'R') ++right;
+    std::cout << right << std::endl;
+}
+`
 export function companion(p, origin) {
   return {
     name: p.id + ' - ' + p.name,

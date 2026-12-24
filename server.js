@@ -10,7 +10,9 @@ import { judge } from './judge.js'
 
 const env = process.env,
   production = env.NODE_ENV === 'production' || !!env.RENDER
-const origin = env.PUBLIC_ORIGIN || 'https://judge.wnbase.com'
+const origin = new URL(env.PUBLIC_ORIGIN || 'https://judge.wnbase.com').origin
+for (const key of ['CLERK_PUBLISHABLE_KEY', 'CLERK_SECRET_KEY'])
+  if (env[key]) env[key] = env[key].trim()
 const auth = !!(env.CLERK_PUBLISHABLE_KEY && env.CLERK_SECRET_KEY)
 const run = runner(env)
 if (production && (!auth || !run)) throw Error('Configure Clerk and Modal tokens. See README.')
@@ -25,12 +27,14 @@ app.use(
 )
 app.use(express.static('public', { index: false }))
 app.get('/practice.json', (req, res) => res.json(practice))
-app.get('/health', async (req, res) => {
+// Keep public practice available if the DB is down. Probe it separately.
+app.get('/health', (req, res) => res.send('ok'))
+app.get('/health/db', async (req, res) => {
   await rpc('health')
   res.send('ok')
 })
 app.get('/api/config', (req, res) =>
-  res.json({ key: auth ? env.CLERK_PUBLISHABLE_KEY : null, ready: !!run && auth }),
+  res.json({ origin, key: auth ? env.CLERK_PUBLISHABLE_KEY : null, ready: !!run && auth }),
 )
 app.get('/api/problems/:id', (req, res) => {
   const p = problems.find((p) => p.id === req.params.id)
@@ -95,9 +99,10 @@ app.use((err, req, res, next) => {
   console.error(err.message)
   res.status(err.status || 500).json({ error: 'Unable to complete this request.' })
 })
-let busy = false
+let busy = false,
+  retryAfter = 0
 async function work() {
-  if (busy || !run || !auth) return
+  if (busy || !run || !auth || Date.now() < retryAfter) return
   busy = true
   try {
     const row = await rpc('claim')
@@ -111,6 +116,7 @@ async function work() {
       await rpc('finish', { id, verdict: 'Judge error' })
     }
   } catch (e) {
+    retryAfter = Date.now() + 30000
     console.error(e.message)
   } finally {
     busy = false

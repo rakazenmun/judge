@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto'
 
 export function answer(id, s) {
+  if (id === '000') return s.split('R').length - 1
   if (id === '002') {
     let t = 0,
       l = 0

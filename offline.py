@@ -49,7 +49,7 @@ def run_local(source, row):
                         output.seek(0)
                         if proc.returncode:
                             status='RTE'
-                        elif output.read(4096).strip()!=str(case[int(row['problem'])]).encode() or output.read(1):
+                        elif output.read(4096).strip()!=str(case[0].count('R') if row['problem']=='000' else case[int(row['problem'])]).encode() or output.read(1):
                             status='WA'
                     except subprocess.TimeoutExpired:
                         if os.name=='nt':
@@ -96,9 +96,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(dict(local=True,token=TOKEN,compiler=Path(compiler).name if compiler else None,ready=bool(compiler)))
         if p in ['/api/status','/api/submissions']:
             with LOCK: return self.send(rows[:100])
-        if p in ['/api/problems/001','/api/problems/002']:
+        if p in ['/api/problems/000','/api/problems/001','/api/problems/002']:
             return self.send((ROOT/'offline'/(p[-3:]+'.json')).read_bytes())
-        if p in ['/','/problems','/profile','/status','/submit','/submissions','/vscode','/problem/001','/problem/002']:
+        if p in ['/','/problems','/profile','/status','/submit','/submissions','/vscode','/problem/000','/problem/001','/problem/002']:
             p='/index.html'
         if p[1:] not in ['index.html','app.js','profile.js','problems.js','rating.json','style.css','mark.svg']:
             return self.send({},404)
@@ -113,7 +113,7 @@ class Handler(BaseHTTPRequestHandler):
             job=json.loads(self.rfile.read(size))
             source=job['source']
             problem=job['problem']
-            if problem not in ['001','002'] or not isinstance(source,str) or not 0<len(source.encode())<=65536:raise ValueError()
+            if problem not in ['000','001','002'] or not isinstance(source,str) or not 0<len(source.encode())<=65536:raise ValueError()
         except (ValueError,TypeError,KeyError):
             return self.send({},400)
         with LOCK:

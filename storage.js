@@ -1,7 +1,8 @@
 import { readFile } from 'node:fs/promises'
 
 export async function storage(env, production, request = fetch) {
-  const { SUPABASE_URL: url, SUPABASE_SECRET_KEY: key } = env
+  const url = env.SUPABASE_URL?.trim(),
+    key = env.SUPABASE_SECRET_KEY?.trim()
   if (url || key || production) {
     if (!url || !key || !key.startsWith('sb_secret_') || new URL(url).protocol !== 'https:')
       throw Error('Set SUPABASE_URL and a server-only SUPABASE_SECRET_KEY (sb_secret_…).')
@@ -14,6 +15,10 @@ export async function storage(env, production, request = fetch) {
         headers: { apikey: key, 'Content-Type': 'application/json' },
         body: JSON.stringify({ op, payload }),
       })
+      if (res.status === 401)
+        throw Error(
+          'Supabase HTTP 401. Copy the complete SUPABASE_SECRET_KEY from the project matching SUPABASE_URL. Check for truncation or a revoked key.',
+        )
       if (!res.ok)
         throw Error(
           'Supabase HTTP ' + res.status + '. Check server credentials and run supabase.sql.',
