@@ -23,13 +23,13 @@ export const cards = [
   {
     id: 'hint',
     name: 'Hint',
-    text: () => 'Open the hint of one problem in this room.',
+    text: () => 'Open the hint of one problem in this run.',
     take: (run) => run.bag.hint++,
   },
   {
     id: 'swap',
     name: 'Swap',
-    text: () => 'Trade one task in this room for another of the same difficulty.',
+    text: () => 'Trade one task for another of the same difficulty.',
     take: (run) => run.bag.swap++,
   },
 ]
@@ -128,6 +128,6 @@ export function wear(g, id, x, y, face) {
   g.save()
   g.translate(x, y)
   g.scale(face, 1)
-  looks[id](g)
+  looks[id]?.(g)
   g.restore()
 }

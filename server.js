@@ -13,6 +13,7 @@ import { contests } from './contests.js'
 import { keys, open as allowed } from './keys.js'
 import { migrate, version as newest } from './migrate.js'
 import { ends } from './public/race.js'
+import { attach } from './team.js'
 
 const env = process.env
 const production = env.NODE_ENV === 'production' || !!env.RENDER
@@ -436,8 +437,9 @@ async function work() {
     busy = false
   }
 }
-app.listen(Number(env.PORT || 3000), production ? '0.0.0.0' : '127.0.0.1', async () => {
+const server = app.listen(Number(env.PORT || 3000), production ? '0.0.0.0' : '127.0.0.1', async () => {
   console.log('WNBase Judge listening')
   await catalog()
   if (run && auth) setInterval(work, 2500)
 })
+attach(server)

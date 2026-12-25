@@ -953,11 +953,12 @@ button.block {
 #stage {
   position: relative;
   overflow: hidden;
-  background: #254579;
+  background: #070a18;
 }
 #lab {
   display: block;
   width: 100%;
+  aspect-ratio: 2;
 }
 #todo {
   display: flex;
@@ -1072,6 +1073,63 @@ button.block {
   margin-top: 10px;
   font-size: 12px;
 }
+#panel.over {
+  border: 1px solid #37e0ff66;
+  background: rgba(9, 14, 34, 0.93);
+  box-shadow: 0 0 44px rgba(55, 224, 255, 0.28);
+  color: #e8efff;
+}
+#panel.over h1 {
+  color: #fff;
+}
+#panel.over .hint,
+#panel.over .levels span {
+  color: #a9b7da;
+}
+#panel.over .levels label,
+#panel.over .card {
+  border-color: #33426d;
+  background: #141d3d;
+  color: #fff;
+}
+#panel.over .levels label:has(:checked),
+#panel.over .card:hover,
+#panel.over .card:focus-visible {
+  border-color: #37e0ff;
+  background: #17345c;
+}
+#panel.over .card span {
+  color: #c7d3f2;
+}
+#panel.over input,
+#panel.over button.secondary:not(.card) {
+  border-color: #4a5b8d;
+  background: #1a2447;
+  color: #fff;
+}
+#panel.over button.primary {
+  border-color: #37e0ff;
+  background: #37e0ff;
+  color: #071018;
+}
+#panel.over button.link {
+  color: #37e0ff;
+}
+#panel.over tr,
+#panel.over td,
+#panel.over .won {
+  background: none;
+}
+#panel.over td {
+  border-color: #33426d;
+}
+#panel.over .bad {
+  color: #ff8d98;
+}
+#panel.over ul:not(.crew),
+#panel.over .won {
+  color: #6dffa0;
+}
 #panel.menu {
   width: 760px;
 }
@@ -1120,7 +1178,7 @@ button.block {
   margin: 0;
   border: 0;
   border-radius: 0;
-  background: #1b335a;
+  background: #070a18;
 }
 #arena:fullscreen .cap {
   width: 100%;
@@ -1131,6 +1189,64 @@ button.block {
 }
 #arena:fullscreen #panel.task {
   width: 96%;
+}
+#points {
+  color: #7a2fd0;
+  font-size: 13px;
+  white-space: nowrap;
+}
+#group {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--soft);
+}
+#name {
+  width: 130px;
+}
+#code {
+  width: 105px;
+  text-transform: uppercase;
+}
+#code::placeholder {
+  text-transform: none;
+}
+#sorry {
+  min-height: 20px;
+  margin: 8px 0 0;
+}
+h1 .code {
+  padding: 2px 12px;
+  border-radius: 6px;
+  background: #22314a;
+  color: #fac736;
+  font: bold 28px var(--mono);
+  letter-spacing: 5px;
+}
+#panel ul.crew {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 18px;
+  color: inherit;
+  font-weight: bold;
+}
+.crew i {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 6px;
+  border: 1px solid #55606e;
+  border-radius: 4px;
+  vertical-align: -2px;
+}
+#panel.over .wide {
+  max-height: 230px;
+  overflow: auto;
 }
 #panel.loot {
   width: 720px;

@@ -4,6 +4,7 @@ const kept = 'wnbase-offline-1'
 const shell = [
   '/',
   '/app.js',
+  '/aura.js',
   '/blocks.js',
   '/code.js',
   '/compiler.js',
@@ -25,6 +26,9 @@ const shell = [
   '/store.js',
   '/style.css',
   '/tasks.js',
+  '/team.js',
+  '/scene.js',
+  '/world.js',
   '/text.js',
   '/ui.js',
 ]
