@@ -47,10 +47,11 @@ blocks L 999998 then RL 1 end`
 const small = ['L', 'RR', 'LR', 'RRL', 'RLLLR', 'LRRLLRL', 'RLRLRLL', 'LLLRRLLRRR', 'RRRRLLLLR', 'LRRRRLLLRLL']
 const input = 'The only line contains a string of $n$ characters ($1 \\le n \\le 10^6$). Each character is `L` or `R`.'
 
+const ratings = { '000': 800, '001': 1200, '002': 2100 }
 const cow = (code, name, cows, legend, output, samples, solution) => ({
   code,
   name,
-  rating: null,
+  rating: ratings[code],
   cows,
   legend,
   input,
