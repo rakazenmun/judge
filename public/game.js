@@ -18,8 +18,8 @@ let queue = Promise.resolve()
 
 // Levels
 const levels = [
-  { id: 'easy', name: 'Easy', from: 0, to: 900, note: 'rated 800 to 900' },
-  { id: 'medium', name: 'Medium', from: 901, to: 1200, note: 'rated 1000 to 1200' },
+  { id: 'easy', name: 'Easy', from: 0, to: 800, note: 'quick ones, 800 and under' },
+  { id: 'medium', name: 'Medium', from: 801, to: 1200, note: 'rated 900 to 1200' },
   { id: 'hard', name: 'Hard', from: 1201, to: 9999, note: 'rated 1300 and up' },
   { id: 'mixed', name: 'Mixed', from: 0, to: 9999, note: 'one easy, one medium, one hard' },
 ]
@@ -34,6 +34,7 @@ function get(id) {
   return p && { id, name: p.name, rating: p.rating, start: blankCode, p }
 }
 function pool(id) {
+  if (id === 'mixed') return levels.slice(0, 3).map((x) => pool(x.id).flat())
   const { from, to } = level(id)
   const all = [...minis, ...state.problems.filter((p) => !p.held && !home(p.code))]
     .map((t) => [t.rating || 800, t.id || t.code])

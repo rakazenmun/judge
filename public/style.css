@@ -947,6 +947,9 @@ button.block {
 [data-page='game'] > .row {
   margin: 0 0 18px;
 }
+#arena [hidden] {
+  display: none;
+}
 #stage {
   position: relative;
   overflow: hidden;
@@ -963,6 +966,9 @@ button.block {
 }
 #todo .good::after {
   content: ' ✓';
+}
+#best {
+  margin-left: auto;
 }
 #watch {
   min-width: 74px;

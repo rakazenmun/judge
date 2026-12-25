@@ -29,6 +29,7 @@ const rack = (weights, names) => weights.map((weight, i) => ({ weight, name: nam
 const tubes = {
   id: 'tubes',
   name: 'Sort the tubes',
+  rating: 800,
   goal: 'Lightest tube goes first. If two weigh the same, the smaller name goes first. Return true if a goes before b.',
   start: 'bool before(Tube a, Tube b) {\n\t\n}',
   given: 'struct Tube { int weight; char name; };',
@@ -120,6 +121,7 @@ function spill() {
 const goo = {
   id: 'goo',
   name: 'Wipe the goo',
+  rating: 1200,
   goal: "Goo is '#'. The mop is at floor[r][c]. Turn its puddle into '.' and leave other puddles alone. Tiles touch up, down, left and right.",
   start: 'void wipe(vector<string>& floor, int r, int c) {\n\t\n}',
   given: '',
@@ -192,6 +194,7 @@ const total = (d, i) => d[i] + d[i + 1] + d[i + 2]
 const crates = {
   id: 'crates',
   name: 'Lift the crates',
+  rating: 1000,
   goal: 'The arm lifts 3 crates in a row. Return the index of the first one, so the total weight is as big as possible. Weights go from -1000000000 to 1000000000. There are at least 3 crates.',
   start: 'int lift(vector<int> w) {\n\t\n}',
   given: '',
