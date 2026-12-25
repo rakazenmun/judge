@@ -115,17 +115,20 @@ app.use(
 )
 app.use(express.static('public', { index: false }))
 app.use('/katex', express.static('vendor/katex', { maxAge: '30d' }))
-app.use(
-  '/clang',
-  (req, res, next) => {
-    if (!/^\/[\w.-]+$/.test(req.path)) return res.sendStatus(404)
-    res.type(req.path.endsWith('.js') ? 'js' : req.path.endsWith('.wasm') ? 'wasm' : 'bin')
-    res.set('Content-Encoding', 'gzip')
-    req.url = req.path + '.gz'
-    next()
-  },
-  express.static('vendor/clang', { maxAge: '30d' }),
-)
+const packed = (name) =>
+  app.use(
+    '/' + name,
+    (req, res, next) => {
+      if (!/^\/[\w.-]+$/.test(req.path)) return res.sendStatus(404)
+      res.type(/\.(js|css|wasm)$/.exec(req.path)?.[1] || 'bin')
+      res.set('Content-Encoding', 'gzip')
+      req.url = req.path + '.gz'
+      next()
+    },
+    express.static('vendor/' + name, { maxAge: '30d' }),
+  )
+packed('clang')
+packed('monaco')
 app.get('/testlib.h', (req, res) => res.sendFile('testlib.h', { root: 'lib' }))
 app.get('/health', (req, res) => res.send('ok'))
 app.get('/health/db', async (req, res) => {

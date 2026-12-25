@@ -5,6 +5,7 @@ const shell = [
   '/',
   '/app.js',
   '/blocks.js',
+  '/code.js',
   '/compiler.js',
   '/contest.js',
   '/data.js',
@@ -30,6 +31,9 @@ const shell = [
 const tools = [
   '/katex/katex.mjs',
   '/katex/katex.min.css',
+  '/monaco/editor.js',
+  '/monaco/editor.css',
+  '/monaco/worker.js',
   '/testlib.h',
   '/clang/bundle.js',
   '/clang/llvm-resources.tar',
@@ -107,6 +111,7 @@ export const saved = async () => (await caches.has(kept)) && !!(await db('kept',
 export const list = () => db('kept', 'get', 'list')
 export const warm = (strict) => ask('warm', { strict })
 export const build = (source) => ask('compile', { source, memory: 64, strict: true })
+export const check = (source) => ask('check', { source })
 export const play = (module, input) => exec({ module, input }, 500)
 
 // Workers

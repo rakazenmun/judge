@@ -3,7 +3,8 @@ import { esc } from './text.js'
 import { state, find } from './data.js'
 import { statement } from './pages.js'
 import { home } from './contest.js'
-import { build, judge, play, pull, warm } from './offline.js'
+import { build, check, judge, play, pull, warm } from './offline.js'
+import { edit, load, mark } from './code.js'
 import { minis, box, text, rnd, mix } from './tasks.js'
 import { cards, items, wear } from './loot.js'
 
@@ -11,7 +12,7 @@ const T = 48
 const W = 24
 const H = 12
 const keys = new Set()
-let run, g, last, loaded, open, shot, saving, prize
+let run, g, last, loaded, open, shot, saving, prize, pad, typing, checking
 let jobs = 0
 let bits = []
 let queue = Promise.resolve()
@@ -178,6 +179,7 @@ export function game() {
       $('full').onclick = wide
       keys.clear()
       last = performance.now()
+      load().catch(() => {})
       if (!loaded) $('load').textContent = 'Loading the C++ compiler…'
       warm(true).then(
         () => {
@@ -296,9 +298,10 @@ addEventListener('pagehide', () => run && save())
 
 // Move
 addEventListener('keydown', (e) => {
-  if (!$('lab')) return
+  if (!$('lab') || e.defaultPrevented) return
   if (open === 'cards') return $('panel').querySelectorAll('.card')[e.key - 1]?.click()
   if (open === 'menu') return e.code === 'KeyF' && wide()
+  if (e.key === 'Escape' && pad?.hasTextFocus()) return document.activeElement.blur()
   if (e.key === 'Escape' && open) return shut()
   if (open || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input, textarea, select')) return
   if (e.code === 'KeyF') return wide()
@@ -388,6 +391,8 @@ function finish() {
 // Panel
 function shut() {
   open = null
+  pad?.dispose()
+  pad = null
   jobs++
   $('panel').hidden = true
   if (run.base || run.mark) free()
@@ -408,7 +413,7 @@ function panel(at) {
     <div class="desk${task.p ? ' real' : ''}">
       <div>${task.p ? statement(task.p) : '<canvas id="view"></canvas><p class="hint" id="data"></p>'}</div>
       <div><div id="tip" class="warn" hidden></div>${task.p ? '' : `<p>${esc(task.goal)}</p>${task.given ? `<code>${esc(task.given)}</code>` : ''}`}
-        <textarea id="hand" class="code" spellcheck="false" autocapitalize="off" aria-label="Your code"></textarea>
+        <div id="hand">Loading the editor…</div>
         <div class="row"><button class="primary" id="go">Run (Ctrl+Enter)</button><p id="said" role="status"></p></div>
         <div id="log" hidden></div></div>
     </div>`
@@ -436,33 +441,47 @@ function panel(at) {
     }
   $('shut').onclick = shut
   $('go').onclick = () => attempt(at, task)
-  const hand = $('hand')
-  hand.value = run.code[task.id]
-  hand.oninput = () => keep(task, hand)
-  hand.onkeydown = (e) => type(e, hand, () => attempt(at, task), task)
-  hand.focus()
-  if (hand.value === task.start) hand.selectionStart = hand.selectionEnd = hand.value.length - 2
+  hand(at, task)
 }
-function keep(task, hand) {
-  run.code[task.id] = hand.value
+async function hand(at, task) {
+  pad?.dispose()
+  pad = null
+  const box = $('hand')
+  try {
+    await load()
+  } catch (e) {
+    box.textContent = 'The editor did not load. Reload the page. ' + e.message
+    return
+  }
+  if (!box.isConnected || pad) return
+  box.textContent = ''
+  const run = () => attempt(at, task)
+  pad = edit(box, code(task), { run, change: (text) => keep(task, text) })
+  if (code(task) === task.start) {
+    const row = pad.getModel().getLineCount() - 1
+    pad.setPosition({ lineNumber: row, column: 2 })
+  }
+  pad.focus()
+  look(task)
+}
+const code = (task) => run.code[task.id]
+function keep(task, text) {
+  run.code[task.id] = text
   clearTimeout(saving)
   saving = setTimeout(save, 500)
+  clearTimeout(typing)
+  typing = setTimeout(() => look(task), 400)
 }
-function type(e, hand, send, task) {
-  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
-    e.preventDefault()
-    return send()
-  }
-  let add
-  if (e.key === 'Tab') add = '\t'
-  if (e.key === 'Enter') {
-    const row = hand.value.slice(0, hand.selectionStart).split('\n').at(-1)
-    add = '\n' + row.match(/^\s*/)[0] + (row.trimEnd().endsWith('{') ? '\t' : '')
-  }
-  if (!add) return
-  e.preventDefault()
-  hand.setRangeText(add, hand.selectionStart, hand.selectionEnd, 'end')
-  keep(task, hand)
+async function look(task) {
+  if (!loaded || checking || !pad || code(task) === task.start) return
+  const mine = pad
+  const text = code(task)
+  checking = true
+  const log = await check(task.p ? text : source(task)).catch(() => '')
+  checking = false
+  if (pad !== mine || !$('hand')) return
+  if (text !== code(task)) return look(task)
+  mark(pad, log)
 }
 
 function scene(task, rows, ms) {
@@ -558,6 +577,7 @@ async function attempt(at, task) {
     $('said').className = 'miss'
     $('said').textContent = 'It does not compile.'
     $('log').innerHTML = `<pre>${esc(r.log)}</pre>`
+    if (pad) mark(pad, r.log)
     $('log').hidden = false
     return
   }

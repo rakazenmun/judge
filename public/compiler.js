@@ -82,7 +82,13 @@ async function compile({ source, memory, strict }) {
   return { wasm: out?.['main.wasm'].slice(), log: text.slice(0, 6000) }
 }
 
-const jobs = { warm: (data) => warm(data).then(() => {}), compile }
+async function check({ source }) {
+  const files = { 'main.cpp': source, inc: { bits: { 'stdc++.h': bits } }, 'bits.pch': await warm({ strict: true }) }
+  const { text } = await clang([guard, '-include-pch', 'bits.pch', '-fsyntax-only', 'main.cpp'], files)
+  return text.slice(0, 6000)
+}
+
+const jobs = { warm: (data) => warm(data).then(() => {}), compile, check }
 let queue = Promise.resolve()
 onmessage = ({ data }) => {
   queue = queue.then(async () => {

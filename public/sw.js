@@ -11,7 +11,7 @@ self.addEventListener('fetch', (e) => {
     (async () => {
       const box = await caches.open(kept)
       const old = await box.match(key)
-      if (old && ((await box.match('/on')) || /^\/(clang|katex)\//.test(key))) return old
+      if (old && ((await box.match('/on')) || /^\/(clang|katex|monaco)\//.test(key))) return old
       try {
         return await fetch(e.request)
       } catch (err) {

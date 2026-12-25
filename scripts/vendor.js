@@ -1,5 +1,6 @@
-import { mkdirSync, readFileSync, writeFileSync, copyFileSync, readdirSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync, copyFileSync, readdirSync, rmSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
+import { buildSync } from 'esbuild'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -35,3 +36,12 @@ copyFileSync(join(katex, 'katex.mjs'), join(vendor, 'katex/katex.mjs'))
 copyFileSync(join(katex, 'katex.min.css'), join(vendor, 'katex/katex.min.css'))
 for (const name of readdirSync(join(katex, 'fonts')).filter((f) => f.endsWith('.woff2')))
   copyFileSync(join(katex, 'fonts', name), join(vendor, 'katex/fonts', name))
+
+const pack = (options) => buildSync({ bundle: true, minify: true, absWorkingDir: root, logLevel: 'error', ...options })
+pack({ entryPoints: ['scripts/monaco.js'], format: 'esm', loader: { '.ttf': 'dataurl' }, outfile: 'vendor/monaco/editor.js' })
+pack({ entryPoints: ['node_modules/monaco-editor/esm/vs/editor/editor.worker.js'], format: 'iife', outfile: 'vendor/monaco/worker.js' })
+for (const name of ['editor.js', 'editor.css', 'worker.js']) {
+  const file = join(vendor, 'monaco', name)
+  writeFileSync(file + '.gz', gzipSync(readFileSync(file)))
+  rmSync(file)
+}
