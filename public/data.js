@@ -114,5 +114,6 @@ export async function history(code = '') {
 export const status = () => api('status')
 export const submission = (id) =>
   offline.on() ? offline.submission(id) : api('submissions/' + id)
+export const small = (id) => api('submissions/' + id + '/small', 'POST')
 export const submit = (code, source) =>
   offline.on() ? offline.submit(find(code), source) : api('submissions', 'POST', { problem: code, source })

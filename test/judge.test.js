@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { blank, build, clean, judge } from '../judge.js'
+import { blank, build, clean, judge, small } from '../judge.js'
 import { pack, unpack } from '../modal-runner.js'
 
 const linux = process.platform === 'linux' && !spawnSync('g++', ['--version']).error
@@ -111,4 +111,32 @@ test('partial credit', { skip: !linux }, async () => {
     { points: 30, got: 30, first: null, v: 'AC' },
     { points: 70, got: 0, first: 4, v: 'WA' },
   ])
+})
+
+test('the smallest failing test', { skip: !linux }, async () => {
+  const lib = '#include "testlib.h"\n' + head + 'int main(int argc,char**argv){'
+  const sum = 'int main(){int n;cin>>n;long long s=0;while(n--){long long x;cin>>x;s+=x;}cout<<s;}'
+  const p = clean({
+    ...blank(),
+    tests: [{ input: '2\n1 2', sample: true, explain: '' }],
+    generators: [
+      {
+        name: 'gen',
+        source: lib + 'registerGen(argc,argv,1);int n=rnd.next(1,atoi(argv[1]));vector<long long>a(n);for(auto&x:a)x=rnd.next(1LL,atoll(argv[2]));println(n);println(a);}',
+      },
+    ],
+    script: 'gen 6 9\ngen 6 9 1\ngen 1000 1000000000000',
+    validator: lib + 'registerValidation(argc,argv);int n=inf.readInt(1,1000);inf.readEoln();inf.readLongs(n,1,1000000000000LL);inf.readEoln();inf.readEof();}',
+    solutions: [{ name: 'main.cpp', source: head + sum, expect: 'main' }],
+  })
+  const { report, tests } = await build(p, run)
+  assert.deepEqual(report.errors, [])
+  const find = (source) => small(p, p, tests, head + source, run)
+  const seven = await find(sum.replace('s+=x;', 's+=x==7?0:x;'))
+  assert.deepEqual([seven.best.v, seven.best.input, seven.best.out, seven.best.answer], ['WA', '1\n7\n', '0', '7'])
+  assert.equal((await find('int main(){int n;cin>>n;return n>1;}')).best.input.split('\n')[0], '1')
+  assert.equal((await find(sum.replaceAll('long long', 'int'))).best.v, 'WA')
+  const big = await find('int main(){int n;cin>>n;long long s=0;for(int i=0;i<n;i++){long long x;cin>>x;s+=i>500?0:x;}cout<<s;}')
+  assert.equal(big.best, null)
+  assert.ok(big.tried > 50, 'tried ' + big.tried)
 })

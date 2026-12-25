@@ -46,6 +46,7 @@ Limits: 100 tests, 8 MB per test, 24 MB in total, 10 seconds and 512 MB per run.
 - A crash of the sandbox is retried twice before the submission shows "Judging failed".
 - The author of a submission sees its code, compiler output, and each test with input, output and answer. Long text is cut to 500 characters. Other people see only the verdict.
 - Each user can have two submissions waiting and send 20 in ten minutes.
+- **Small failing test** on the page of a wrong submission runs that code on tiny tests from the problem's own generator for up to 15 seconds and shows the smallest one that breaks it. It needs a connection.
 
 ## Practice contests
 

@@ -21,8 +21,23 @@ ${k ? '    inf.readSpace();\n    inf.readInt(1, n, "k");\n' : ''}    inf.readEol
     inf.readEof();
 }
 `
+const arrayGen = (k) => `#include "testlib.h"
+#include <bits/stdc++.h>
+using namespace std;
+
+int main(int argc, char **argv) {
+    registerGen(argc, argv, 1);
+    int n = rnd.next(1, 8), top = rnd.any(vector<int>{3, 10, 100});
+    vector<int> a(n);
+    for (int &x : a) x = rnd.next(1, top);
+    ${k ? 'println(n, rnd.next(1, n));' : 'println(n);'}
+    println(a);
+}
+`
 const practice = tasks.map((t) => ({
   ...t,
+  generators: [{ name: 'gen', source: arrayGen(t.k) }],
+  script: 'gen 1\ngen 2\ngen 3\ngen 4\ngen 5',
   input:
     (t.k
       ? 'The first line contains two integers $n$ and $k$ ($1 \\le k \\le n \\le 10^4$).'

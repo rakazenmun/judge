@@ -145,6 +145,34 @@ export async function judge(p, tests, source, run) {
   }
 }
 
+export function small(p, draft, tests, source, run) {
+  const { generators, validator, script } = draft
+  const size = (t) => t.input.length
+  const made = tests.slice(draft.tests.length)
+  const lines = script
+    .split('\n')
+    .filter((line) => line.trim())
+    .map((line, i) => [size(made[i]), line])
+    .sort((a, b) => a[0] - b[0])
+    .filter(([chars], i) => i < 12 && (i < 3 || chars < 600))
+    .map(([, line]) => line)
+  const job = {
+    op: 'small',
+    seconds: 15,
+    source,
+    main: draft.solutions.find((s) => s.expect === 'main').source,
+    lines,
+    generators,
+    validator,
+    checker: p.checker,
+    tests: tests.filter((t) => size(t) < 600).sort((a, b) => size(a) - size(b)).slice(0, 40),
+    time: p.time,
+    memory: p.memory,
+    testlib: lib(validator, p.checker.source, ...generators.map((g) => g.source)),
+  }
+  return run(job, 80)
+}
+
 export const buildJob = (p) => ({
   op: 'build',
   ...p,

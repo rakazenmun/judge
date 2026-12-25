@@ -2,7 +2,7 @@ import { $, go, say, recall, store, query, filters } from './ui.js'
 import { options as choices } from './form.js'
 import { esc, render } from './text.js'
 import * as offline from './offline.js'
-import { state, find, history, last, status, submission, submit, mark, refresh, note, upload } from './data.js'
+import { state, find, history, last, status, submission, small, submit, mark, refresh, note, upload } from './data.js'
 import { closed, running } from './contest.js'
 
 const labels = {
@@ -380,6 +380,26 @@ export function submissions() {
 }
 export const statusPage = () => listing('Status', null, status, 5000)
 
+const part = (name, text) => (text ? `<h4>${name}</h4><pre>${esc(text)}</pre>` : '')
+const tiny = ({ best, tried }) =>
+  best
+    ? `<div class="test"><p>${verdict({ verdict: best.v })}. The judge tried ${tried} tests. This is the smallest one that breaks your code.</p>${part('Input', best.input)}${part('Output', best.out)}${part('Answer', best.answer)}${part('Checker', best.note)}</div>`
+    : `<p>Your code passed all ${tried} tiny tests. The bug probably needs big numbers or a big input. Check for overflow, array size and speed.</p>`
+async function hunt(id) {
+  $('hunt').disabled = true
+  $('hunt').textContent = 'Searching…'
+  try {
+    const found = await small(id)
+    sessionStorage.setItem('small' + id, JSON.stringify(found))
+    if ($('tiny')) $('tiny').innerHTML = tiny(found)
+  } catch (e) {
+    say(e.message)
+  }
+  if (!$('hunt')) return
+  $('hunt').disabled = false
+  $('hunt').textContent = 'Search again'
+}
+
 export async function submissionPage(id) {
   const r = await submission(id)
   if (!r) return missing()
@@ -393,12 +413,13 @@ export async function submissionPage(id) {
     : r.score == null
       ? ''
       : `<div class="box"><div class="cap"><h2>Score</h2><b>${r.score} of 100</b></div></div>`
-  const part = (name, text) => (text ? `<h4>${name}</h4><pre>${esc(text)}</pre>` : '')
+  const search = !offline.on() && !shut && r.source && ['WA', 'PC', 'TLE', 'MLE', 'RTE'].includes(r.verdict)
+  const found = JSON.parse(sessionStorage.getItem('small' + r.id))
   return {
     title: 'Submission ' + r.id,
     html: `<div class="box"><div class="cap"><h2>Submission ${r.id}</h2></div>${table([{ ...r, mine: false }])}</div>
       ${r.log && ['CE', 'Judge error'].includes(r.verdict) ? `<div class="box"><div class="cap"><h2>${r.verdict === 'CE' ? 'Compiler output' : 'What happened'}</h2></div><pre class="code">${esc(r.log)}</pre></div>` : ''}
-      ${ends}<div class="box"><div class="cap"><h2>Source code</h2>${r.source ? '<button class="secondary" type="button" data-copy="source">Copy</button>' : ''}</div>${r.source ? `<pre class="code" id="code">${esc(r.source)}</pre>` : '<div class="empty">The code of older submissions was not saved.</div>'}</div>
+      ${ends}${search ? `<div class="box"><div class="cap"><h2>Small failing test</h2><button class="secondary" type="button" id="hunt">${found ? 'Search again' : 'Find one'}</button></div><div class="in" id="tiny">${found ? tiny(found) : '<p>Runs your code on hundreds of tiny tests and shows the smallest one that breaks it. Takes about half a minute.</p>'}</div></div>` : ''}<div class="box"><div class="cap"><h2>Source code</h2>${r.source ? '<button class="secondary" type="button" data-copy="source">Copy</button>' : ''}</div>${r.source ? `<pre class="code" id="code">${esc(r.source)}</pre>` : '<div class="empty">The code of older submissions was not saved.</div>'}</div>
       ${
         tests.length
           ? `<div class="box"><div class="cap"><h2>Tests</h2></div><div class="in">${tests
@@ -418,6 +439,9 @@ export async function submissionPage(id) {
           : ''
       }
       ${p ? `<p><a href="/submit?problem=${p.code}">Submit again</a></p>` : ''}`,
+    ready() {
+      if (search) $('hunt').onclick = () => hunt(r.id)
+    },
   }
 }
 

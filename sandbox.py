@@ -9,6 +9,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
+from itertools import count
 from pathlib import Path
 
 ENV = {"PATH": "/usr/local/bin:/usr/bin:/bin", "LANG": "C.UTF-8", "HOME": "/tmp"}
@@ -379,12 +381,49 @@ def build(box, job):
     return report, [{k: t[k] for k in keep} for t in tests] if report["ok"] else []
 
 
+def small(box, job):
+    exe, right = (box.compile(job[key], RUNNER)[0] for key in ("source", "main"))
+    used = {line.split()[0] for line in job["lines"]}
+    gens = {g["name"]: box.compile(g["source"], TOOL)[0] for g in job["generators"] if g["name"] in used}
+    check, valid = Checker(box, job["checker"]), None
+    best, tried, end = None, 0, time.monotonic() + job["seconds"]
+
+    def inputs():
+        yield from ((t["input"].encode(), t["answer"].encode()) for t in job["tests"])
+        for turn in count(1) if job["lines"] else ():
+            for line in job["lines"]:
+                name, *args = shlex.split(line)
+                made = box.run(gens[name], [*args, str(turn)], TOOL, b"", 10000, 512)
+                yield made["out"] if made["state"] == "OK" else b"", None
+
+    for data, answer in inputs():
+        if time.monotonic() > end:
+            break
+        if not 0 < len(data) < (len(best["input"]) if best else 1000):
+            continue
+        tried += 1
+        if answer is None:
+            answer = box.run(right, [], RUNNER, data, job["time"], job["memory"])["out"]
+        row = attempt(box, exe, check, data, answer, job)
+        if row["v"] == "AC":
+            continue
+        if job["validator"].strip():
+            valid = valid or box.compile(job["validator"], TOOL)[0]
+            if box.run(valid, [], TOOL, data, 10000, 512)["state"] != "OK":
+                continue
+        best = dict(row, input=data.decode(), answer=clip(answer))
+        end = min(end, time.monotonic() + 5)
+    return dict(best=best, tried=tried)
+
+
 def main():
     job = json.loads(gzip.decompress(base64.b64decode(sys.stdin.buffer.read())))
     with tempfile.TemporaryDirectory() as root:
         box = Box(root, job.get("testlib", ""))
         if job["op"] == "judge":
             result = judge(box, job)
+        elif job["op"] == "small":
+            result = small(box, job)
         else:
             try:
                 report, tests = build(box, job)

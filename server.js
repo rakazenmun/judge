@@ -7,7 +7,7 @@ import { brotliDecompressSync, gzip } from 'node:zlib'
 import { promisify } from 'node:util'
 import { storage } from './storage.js'
 import { runner } from './modal-runner.js'
-import { judge, build, blank, clean, open } from './judge.js'
+import { judge, small as shrink, build, blank, clean, open } from './judge.js'
 import { starter } from './public/blocks.js'
 
 const env = process.env
@@ -190,6 +190,25 @@ app.post(
     work()
   },
 )
+const searching = new Set()
+app.post('/api/submissions/:id/small', limit(20, 'Search limit reached. Try again later.'), async (req, res) => {
+  const id = number(req.params.id)
+  const row = id && (await rpc('submission', { owner: req.owner, id }))
+  const p = row?.source && (await find(row.problem))
+  if (!p || !run) return res.sendStatus(404)
+  if (searching.has(req.owner)) return res.status(429).json({ error: 'Wait for your other search to finish.' })
+  searching.add(req.owner)
+  try {
+    const all = await rpc('desk', { owner: req.owner, admin: true })
+    const home = all.find((x) => x.code === p.code)
+    if (home.state !== 'published')
+      return res.status(409).json({ error: 'The author is changing this problem. Try again later.' })
+    const { draft } = await rpc('get', { owner: req.owner, admin: true, id: home.id })
+    res.json(await shrink(p.live, draft, await tests(p.code), row.source, run))
+  } finally {
+    searching.delete(req.owner)
+  }
+})
 
 // Polygon
 const desk = (req, extra) => ({ owner: req.owner, admin: req.admin, id: number(req.params.id), ...extra })
