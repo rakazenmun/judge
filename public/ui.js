@@ -1,5 +1,6 @@
 export const $ = (id) => document.getElementById(id)
 export const go = (url) => dispatchEvent(new CustomEvent('go', { detail: url }))
+export const again = () => dispatchEvent(new Event('popstate'))
 export function say(text = '') {
   $('notice').textContent = text
   $('notice').hidden = !text

@@ -630,7 +630,8 @@ summary {
 .test summary {
   font-weight: normal;
 }
-.test summary > * {
+.test summary > *,
+.test.skip > * {
   margin-right: 12px;
 }
 .error {
@@ -640,6 +641,16 @@ summary {
   background: #fdeceb;
   color: #7c1c1c;
   font: 13px/1.45 var(--mono);
+}
+.clock {
+  font: bold 18px/1 Arial, sans-serif;
+}
+#contest p {
+  margin: 0 0 12px;
+}
+#start {
+  justify-content: flex-start;
+  gap: 10px 20px;
 }
 .pager {
   display: flex;

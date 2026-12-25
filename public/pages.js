@@ -3,6 +3,7 @@ import { options as choices } from './form.js'
 import { esc, render } from './text.js'
 import * as offline from './offline.js'
 import { state, find, history, last, status, submission, submit, mark, refresh, note, upload } from './data.js'
+import { closed, running } from './contest.js'
 
 const labels = {
   green: 'On my own',
@@ -212,24 +213,27 @@ export function statement(p) {
 export function problem(code) {
   const p = find(code)
   if (!p) return missing()
-  const peers = state.problems.filter((x) => x.set === p.set)
+  const shut = closed(code)
+  const peers = shut ? running().codes.map(find) : state.problems.filter((x) => x.set === p.set)
   const next = peers[(peers.indexOf(p) + 1) % peers.length]
   const g = state.guide.find((x) => x.code === code)
   return {
     title: p.code + '. ' + p.name,
+    menu: shut ? 'contest' : g ? 'guide' : 'problems',
     html: `<div class="layout"><div><div class="tabs"><a class="selected" href="/problem/${p.code}">Problem</a><a href="/submit?problem=${p.code}">Submit code</a><a href="/submissions?problem=${p.code}">My submissions</a></div>
       ${g ? `<p class="origin">${esc(g.source)} · <a href="${esc(g.url)}" target="_blank" rel="noopener">Read the original statement ↗</a></p>` : ''}
       ${statement(p)}
-      ${p.hint ? `<details data-seen="hint"><summary>Hint</summary>${render(p.hint)}</details>` : ''}
-      ${p.editorial ? `<details data-seen="solution"><summary>Solution</summary>${render(p.editorial)}</details>` : ''}
-      <div class="pager"><a href="${p.set ? '/guide/bronze' : '/problems'}">All problems</a><a href="/problem/${next.code}">${esc(next.name)} →</a></div></div>
+      ${shut ? '<p class="hint">The hint and the solution open when your contest ends.</p>' : ''}
+      ${p.hint && !shut ? `<details data-seen="hint"><summary>Hint</summary>${render(p.hint)}</details>` : ''}
+      ${p.editorial && !shut ? `<details data-seen="solution"><summary>Solution</summary>${render(p.editorial)}</details>` : ''}
+      <div class="pager"><a href="${shut ? '/contest' : p.set ? '/guide/bronze' : '/problems'}">${shut ? 'Contest' : 'All problems'}</a><a href="/problem/${next.code}">${esc(next.name)} →</a></div></div>
       <aside><div class="box"><div class="cap"><h2>Submit</h2></div><div class="in row"><span>GNU C++23</span><a class="primary" href="/submit?problem=${p.code}">Submit code</a></div></div>
       <div class="box"><div class="cap"><h2>Notes</h2><span class="hint" id="kept"></span></div><div class="in" id="notes"></div></div>
-      <div class="box"><div class="cap"><h2>My label</h2></div><div class="in" id="labels"></div></div>
+      ${shut ? '' : '<div class="box"><div class="cap"><h2>My label</h2></div><div class="in" id="labels"></div></div>'}
       <div class="box"><div class="cap"><h2>Last submissions</h2></div><div id="recent">${table(last(code), true)}</div></div>
       <div class="box"><div class="cap"><h2>Test in VS Code</h2></div><div class="in"><div class="row"><button class="secondary" id="send">Send to CPH</button><a href="/vscode?problem=${p.code}">How it works</a></div><p class="hint" id="sent" hidden></p></div></div></aside></div>`,
     ready() {
-      paint(code)
+      if (!shut) paint(code)
       jot(code)
       $('send').onclick = () => send(p)
       for (const el of document.querySelectorAll('[data-seen]'))
@@ -240,7 +244,7 @@ export function problem(code) {
         }
     },
     fresh() {
-      paint(code)
+      if (!shut) paint(code)
       jot(code)
     },
     every: 2500,
@@ -381,6 +385,7 @@ export async function submissionPage(id) {
   if (!r) return missing()
   const p = find(r.problem)
   const tests = r.tests || []
+  const shut = closed(r.problem)
   const ends = r.parts?.length
     ? `<div class="box"><div class="cap"><h2>Subtasks</h2><b>${r.score} of ${r.parts.reduce((n, x) => n + x.points, 0)} points</b></div><div class="wide"><table><thead><tr><th>Subtask</th><th>Result</th><th class="num">Points</th></tr></thead><tbody>${r.parts
         .map((x, k) => `<tr><td>${k + 1}</td><td>${verdict({ verdict: x.v, first: x.first })}</td><td class="num">${x.got} of ${x.points}</td></tr>`)
@@ -404,6 +409,8 @@ export async function submissionPage(id) {
                 ) =>
                   t.v === 'SKIP'
                     ? `<div class="test skip"><b>#${i + 1}</b> ${verdict({ verdict: t.v })}</div>`
+                    : shut && i >= p.samples.length
+                    ? `<div class="test skip"><b>#${i + 1}</b> ${verdict({ verdict: t.v })}<span>${t.ms} ms</span><span>${size(t.kb)}</span></div>`
                     : `<details class="test" ${i + 1 === r.first ? 'open' : ''}><summary><b>#${i + 1}</b> ${verdict({ verdict: t.v })}<span>${t.ms} ms</span><span>${size(t.kb)}</span></summary>
                 ${part('Input', t.input)}${part('Output', t.out)}${part('Answer', t.answer)}${part('Checker', t.note)}</details>`,
               )

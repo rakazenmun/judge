@@ -42,6 +42,7 @@ function draft(p) {
   const d = { ...blank(), name: p.name, rating: p.rating ?? null }
   for (const key of ['time', 'memory', 'legend', 'input', 'output', 'hint', 'editorial', 'generators', 'script', 'validator', 'checker', 'cows', 'set', 'guide'])
     if (p[key]) d[key] = p[key]
+  if (p.code.startsWith('usaco-')) d.scoring = 'tests'
   d.tests = [
     ...p.samples.map((s) => ({ input: s.input, sample: true, explain: s.explain })),
     ...[...(p.known || []).map((s) => s.input), ...(p.small || [])]

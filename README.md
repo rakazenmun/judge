@@ -42,10 +42,16 @@ Limits: 100 tests, 8 MB per test, 24 MB in total, 10 seconds and 512 MB per run.
 
 ## Judging
 
-- GNU C++23, `-O2`. Judging stops at the first failed test, unless the problem gives partial credit.
+- GNU C++23, `-O2`. Judging stops at the first failed test, unless the problem gives partial credit. The USACO problems give points for each hidden test.
 - A crash of the sandbox is retried twice before the submission shows "Judging failed".
 - The author of a submission sees its code, compiler output, and each test with input, output and answer. Long text is cut to 500 characters. Other people see only the verdict.
 - Each user can have two submissions waiting and send 20 in ten minutes.
+
+## Practice contests
+
+The Contest page picks three USACO problems you have not tried: one easy, one medium, one hard. You have four hours. Every hidden test gives points, 1000 in total, and the best submission counts. You can change the number of problems and hours, or swap a problem you know.
+
+Until the end, the hint, the solution and the hidden tests of these problems stay closed. The result shows points, time, topic and rating. Contests are saved with your notes, so they show on all your devices. They also work offline.
 
 ## Offline mode
 

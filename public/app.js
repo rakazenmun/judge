@@ -5,12 +5,14 @@ import { state, load, refresh, become, ready } from './data.js'
 import * as pages from './pages.js'
 import { polygon, editor, unsaved, forget } from './polygon.js'
 import { profile } from './profile.js'
+import { contest, tick } from './contest.js'
 
 // Routes
 const routes = [
   [/^\/(problems)?$/, pages.problemset, 'problems'],
   [/^\/problem\/([\w-]+)$/, pages.problem, 'problems'],
   [/^\/guide(\/bronze)?$/, pages.bronze, 'guide'],
+  [/^\/contest$/, contest, 'contest'],
   [/^\/submit$/, pages.submitPage, 'submit'],
   [/^\/submissions$/, pages.submissions, 'submissions'],
   [/^\/submission\/(\d+)$/, pages.submissionPage, 'submissions'],
@@ -30,8 +32,7 @@ async function show() {
   let page, menu
   try {
     page = await (hit ? hit[1](hit[0].exec(location.pathname)[1]) : pages.missing())
-    menu = hit?.[2]
-    if (menu === 'problems' && page.html.includes('class="origin"')) menu = 'guide'
+    menu = page.menu || hit?.[2]
   } catch (e) {
     page = { title: 'Error', html: `<div class="empty">${esc(e.message)}</div>` }
   }
@@ -159,6 +160,8 @@ $('offline').onchange = async () => {
 
 // Start
 account()
+tick()
+setInterval(tick, 1000)
 if (offline.on()) {
   document.body.classList.add('offline')
   await load()
@@ -181,7 +184,7 @@ if (offline.on()) {
     if (state.user) {
       await refresh()
       if (now?.fresh && user?.id === state.user.id) now.fresh()
-      else if (['problems', 'guide', 'profile'].includes($('main').dataset.page) || location.pathname === '/polygon') show()
+      else if (['problems', 'guide', 'contest', 'profile'].includes($('main').dataset.page) || location.pathname === '/polygon') show()
     } else show()
   } catch (e) {
     ready()

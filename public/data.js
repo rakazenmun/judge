@@ -43,6 +43,10 @@ export async function load() {
   Object.assign(state, list)
 }
 
+addEventListener('storage', (e) => {
+  if (e.key === 'wn.me' && e.newValue) state.me = JSON.parse(e.newValue)
+})
+
 // Progress
 export async function refresh() {
   if (offline.on()) {
@@ -85,7 +89,9 @@ export function note(code, text) {
   state.me.notes = { ...state.me.notes, [code]: text }
   store(box(), { ...recall(box(), {}), [code]: text })
 }
-export async function upload() {
+let queue = Promise.resolve()
+export const upload = () => (queue = queue.catch(() => {}).then(flush))
+async function flush() {
   for (const key of ['notes.', box()])
     for (const [code, text] of Object.entries(recall(key, {}))) {
       await api('notes/' + code, 'PUT', { text })
