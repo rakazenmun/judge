@@ -60,7 +60,7 @@ function checks(lines, extra) {
 
 export function bronze(code, p) {
   const say = (text) => text?.trim().replaceAll('\\`', '`')
-  const { name, rating } = list.get(code)
+  const { name, rating } = list.get(code) || p
   const own = p.own || []
   const official = examples[code] || own
   const why = new Map(own.map(([input, , explain]) => [input, explain]))
@@ -83,7 +83,7 @@ export function bronze(code, p) {
     code,
     name,
     rating,
-    set: 'bronze',
+    set: list.has(code) ? 'bronze' : null,
     time: p.time || 2000,
     legend: say(p.legend),
     input: say(p.input ?? describe(lines)) + (p.note ? '\n\n' + say(p.note) : ''),

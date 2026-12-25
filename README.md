@@ -84,7 +84,7 @@ Offline submissions stay on the device. Labels and notes are sent the next time 
 
 ## Built-in problems
 
-`data/cows.js`, `data/practice.json` and `data/guide/*.js` hold the sources. After changing them, run `npm run seed` on Linux with g++ and Python 3. It builds every problem the same way Polygon does and writes `data/seeds`.
+`data/cows.js`, `data/practice.json`, `data/guide/*.js` and `data/lab/*.js` hold the sources. After changing them, run `npm run seed` on Linux with g++ and Python 3. Add codes to build only those, like `npm run seed lab-001`. It builds every problem the same way Polygon does and writes `data/seeds`.
 
 The list in `data/guide/list.json` comes from the [USACO Guide](https://usaco.guide), CC BY-NC-SA 4.0. The examples and limits match the original problems. The hidden tests are our own.
 

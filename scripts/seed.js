@@ -52,6 +52,8 @@ const practice = tasks.map((t) => ({
 const guide = []
 for (const file of readdirSync(at('data/guide')).filter((f) => f.endsWith('.js') && !['lib.js', 'examples.js'].includes(f)).sort())
   guide.push(...(await import(at('data/guide/' + file))).default)
+const lab = []
+for (const file of ['quick.js', 'medium.js', 'hard.js']) lab.push(...(await import(at('data/lab/' + file))).default)
 
 function draft(p) {
   const d = { ...blank(), name: p.name, rating: p.rating ?? null }
@@ -93,8 +95,8 @@ async function make(p) {
     if (status !== 0) throw Error(p.code + ' build crashed')
   }
   const { report, tests } = unpack(out)
-  written.forEach((t, i) => (tests[i].explain = t.explain))
   if (!report.ok) throw Error(p.code + ' ' + p.name + '\n' + report.errors.join('\n'))
+  written.forEach((t, i) => (tests[i].explain = t.explain))
   for (const s of [...p.samples, ...(p.known || [])]) {
     const got = tests.find((t) => t.input.trim() === s.input.trim())
     if (s.answer === undefined || got.answer.trim() === s.answer.trim()) continue
@@ -106,7 +108,7 @@ async function make(p) {
 }
 
 const only = process.argv.slice(2)
-const all = [...cows, ...practice, ...guide].filter((p) => !only.length || only.includes(p.code))
+const all = [...cows, ...practice, ...guide, ...lab].filter((p) => !only.length || only.includes(p.code))
 if (new Set(all.map((p) => p.code)).size !== all.length) throw Error('Duplicate code')
 const done = [],
   bad = []
@@ -128,13 +130,13 @@ if (bad.length) {
   console.error('\n' + bad.join('\n\n'))
   process.exit(1)
 }
-if (!only.length) {
-  const dir = at('data/seeds/')
-  rmSync(dir, { recursive: true, force: true })
-  mkdirSync(dir)
-  const params = { [constants.BROTLI_PARAM_QUALITY]: 9 }
-  for (const { code, ...rest } of done)
-    writeFileSync(new URL(code + '.br', dir), brotliCompressSync(JSON.stringify(rest), { params }))
-  writeFileSync(new URL('index.json', dir), JSON.stringify(done.map(({ code, live }) => ({ code, live, solved: 0 }))))
-  console.log(done.length, 'problems saved')
-}
+const dir = at('data/seeds/')
+const list = new URL('index.json', dir)
+const kept = only.length ? JSON.parse(readFileSync(list)).filter((p) => !only.includes(p.code)) : []
+if (!only.length) rmSync(dir, { recursive: true, force: true })
+mkdirSync(dir, { recursive: true })
+const params = { [constants.BROTLI_PARAM_QUALITY]: 9 }
+for (const { code, ...rest } of done)
+  writeFileSync(new URL(code + '.br', dir), brotliCompressSync(JSON.stringify(rest), { params }))
+writeFileSync(list, JSON.stringify([...kept, ...done.map(({ code, live }) => ({ code, live, solved: 0 }))]))
+console.log(done.length, 'problems saved')

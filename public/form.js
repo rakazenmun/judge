@@ -16,7 +16,7 @@ export const options = (list, now) =>
 export const cut = (path, name = 'Remove') =>
   `<button type="button" class="link" data-cut="${path}">${name}</button>`
 export const limits = () =>
-  `<div class="trio">${text('rating', 'Rating', 'number', 'min="800" max="3500" step="100"')}${text('time', 'Time limit, ms', 'number', 'min="250" max="10000" step="250"')}${text('memory', 'Memory limit, MB', 'number', 'min="16" max="512" step="16"')}</div>`
+  `<div class="trio">${text('rating', 'Rating', 'number', 'min="500" max="3500" step="100"')}${text('time', 'Time limit, ms', 'number', 'min="250" max="10000" step="250"')}${text('memory', 'Memory limit, MB', 'number', 'min="16" max="512" step="16"')}</div>`
 export const extras = () =>
   field('hint', 'Hint', 3, 'Hidden until the reader opens it. Leave empty for none.') +
   field('editorial', 'Solution', 6, 'Hidden until the reader opens it. Put code between ``` lines.')

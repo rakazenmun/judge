@@ -47,7 +47,7 @@ export function clean(raw, old = {}) {
   }
   const p = { name: text(raw.name, 80).trim() }
   if (!p.name) throw Error('Add a name.')
-  p.rating = raw.rating === null ? null : whole(raw.rating, 800, 3500, 'Rating')
+  p.rating = raw.rating === null ? null : whole(raw.rating, 500, 3500, 'Rating')
   p.time = whole(raw.time, 250, 10000, 'Time limit')
   p.memory = whole(raw.memory, 16, 512, 'Memory limit')
   for (const key of long) p[key] = text(raw[key], 50000)
