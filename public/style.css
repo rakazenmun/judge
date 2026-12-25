@@ -313,6 +313,26 @@ tbody .mine {
   height: 12px;
   border-radius: 50%;
 }
+.topic {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.topic .hint {
+  text-align: right;
+}
+.meter {
+  display: flex;
+  flex: none;
+  width: 110px;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--soft);
+  overflow: hidden;
+}
+.rest {
+  background: #7f93ab;
+}
 .green {
   background: #2f9e44;
 }

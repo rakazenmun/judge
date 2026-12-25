@@ -76,11 +76,18 @@ export async function refresh() {
   store('me', state.me)
 }
 
+const dates = () => JSON.parse(state.me.notes?.redo || '{}')
+export const since = (code) => dates()[code]
+export const due = (code) =>
+  ['yellow', 'orange', 'red'].includes(state.me.marks[code]) && Date.now() - (since(code) || 0) >= 14 * 86400000
 export async function mark(code, color) {
   state.me.marks[code] = color
+  const { [code]: old, ...rest } = dates()
+  note('redo', JSON.stringify(!color || color === 'green' ? rest : { ...rest, [code]: Date.now() }))
   if (offline.on()) return store('marks', { ...recall('marks', {}), [code]: color })
   store('me', state.me)
   await api('marks/' + code, 'PUT', { color })
+  upload().catch(() => {})
 }
 
 // Notes

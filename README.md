@@ -54,6 +54,10 @@ The Contest page picks three USACO problems you have not tried: one easy, one me
 
 Until the end, the hint, the solution and the hidden tests of these problems stay closed. The result shows points, time, topic and rating. Contests are saved with your notes, so they show on all your devices. They also work offline.
 
+## Labels
+
+Green means solved on your own, yellow with a hint, orange with the editorial, red not solved. A yellow, orange or red problem comes back two weeks after you label it. The Problemset and Guide pages link to the list, and the filter is called **Time to redo**. Label the problem again to restart the two weeks, or make it green to take it off the list. The Guide page shows for each topic how many problems you solved, on your own and with help.
+
 ## Offline mode
 
 The switch in the menu downloads the problems, the tests and a C++ compiler (about 27 MB) into the browser. After that the site works without a connection. Code is compiled and run in the browser with no extra software. `bits/stdc++.h` works.

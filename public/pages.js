@@ -2,7 +2,7 @@ import { $, go, say, recall, store, query, filters } from './ui.js'
 import { options as choices } from './form.js'
 import { esc, render } from './text.js'
 import * as offline from './offline.js'
-import { state, find, history, last, status, submission, small, submit, mark, refresh, note, upload } from './data.js'
+import { state, find, history, last, status, submission, small, submit, mark, due, since, refresh, note, upload } from './data.js'
 import { closed, running } from './contest.js'
 
 const labels = {
@@ -73,6 +73,7 @@ const shows = {
   open: 'Not solved yet',
   tried: 'Tried, not solved',
   solved: 'Solved',
+  redo: 'Time to redo',
   green: 'Green: ' + labels.green.toLowerCase(),
   yellow: 'Yellow: ' + labels.yellow.toLowerCase(),
   orange: 'Orange: ' + labels.orange.toLowerCase(),
@@ -84,7 +85,13 @@ const fits = (code, show) =>
     ? !state.me.solved[code] && (show === 'open' || code in state.me.solved)
     : show === 'solved'
       ? state.me.solved[code]
-      : state.me.marks[code] === show)
+      : show === 'redo'
+        ? due(code)
+        : state.me.marks[code] === show)
+const redo = () => {
+  const n = state.problems.filter((p) => due(p.code)).length
+  return n ? `<a href="/problems?set=all&show=redo">${count(n)} to redo</a>` : ''
+}
 const chooser = (show) =>
   `<select id="show" aria-label="Show">${Object.entries(shows)
     .map(([key, text]) => `<option value="${key}" ${key === show ? 'selected' : ''}>${text}</option>`)
@@ -108,7 +115,9 @@ export function problemset() {
         (!from || p.rating >= from) &&
         (!to || (p.rating && p.rating <= to)),
     )
+    if (show === 'redo') rows.sort((a, b) => (since(a.code) || 0) - (since(b.code) || 0))
     $('count').textContent = count(rows.length)
+    $('redo').innerHTML = show === 'redo' ? '' : redo()
     $('rows').innerHTML = rows.length
       ? `<div class="wide"><table class="list"><thead><tr><th>#</th><th>Name</th><th></th><th class="num">Rating</th><th class="num">Solved by</th></tr></thead><tbody>${rows
           .map(
@@ -120,7 +129,7 @@ export function problemset() {
   }
   return {
     title: 'Problemset',
-    html: `<div class="box"><div class="cap"><h2>Problemset</h2><span class="hint" id="count"></span></div>
+    html: `<div class="box"><div class="cap"><h2>Problemset</h2><span class="hint"><span id="redo"></span> <span id="count"></span></span></div>
       <form class="filters" id="filters">${finder()}
         <select name="set" aria-label="Problems from">${choices(sets, query('set'))}</select>
         <select name="show" aria-label="Show">${choices(shows, query('show'))}</select>
@@ -137,6 +146,18 @@ export function bronze() {
   for (const g of state.guide)
     for (const name of g.modules)
       if (fits(g.code, show)) groups.set(name, [...(groups.get(name) || []), g])
+  const topic = (name) => {
+    const all = state.guide.filter((g) => g.modules.includes(name))
+    const solved = all.filter((g) => state.me.solved[g.code])
+    const marked = (...colors) => solved.filter((g) => colors.includes(state.me.marks[g.code])).length
+    const bar = ['green', 'yellow', 'orange', 'rest'].map((color) => {
+      const n = color === 'rest' ? solved.length - marked('green', 'yellow', 'orange') : marked(color)
+      return `<i class="${color}" style="width:${(100 * n) / all.length}%"></i>`
+    })
+    const [own, help] = [marked('green'), marked('yellow', 'orange')]
+    const text = [`${solved.length} of ${all.length} solved`, own && `${own} on my own`, help && `${help} with help`]
+    return `<span class="topic"><span class="hint">${text.filter(Boolean).join(', ')}</span><span class="meter" aria-hidden="true">${bar.join('')}</span></span>`
+  }
   const live = state.guide.filter((g) => find(g.code)).length
   const done = state.guide.filter((g) => state.me.solved[g.code]).length
   return {
@@ -144,11 +165,11 @@ export function bronze() {
     html: `<div class="intro"><h1>USACO Guide · Bronze</h1>
       <p>${done} of ${state.guide.length} solved. ${live < state.guide.length ? `${live} problems have hidden tests here. The others open on their own site.` : 'All of them have hidden tests here.'}</p>
       <p class="hint">Problem list from the <a href="https://usaco.guide/bronze/" target="_blank" rel="noopener">USACO Guide</a>, CC BY-NC-SA 4.0. The tests here are not the official ones. Ratings are estimates on the Codeforces scale.</p>
-      ${chooser(show)}</div>
+      <p>${redo()}</p>${chooser(show)}</div>
       ${[...groups]
         .map(
           ([name, rows]) =>
-            `<div class="box"><div class="cap"><h2>${esc(name)}</h2></div><div class="wide"><table class="guide"><thead><tr><th></th><th>Source</th><th>Problem</th><th>Difficulty</th><th class="num">Rating</th><th class="num">Tests</th></tr></thead><tbody>${rows
+            `<div class="box"><div class="cap"><h2>${esc(name)}</h2>${topic(name)}</div><div class="wide"><table class="guide"><thead><tr><th></th><th>Source</th><th>Problem</th><th>Difficulty</th><th class="num">Rating</th><th class="num">Tests</th></tr></thead><tbody>${rows
               .map((g) => {
                 const p = find(g.code)
                 return `<tr class="${shade(g.code)}"><td>${dot(g.code) || best(g.code)}</td><td>${esc(g.source)}</td><td>${
@@ -283,7 +304,10 @@ function paint(code) {
   const seen = recall('seen', {})[code]
   const tip =
     !now && state.me.solved[code] && (seen === 'solution' ? 'orange' : seen === 'hint' ? 'yellow' : 'green')
+  const again = due(code)
+  const gave = since(code) && ` You gave this label on ${new Date(since(code)).toLocaleDateString([], { dateStyle: 'medium' })}.`
   $('labels').innerHTML =
+    (again ? `<p class="hint"><b>Time to redo.</b>${gave || ''} Solve it without help, then label it again.</p>` : '') +
     Object.entries(labels)
       .map(
         ([color, text]) =>
@@ -292,7 +316,7 @@ function paint(code) {
       .join('') + (tip ? `<p class="hint">Suggested: ${labels[tip].toLowerCase()}</p>` : '')
   for (const el of $('labels').querySelectorAll('button'))
     el.onclick = () => {
-      const color = el.dataset.color === state.me.marks[code] ? null : el.dataset.color
+      const color = el.dataset.color === now && !again ? null : el.dataset.color
       mark(code, color).catch((e) => say(e.message))
       paint(code)
     }
