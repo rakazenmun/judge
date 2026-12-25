@@ -7,6 +7,7 @@ import { polygon, keys, editor, unsaved, forget } from './polygon.js'
 import { profile } from './profile.js'
 import { contest, tick } from './contest.js'
 import { friend, plan } from './friends.js'
+import { game } from './game.js'
 
 // Routes
 const routes = [
@@ -17,6 +18,7 @@ const routes = [
   [/^\/contest\/new$/, plan, 'contest'],
   [/^\/contest\/(\w+)$/, friend, 'contest'],
   [/^\/contest\/(\w+)\/edit$/, plan, 'contest'],
+  [/^\/game$/, game, 'game'],
   [/^\/submit$/, pages.submitPage, 'submit'],
   [/^\/submissions$/, pages.submissions, 'submissions'],
   [/^\/submission\/(\d+)$/, pages.submissionPage, 'submissions'],

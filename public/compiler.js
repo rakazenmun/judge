@@ -19,7 +19,9 @@ constexpr int __lg(unsigned long long x) { return 63 - __builtin_clzll(x); }
 const flags = ['-std=gnu++23', '-O2', '-fno-exceptions', '-DONLINE_JUDGE', '-Iinc']
 const stack = 64
 const spot = 'header-22.0.0-13-1'
-let header, lib
+const guard = '-D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_FAST'
+const header = {}
+let lib
 
 async function clang(args, files) {
   let text = ''
@@ -38,22 +40,24 @@ async function clang(args, files) {
   }
 }
 
-async function warm() {
-  header ??= await db('kept', 'get', spot)
-  if (header) return
+async function warm({ strict }) {
+  const name = strict ? spot + '-strict' : spot
+  header[name] ??= await db('kept', 'get', name)
+  if (header[name]) return header[name]
   const { out, text } = await clang(
-    ['-Xclang', '-fno-pch-timestamp', '-xc++-header', 'inc/bits/stdc++.h', '-o', 'bits.pch'],
+    [...(strict ? [guard] : []), '-Xclang', '-fno-pch-timestamp', '-xc++-header', 'inc/bits/stdc++.h', '-o', 'bits.pch'],
     { inc: { bits: { 'stdc++.h': bits } } },
   )
   if (!out) throw Error(text)
-  header = out['bits.pch'].slice()
-  await db('kept', 'put', header, spot)
+  header[name] = out['bits.pch'].slice()
+  await db('kept', 'put', header[name], name)
+  return header[name]
 }
 
-async function compile({ source, memory }) {
-  await warm()
+async function compile({ source, memory, strict }) {
+  const ready = await warm({ strict })
   const files = { 'main.cpp': source, inc: { bits: { 'stdc++.h': bits } } }
-  const args = []
+  const args = strict ? [guard] : []
   if (/#\s*include\s*[<"]testlib\.h[>"]/.test(source)) {
     lib ??= (await (await fetch('/testlib.h')).text())
       .replaceAll('try {', 'if (true) {')
@@ -62,7 +66,7 @@ async function compile({ source, memory }) {
     files.inc['testlib.h'] = lib
   }
   if (files.inc['testlib.h'] || /#\s*include\s*[<"]bits\/stdc\+\+\.h[>"]/.test(source)) {
-    files['bits.pch'] = header
+    files['bits.pch'] = ready
     args.push('-include-pch', 'bits.pch')
   }
   const { out, text } = await clang(
@@ -78,7 +82,7 @@ async function compile({ source, memory }) {
   return { wasm: out?.['main.wasm'].slice(), log: text.slice(0, 6000) }
 }
 
-const jobs = { warm, compile }
+const jobs = { warm: (data) => warm(data).then(() => {}), compile }
 let queue = Promise.resolve()
 onmessage = ({ data }) => {
   queue = queue.then(async () => {

@@ -944,6 +944,198 @@ button.block {
   margin-bottom: 10px;
 }
 
+[data-page='game'] > .row {
+  margin: 0 0 18px;
+}
+#stage {
+  position: relative;
+  overflow: hidden;
+  background: #254579;
+}
+#lab {
+  display: block;
+  width: 100%;
+}
+#todo {
+  display: flex;
+  gap: 18px;
+  margin-right: auto;
+}
+#todo .good::after {
+  content: ' ✓';
+}
+#watch {
+  min-width: 74px;
+  font: bold 20px Arial, sans-serif;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+#panel {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 0 0 100vmax rgba(20, 38, 70, 0.45);
+  overflow: auto;
+}
+#panel.task {
+  width: min(1070px, 96%);
+  height: min(530px, 94%);
+}
+#panel.over {
+  width: 360px;
+  height: fit-content;
+  padding: 22px;
+  text-align: center;
+}
+#panel table {
+  margin: 14px 0;
+}
+.tools {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+.desk.real {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  height: calc(100% - 45px);
+}
+.desk.real > div {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+}
+.desk.real #hand {
+  flex: 1;
+  min-height: 170px;
+  margin-top: 0;
+}
+.desk .row {
+  justify-content: flex-start;
+}
+.desk .row p {
+  flex: 1;
+  margin: 0;
+}
+.desk {
+  display: grid;
+  grid-template-columns: 500px minmax(0, 1fr);
+  gap: 18px;
+  padding: 13px;
+}
+.desk p {
+  margin: 0 0 8px;
+}
+#view {
+  display: block;
+  width: 100%;
+  border-radius: 6px;
+  background: var(--pale);
+}
+#data {
+  margin: 8px 0;
+  font-family: var(--mono);
+}
+#hand {
+  height: 230px;
+  margin: 8px 0;
+}
+#said.miss {
+  color: #a32020;
+}
+#log pre {
+  max-height: 130px;
+  margin: 4px 0 0;
+  padding: 7px;
+  overflow: auto;
+  border-radius: 4px;
+  background: var(--pale);
+  font: 12px/1.45 var(--mono);
+  white-space: pre-wrap;
+}
+.three {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 12px;
+}
+#panel.loot {
+  width: 720px;
+}
+#panel ul {
+  padding: 0;
+  list-style: none;
+  color: #0a7a0a;
+}
+.cards {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+  margin-top: 16px;
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-height: 170px;
+  padding: 16px 12px;
+  border: 2px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  color: inherit;
+  font: 13px/1.45 Verdana, Arial, sans-serif;
+  cursor: pointer;
+  animation: flip 0.25s backwards;
+}
+.card:nth-child(2) {
+  animation-delay: 0.07s;
+}
+.card:nth-child(3) {
+  animation-delay: 0.14s;
+}
+.card:hover {
+  border-color: #fac736;
+  background: #fffaea;
+}
+.card b {
+  font: bold 17px/1.25 Arial, sans-serif;
+}
+.card i {
+  width: 28px;
+  border-radius: 50%;
+  background: #fac736;
+  font: bold 14px/28px Arial, sans-serif;
+}
+@keyframes flip {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.92);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    animation: none;
+  }
+}
+.won {
+  padding: 9px;
+  border-radius: 5px;
+  background: #fff3c9;
+}
+#locker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#locker [aria-pressed='true'] {
+  border-color: #d9a51f;
+  background: #fff3c9;
+}
+
 @media (max-width: 1130px) {
   nav {
     gap: 16px;

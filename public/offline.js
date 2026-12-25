@@ -10,6 +10,8 @@ const shell = [
   '/data.js',
   '/form.js',
   '/friends.js',
+  '/game.js',
+  '/loot.js',
   '/maker.js',
   '/mark.svg',
   '/offline.js',
@@ -21,6 +23,7 @@ const shell = [
   '/run.js',
   '/store.js',
   '/style.css',
+  '/tasks.js',
   '/text.js',
   '/ui.js',
 ]
@@ -44,6 +47,12 @@ async function grab(path, options) {
   const res = await fetch(path, options)
   if (!res.ok) throw Error('Could not download ' + path)
   return res
+}
+
+export async function pull(p) {
+  if ((await db('tests', 'get', p.code))?.v === p.v) return
+  const pack = await (await grab('/api/tests/' + p.code)).json()
+  await db('tests', 'put', pack, p.code)
 }
 
 export async function prepare(say = () => {}) {
@@ -76,9 +85,7 @@ export async function prepare(say = () => {}) {
   let done = 0
   for (const p of list.problems) {
     say('Saving problems', done++ / list.problems.length)
-    if ((await db('tests', 'get', p.code))?.v === p.v) continue
-    const pack = await (await grab('/api/tests/' + p.code)).json()
-    await db('tests', 'put', pack, p.code)
+    await pull(p)
   }
   await db('kept', 'put', list, 'list')
   say('Getting bits/stdc++.h ready')
@@ -98,7 +105,9 @@ export async function turn(yes) {
 }
 export const saved = async () => (await caches.has(kept)) && !!(await db('kept', 'get', 'list'))
 export const list = () => db('kept', 'get', 'list')
-export const warm = () => ask('warm')
+export const warm = (strict) => ask('warm', { strict })
+export const build = (source) => ask('compile', { source, memory: 64, strict: true })
+export const play = (module, input) => exec({ module, input }, 500)
 
 // Workers
 let builder,
@@ -199,12 +208,12 @@ function verdict(r, p) {
   if (r.code) return ['RTE', 'Exit code ' + r.code]
   return ['', '']
 }
-export async function judge(p, source, say) {
+export async function judge(p, source, say, strict) {
   const total = p.count
   say('Compiling')
   const [{ tests }, made] = await Promise.all([
     db('tests', 'get', p.code),
-    ask('compile', { source, memory: p.memory }),
+    ask('compile', { source, memory: p.memory, strict }),
   ])
   if (!made.wasm) return { verdict: 'CE', passed: 0, total, first: null, log: made.log, tests: [] }
   const [module, check] = await Promise.all([WebAssembly.compile(made.wasm), checker(p)])
