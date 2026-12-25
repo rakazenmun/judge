@@ -53,7 +53,7 @@ const guide = []
 for (const file of readdirSync(at('data/guide')).filter((f) => f.endsWith('.js') && !['lib.js', 'examples.js'].includes(f)).sort())
   guide.push(...(await import(at('data/guide/' + file))).default)
 const lab = []
-for (const file of ['quick.js', 'medium.js', 'hard.js']) lab.push(...(await import(at('data/lab/' + file))).default)
+for (const file of ['quick.js', 'warmup.js', 'medium.js', 'hard.js']) lab.push(...(await import(at('data/lab/' + file))).default)
 
 function draft(p) {
   const d = { ...blank(), name: p.name, rating: p.rating ?? null }
