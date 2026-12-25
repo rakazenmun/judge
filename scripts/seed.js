@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync, existsSync, readdirSync, mkdirSync } from 'node:fs'
+import { readFileSync, writeFileSync, existsSync, readdirSync, mkdirSync, rmSync } from 'node:fs'
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { brotliCompressSync, constants } from 'node:zlib'
@@ -35,7 +35,7 @@ const practice = tasks.map((t) => ({
 }))
 
 const guide = []
-for (const file of readdirSync(at('data/guide')).filter((f) => f.endsWith('.js') && f !== 'lib.js').sort())
+for (const file of readdirSync(at('data/guide')).filter((f) => f.endsWith('.js') && !['lib.js', 'examples.js'].includes(f)).sort())
   guide.push(...(await import(at('data/guide/' + file))).default)
 
 function draft(p) {
@@ -44,7 +44,7 @@ function draft(p) {
     if (p[key]) d[key] = p[key]
   d.tests = [
     ...p.samples.map((s) => ({ input: s.input, sample: true, explain: s.explain })),
-    ...(p.small || [])
+    ...[...(p.known || []).map((s) => s.input), ...(p.small || [])]
       .filter((input) => !p.samples.some((s) => s.input === input))
       .map((input) => ({ input, sample: false, explain: '' })),
   ]
@@ -63,7 +63,9 @@ const sandbox = readFileSync(at('sandbox.py'))
 async function make(p) {
   const d = draft(p)
   const text = pack(buildJob(d))
-  const file = new URL(createHash('sha256').update(sandbox).update(JSON.stringify(d)).digest('hex'), cache)
+  const { name, rating, legend, input, output, hint, editorial, tests: written, ...work } = d
+  const key = JSON.stringify([work, written.map((t) => [t.input, t.sample])])
+  const file = new URL(createHash('sha256').update(sandbox).update(key).digest('hex'), cache)
   let out
   if (existsSync(file)) out = readFileSync(file, 'utf8')
   else {
@@ -75,13 +77,14 @@ async function make(p) {
     if (status !== 0) throw Error(p.code + ' build crashed')
   }
   const { report, tests } = unpack(out)
+  written.forEach((t, i) => (tests[i].explain = t.explain))
   if (!report.ok) throw Error(p.code + ' ' + p.name + '\n' + report.errors.join('\n'))
-  for (const s of p.samples)
-    if (s.answer !== undefined) {
-      const got = tests.find((t) => t.sample && t.input.trim() === s.input.trim())
-      if (got.answer.trim() !== s.answer.trim())
-        throw Error(p.code + ' sample expected ' + s.answer + ', got ' + got.answer)
-    }
+  for (const s of [...p.samples, ...(p.known || [])]) {
+    const got = tests.find((t) => t.input.trim() === s.input.trim())
+    if (s.answer === undefined || got.answer.trim() === s.answer.trim()) continue
+    if (d.checker.kind !== 'custom') throw Error(p.code + ' sample expected ' + s.answer + ', got ' + got.answer)
+    got.shown = s.answer
+  }
   writeFileSync(file, out)
   return { code: p.code, draft: d, report, tests, live: open(d, tests) }
 }
@@ -110,11 +113,12 @@ if (bad.length) {
   process.exit(1)
 }
 if (!only.length) {
-  writeFileSync(
-    at('data/seeds.br'),
-    brotliCompressSync(JSON.stringify(done), {
-      params: { [constants.BROTLI_PARAM_LGWIN]: 24, [constants.BROTLI_PARAM_QUALITY]: 9 },
-    }),
-  )
+  const dir = at('data/seeds/')
+  rmSync(dir, { recursive: true, force: true })
+  mkdirSync(dir)
+  const params = { [constants.BROTLI_PARAM_QUALITY]: 9 }
+  for (const { code, ...rest } of done)
+    writeFileSync(new URL(code + '.br', dir), brotliCompressSync(JSON.stringify(rest), { params }))
+  writeFileSync(new URL('index.json', dir), JSON.stringify(done.map(({ code, live }) => ({ code, live, solved: 0 }))))
   console.log(done.length, 'problems saved')
 }

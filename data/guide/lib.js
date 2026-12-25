@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { check, generator, validator, describe, plan } from '../../public/blocks.js'
+import { examples } from './examples.js'
 
 const list = new Map(
   JSON.parse(readFileSync(new URL('./list.json', import.meta.url))).map((p) => [p.code, p]),
@@ -32,7 +33,7 @@ function parse(text) {
     const rules = items.filter((s) => s[0] === '?').map((s) => s.slice(1))
     return { times, rules, items: items.filter((s) => s[0] !== '?').map(item) }
   })
-  const bad = check(lines)
+  const bad = check(lines).filter((x) => x.line !== null)
   if (bad.length) throw Error(text + ': ' + bad[0].text)
   return lines
 }
@@ -59,7 +60,10 @@ function checks(lines, extra) {
 
 export function bronze(code, p) {
   const say = (text) => text?.trim().replaceAll('\\`', '`')
-  const { name } = list.get(code)
+  const { name, rating } = list.get(code)
+  const own = p.own || []
+  const official = examples[code] || own
+  const why = new Map(own.map(([input, , explain]) => [input, explain]))
   const lines = p.lines && parse(p.lines)
   const solution = program(p.solution)
   const generators = [],
@@ -77,6 +81,7 @@ export function bronze(code, p) {
   return {
     code,
     name,
+    rating,
     set: 'bronze',
     time: p.time || 2000,
     legend: say(p.legend),
@@ -84,7 +89,8 @@ export function bronze(code, p) {
     output: say(p.output),
     hint: say(p.hint),
     editorial: say(p.how) + '\n\n```cpp\n' + solution.trim() + '\n```',
-    samples: p.samples.map(([input, answer, explain]) => ({ input, answer, explain: say(explain) })),
+    samples: official.map(([input, answer, explain]) => ({ input, answer, explain: say(explain ?? why.get(input) ?? '') })),
+    known: own.filter(([input]) => !official.some((s) => s[0] === input)).map(([input, answer]) => ({ input, answer })),
     small: p.small || [],
     generators,
     script: script.join('\n'),

@@ -47,7 +47,7 @@ while (used.size() < n) {
   cout << '\n';
 }`,
     runs: [8, 5, 2],
-    samples: [
+    own: [
       ['3\ncat 2 furry small\ndog 3 furry loud small\nfish 1 wet', '3', 'Elsie asks about \\`furry\\`, \\`small\\` and \\`loud\\`, and Bessie always says yes. After two answers it can still be the cat or the dog. The third answer decides.'],
     ],
     hint: 'Before the last question, at least two animals are still possible. What do they have in common?',
@@ -101,7 +101,7 @@ cout << n << ' ' << m << '\n';
 for (auto &list : all)
   for (string &s : list) cout << s << '\n';`,
     runs: [9, 4],
-    samples: [['2 3\nAAA\nCCC\nAAC\nCCA', '1', r`There is only one way to choose three positions. The cows with spots have \`AAA\` and \`CCC\`, and the others have \`AAC\` and \`CCA\`.`]],
+    own: [['2 3\nAAA\nCCC\nAAC\nCCA', '1', r`There is only one way to choose three positions. The cows with spots have \`AAA\` and \`CCC\`, and the others have \`AAC\` and \`CCA\`.`]],
     hint: r`There are at most $19\,600$ ways to choose the positions. How fast must one check be?`,
     how: r`Three letters give only $64$ different codes. For each choice, mark the codes of the cows with spots, and look if a cow without spots has a marked code. That is about $20$ million steps.`,
     solution: r`
@@ -143,7 +143,7 @@ while (n--) {
   cout << x << ' ' << y << '\n';
 }`,
     runs: [9, 4, 2, 2],
-    samples: [['4 10\n1 1\n3 5\n7 3\n9 9', '1', r`With $x = 6$ and $y = 4$, every part has one cow.`]],
+    own: [['4 10\n1 1\n3 5\n7 3\n9 9', '1', r`With $x = 6$ and $y = 4$, every part has one cow.`]],
     hint: 'A fence can move until it is right next to a cow. How many places are left to try?',
     how: r`It is enough to try the fences $p = x_i + 1$ and $q = y_j + 1$. For each of the $n^2$ choices, count the cows in the four parts. That is $n^3 = 10^6$ steps.`,
     solution: r`
@@ -177,7 +177,7 @@ while (n--) {
   cout << 2 * x + 1 << ' ' << 2 * y + 1 << '\n';
 }`,
     runs: [9, 4, 3, 2],
-    samples: [['5\n1 1\n3 3\n5 5\n7 7\n9 1', '2', r`With $x = 6$ and $y = 4$, the parts have $2$, $1$, $1$ and $1$ cows.`]],
+    own: [['5\n1 1\n3 3\n5 5\n7 7\n9 1', '2', r`With $x = 6$ and $y = 4$, the parts have $2$, $1$, $1$ and $1$ cows.`]],
     hint: r`Fix the fence $y = q$. What changes when the other fence moves to the right past one cow?`,
     how: r`Sort the cows by $x$. For each fence $q = y_j + 1$, count the cows above and below it. Then move the other fence from left to right and move each cow that it passes from the right side to the left side. This takes $n^2$ steps in total. Cows with the same $x$ must move together.`,
     solution: r`
@@ -253,7 +253,7 @@ while (t--) {
 }`,
     runs: [9, 5, 2],
     small: ['3\n1\n0\n4\n0 0 0 0\n1\n7', '2\n5\n1 1 1 1 1\n3\n1 2 4', '2\n3\n0 0 5\n4\n0 5 0 5'],
-    samples: [['2\n4\n1 2 3 3\n3\n5 5 5', '1\n0', r`Replace $1$ and $2$ with $3$. The second list is already fine.`]],
+    own: [['2\n4\n1 2 3 3\n3\n5 5 5', '1\n0', r`Replace $1$ and $2$ with $3$. The second list is already fine.`]],
     hint: r`If $k$ numbers are left at the end, how large is each of them? How many steps did it take?`,
     how: r`At the end there are $k$ equal numbers, so each one is $s / k$, where $s$ is the sum of the list, and it takes $n - k$ steps. Try $k = n, n - 1, \ldots$ but only if $k$ divides $s$. To check a value, go through the list and add up numbers until you reach it exactly. A number up to $10^6$ has at most $240$ divisors, so this is fast enough.`,
     solution: r`
@@ -302,7 +302,7 @@ cout << n << '\n';
 println(a);
 println(b);`,
     runs: [9, 5, 2],
-    samples: [['3\n1 2 3\n3 2 1', '2\n3\n0\n1', r`If he turns the whole row around, all three cows are checked. If $l = r$, nothing moves and one cow is checked. The other two ways lead to $0$.`]],
+    own: [['3\n1 2 3\n3 2 1', '2\n3\n0\n1', r`If he turns the whole row around, all three cows are checked. If $l = r$, nothing moves and one cow is checked. The other two ways lead to $0$.`]],
     hint: r`Look at two parts with the same middle, from $l$ to $r$ and from $l - 1$ to $r + 1$. How many cows stand in a different place?`,
     how: r`First count the checked cows without any change. Then take every possible middle and make the part wider step by step. Each step moves only the two cows at its ends: the cow from $l$ goes to $r$ and the cow from $r$ goes to $l$. So the count changes only at these two places. There are about $n^2 / 2$ parts, and each one takes a constant time.`,
     solution: r`
@@ -369,7 +369,7 @@ cout << n << ' ' << m << ' ' << d << ' ' << sick.size() << '\n';
 for (auto [p, k, t] : drinks) cout << p << ' ' << k << ' ' << t << '\n';
 for (auto [p, t] : sick) cout << p << ' ' << rnd.next(t + 1, min(100, t + 20)) << '\n';`,
     runs: [9, 3, 5],
-    samples: [['3 2 4 1\n1 1 1\n1 2 5\n2 1 3\n3 2 4\n1 2', '2', r`Friend $1$ got sick at time $2$. Before that, she drank only milk $1$. Friends $1$ and $2$ drank it.`]],
+    own: [['3 2 4 1\n1 1 1\n1 2 5\n2 1 3\n3 2 4\n1 2', '2', r`Friend $1$ got sick at time $2$. Before that, she drank only milk $1$. Friends $1$ and $2$ drank it.`]],
     hint: 'Try each kind of milk. Can it be the bad one?',
     how: 'A kind of milk can be bad if every sick friend drank it before she got sick. For each such kind, count the different friends who drank it. The answer is the largest count.',
     solution: r`
@@ -430,7 +430,7 @@ shuffle(list.begin(), list.end());
 cout << n << ' ' << t << '\n' << ill << '\n';
 for (auto [d, x, y] : list) cout << d << ' ' << x << ' ' << y << '\n';`,
     runs: [10, 5, 5],
-    samples: [['3 2\n110\n1 1 2\n2 2 3', '1 1 1', r`Cow $1$ is patient zero and makes cow $2$ ill. Then cow $1$ has shaken hands once. With $k = 1$, cow $2$ would make cow $3$ ill at time $2$.`]],
+    own: [['3 2\n110\n1 1 2\n2 2 3', '1 1 1', r`Cow $1$ is patient zero and makes cow $2$ ill. Then cow $1$ has shaken hands once. With $k = 1$, cow $2$ would make cow $3$ ill at time $2$.`]],
     hint: r`Only $250$ handshakes are possible, so a $k$ above $250$ is the same as a $k$ without a limit. How many pairs of a cow and a $k$ are there?`,
     how: r`Try every cow as patient zero and every $k$ from $0$ to $251$. Go through the handshakes in the order of time, and compare the result with the list of ill cows. This is $100 \cdot 252 \cdot 250$ steps. If $k = 251$ fits, then every larger $k$ fits too.`,
     solution: r`
@@ -532,7 +532,7 @@ pieces.insert(pieces.begin(), goal);
 for (Mask p : pieces)
   for (int i = 0; i < n * n; i++) cout << (p >> i & 1 ? '#' : '.') << (i % n == n - 1 ? "\n" : "");`,
     runs: [10, 8],
-    samples: [['3 3\n##.\n#..\n#..\n##.\n...\n...\n.#.\n.#.\n...\n###\n...\n...', '1 2', 'The first piece is already in its place. Move the second piece one step down and one step to the left.']],
+    own: [['3 3\n##.\n#..\n#..\n##.\n...\n...\n.#.\n.#.\n...\n###\n...\n...', '1 2', 'The first piece is already in its place. Move the second piece one step down and one step to the left.']],
     hint: 'How many ways are there to move one piece? Try all of them for both pieces.',
     how: r`Make a list of all pictures that you get when you move a piece. There are at most $15 \cdot 15$ of them. For two pieces, take each picture of the first one. If it lies inside the figure, the second piece must be exactly the rest of the figure. Look for this rest among the pictures of the second piece.`,
     solution: r`
@@ -592,28 +592,29 @@ int main() {
 Farmer John has $n$ words, $c$ commas and $p$ periods. He can use each of them at most once. Write a text with as many words as possible.`,
     input: r`The first line contains one integer $t$ ($1 \le t \le 100$), the number of test cases.
 
-Each test case starts with a line with three integers $n$, $c$ and $p$ ($1 \le n \le 1000$, $0 \le c \le n$, $1 \le p \le n$). Each of the next $n$ lines contains a word and its kind: \`noun\`, \`transitive-verb\`, \`intransitive-verb\` or \`conjunction\`. A word has from $1$ to $10$ lowercase letters.
+Each test case starts with a line with three integers $n$, $c$ and $p$ ($1 \le n \le 1000$, $1 \le c, p \le n$). Each of the next $n$ lines contains a word and its kind: \`noun\`, \`transitive-verb\`, \`intransitive-verb\` or \`conjunction\`. A word has from $1$ to $10$ lowercase letters.
 
-All words of a test case are different. The sum of $n$ over all test cases is at most $2000$.`,
+The same word can be there more than once, and then it always has the same kind. You can use each copy once.`,
     output: r`For each test case, print two lines. The first one has the largest number of words. The second one has a text with this many words. Put commas and periods directly after a word. If no sentence is possible, print $0$ and an empty line.
 
 If there is more than one answer, print any of them.`,
     valid: r`
-int t = inf.readInt(1, 100, "t"), all = 0;
+int t = inf.readInt(1, 100, "t");
 inf.readEoln();
 while (t--) {
   int n = inf.readInt(1, 1000, "n");
   inf.readSpace();
-  inf.readInt(0, n, "c");
+  inf.readInt(1, n, "c");
   inf.readSpace();
   inf.readInt(1, n, "p");
   inf.readEoln();
-  ensuref((all += n) <= 2000, "there are too many words");
-  set<string> words;
+  map<string, string> kinds;
   while (n--) {
-    ensuref(words.insert(inf.readToken("[a-z]{1,10}", "word")).second, "a word appears twice");
+    string &kind = kinds[inf.readToken("[a-z]{1,10}", "word")];
     inf.readSpace();
-    inf.readToken("noun|transitive-verb|intransitive-verb|conjunction", "kind");
+    string now = inf.readToken("noun|transitive-verb|intransitive-verb|conjunction", "kind");
+    ensuref(kind == "" || kind == now, "a word has two kinds");
+    kind = now;
     inf.readEoln();
   }
 }`,
@@ -625,17 +626,18 @@ while (t--) {
   int n = kind == 0 ? rnd.next(1, 9) : kind == 1 ? rnd.next(10, 60) : 1000;
   vector<string> bag = {kinds[0]};
   for (string &s : kinds) bag.insert(bag.end(), rnd.next(0, 4), s);
-  int c = rnd.next(0, rnd.any(vector<int>{0, n / 5, n})), p = rnd.next(1, rnd.any(vector<int>{max(1, n / 8), n}));
+  int c = rnd.next(1, rnd.any(vector<int>{1, max(1, n / 5), n})), p = rnd.next(1, rnd.any(vector<int>{max(1, n / 8), n}));
   cout << n << ' ' << c << ' ' << p << '\n';
-  set<string> words;
-  while (words.size() < n) words.insert(rnd.next("[a-z]{2,4}"));
-  vector<string> list(words.begin(), words.end());
-  shuffle(list.begin(), list.end());
-  for (string &w : list) cout << w << ' ' << rnd.any(bag) << '\n';
+  map<string, string> words;
+  for (int i = 0; i < n; i++) {
+    string w = rnd.next(kind == 0 ? "[a-d]{1,2}" : "[a-z]{2,3}");
+    if (!words.count(w)) words[w] = rnd.any(bag);
+    cout << w << ' ' << words[w] << '\n';
+  }
 }`,
     runs: [6, 5, 4],
-    samples: [
-      ['2\n6 1 2\nbessie noun\nfarmer noun\nsees transitive-verb\ngrass noun\nruns intransitive-verb\nand conjunction\n1 0 1\nmoo noun', undefined, r`In the first test case, all six words fit into one sentence, for example \`bessie runs and farmer sees grass.\`. In the second one there is no verb, so there is no sentence.`],
+    own: [
+      ['2\n6 1 2\nbessie noun\nfarmer noun\nsees transitive-verb\ngrass noun\nruns intransitive-verb\nand conjunction\n1 1 1\nmoo noun', undefined, r`In the first test case, all six words fit into one sentence, for example \`bessie runs and farmer sees grass.\`. In the second one there is no verb, so there is no sentence.`],
     ],
     checker: r`
 int t = inf.readInt();
@@ -643,21 +645,22 @@ regex good("(ni|ntn(,n)*)(c(ni|ntn(,n)*))?");
 while (t--) {
   int n = inf.readInt(), commas = inf.readInt(), periods = inf.readInt();
   map<string, char> kind;
+  map<string, int> left;
   while (n--) {
     string word = inf.readToken();
     kind[word] = inf.readToken()[0];
+    left[word]++;
   }
   int want = ans.readInt(), got = ouf.readInt();
   if (got != want) quitf(_wa, "expected %d words, found %d", want, got);
   for (int i = 0; i < want; i++) ans.readToken();
-  set<string> used;
   string now;
   for (int i = 0; i < got; i++) {
     string word = ouf.readToken();
     char end = word.back();
     if (end == ',' || end == '.') word.pop_back();
     if (!kind.count(word)) quitf(_wa, "there is no word %s", word.c_str());
-    if (!used.insert(word).second) quitf(_wa, "the word %s is used twice", word.c_str());
+    if (left[word]-- == 0) quitf(_wa, "the word %s is used too often", word.c_str());
     now += kind[word];
     if (end == ',') now += ',', commas--;
     if (end != '.') continue;

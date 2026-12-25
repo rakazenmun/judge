@@ -15,7 +15,7 @@ for (int k = 0; k < 2; k++) {
   println(a);
 }`,
     runs: [8, 5, 2],
-    samples: [['3\n0 3 1\n0 4 1', '25', r`The first two points are $(0, 0)$ and $(3, 4)$. Their distance is $5$.`]],
+    own: [['3\n0 3 1\n0 4 1', '25', r`The first two points are $(0, 0)$ and $(3, 4)$. Their distance is $5$.`]],
     hint: r`How many pairs of points are there for $n = 5000$?`,
     how: r`There are about $12.5$ million pairs, so try them all. Compare $dx^2 + dy^2$ and never take a square root.`,
     solution: r`
@@ -41,7 +41,7 @@ How much milk can be in the big pail at the end?`,
     output: 'Print the largest amount.',
     lines: 'x:1..998 y:x+1..999 m:y+1..1000',
     small: ['17 25 77', '6 9 1000', '998 999 1000', '2 4 7', '499 501 1000', '7 11 999'],
-    samples: [['5 8 22', '21', r`He uses the small pail once and the middle pail twice: $5 + 8 + 8 = 21$.`]],
+    own: [['5 8 22', '21', r`He uses the small pail once and the middle pail twice: $5 + 8 + 8 = 21$.`]],
     hint: 'If you know how often he uses the small pail, what is best for the middle one?',
     how: r`Try every number of small and middle pails with a total of at most $m$, and keep the largest total.`,
     solution: r`
@@ -68,7 +68,7 @@ cout << n << ' ' << rnd.next(0, kind == 0 ? 4 : kind == 1 ? 300 : 3000) << '\n';
 while (n--) cout << rnd.next(1, top) << '\n';`,
     runs: [8, 4, 3],
     small: ['1 0\n5', '4 0\n3\n3\n2\n3'],
-    samples: [['5 3\n1\n6\n4\n3\n1', '4', r`The diamonds with the sizes $1$, $4$, $3$ and $1$ fit.`]],
+    own: [['5 3\n1\n6\n4\n3\n1', '4', r`The diamonds with the sizes $1$, $4$, $3$ and $1$ fit.`]],
     hint: 'One diamond in the case is the smallest. Try each diamond for this.',
     how: r`Choose the smallest diamond $s$. Then every diamond with a size from $s$ to $s + k$ can go into the case. Count them for every choice of $s$.`,
     solution: r`
@@ -98,7 +98,7 @@ if (kind == 3) sort(p.begin(), p.end());
 cout << n << '\n';
 println(p);`,
     runs: [7, 5, 2, 2],
-    samples: [['4\n3 1 2 3', '6', r`Four photos show one flower. The photo with $3, 1, 2$ has the average $2$, and so does the photo with $1, 2, 3$.`]],
+    own: [['4\n3 1 2 3', '6', r`Four photos show one flower. The photo with $3, 1, 2$ has the average $2$, and so does the photo with $1, 2, 3$.`]],
     hint: r`There are only about $5000$ photos. How do you check one of them?`,
     how: r`For each start $i$, move the end $j$ to the right and keep the sum. The average is a whole number if the sum can be divided by the number of flowers. Then look for a flower with this value.`,
     solution: r`
@@ -141,7 +141,7 @@ while (n--) {
   cout << (right ? 'G' : 'L') << ' ' << p << '\n';
 }`,
     runs: [8, 5, 4],
-    samples: [['3\nG 4\nL 2\nG 3', '1', 'If Bessie is at $4$, only the second cow lies.']],
+    own: [['3\nG 4\nL 2\nG 3', '1', 'If Bessie is at $4$, only the second cow lies.']],
     hint: 'Which positions are worth a try? The answer only changes at the positions that the cows name.',
     how: r`Bessie can always stand at one of the named positions without more liars. So try each named position and count the cows that lie. This takes $n^2$ steps.`,
     solution: r`
@@ -180,7 +180,7 @@ while (k--) {
   println(b);
 }`,
     runs: [7, 5, 4],
-    samples: [['3 3\n1 2 3\n2 1 3\n1 3 2', '1', 'Only cow $1$ was better than cow $3$ every time.']],
+    own: [['3 3\n1 2 3\n2 1 3\n1 3 2', '1', 'Only cow $1$ was better than cow $3$ every time.']],
     hint: r`There are at most $190$ pairs. How do you check one pair?`,
     how: r`Store the place of each cow in each ranking. Then count, for every pair, how often the first cow is better. The pair is clear if this number is $0$ or $k$.`,
     solution: r`
@@ -226,7 +226,7 @@ for (int j = 0; j < m; j++) {
 cout << n << ' ' << m << '\n';
 for (string &s : g) cout << s << '\n';`,
     runs: [9, 6],
-    samples: [['2 3\nACG\nACT\nGCA\nTCC', '2', r`At position $1$, the cows with spots have \`A\` and the others have \`G\` or \`T\`. Position $3$ is good too. At position $2$, all cows have \`C\`.`]],
+    own: [['2 3\nACG\nACT\nGCA\nTCC', '2', r`At position $1$, the cows with spots have \`A\` and the others have \`G\` or \`T\`. Position $3$ is good too. At position $2$, all cows have \`C\`.`]],
     hint: 'Look at one position. Which letters do the cows with spots have there?',
     how: 'For each position, mark the letters of the cows with spots. The position is good if no cow without spots has a marked letter.',
     solution: r`
@@ -262,7 +262,7 @@ cout << n << '\n';
 for (auto [x, y] : list) cout << x << ' ' << y << '\n';`,
     runs: [9, 6],
     small: ['3\n0 0\n1 1\n2 2', '4\n0 0\n5 0\n9 0\n3 0'],
-    samples: [['4\n0 0\n0 3\n4 0\n5 5', '12', r`The corners $(0, 0)$, $(0, 3)$ and $(4, 0)$ give the area $6$.`]],
+    own: [['4\n0 0\n0 3\n4 0\n5 5', '12', r`The corners $(0, 0)$, $(0, 3)$ and $(4, 0)$ give the area $6$.`]],
     hint: r`With $100$ points there are $10^6$ ways to choose three of them. Which one is the corner with the right angle?`,
     how: r`Try every point as the corner with the right angle, every point with the same $y$ and every point with the same $x$. Twice the area is the product of the two lengths.`,
     solution: r`
@@ -296,7 +296,7 @@ if (kind == 3)
 cout << n << '\n';
 for (int i = 0; i < 2 * n; i += 2) cout << min(t[i], t[i + 1]) << ' ' << max(t[i], t[i + 1]) << '\n';`,
     runs: [9, 2, 2, 5],
-    samples: [['3\n1 5\n4 8\n9 10', '7', r`If he fires the third lifeguard, the pool is safe from $1$ to $8$.`]],
+    own: [['3\n1 5\n4 8\n9 10', '7', r`If he fires the third lifeguard, the pool is safe from $1$ to $8$.`]],
     hint: 'Try to fire each lifeguard. How do you count the safe time then?',
     how: r`For each time unit, count the lifeguards who work. If you fire lifeguard $i$, you lose the time units where only $i$ works. Try every $i$.`,
     solution: r`
@@ -336,7 +336,7 @@ if (kind == 0) shuffle(s.begin(), s.end());
 if (kind == 3) for (int i = 0; i < 52; i++) swap(s[i], s[rnd.next(max(0, i - 3), i)]);
 cout << s << '\n';`,
     runs: [9, 1, 1, 4],
-    samples: [['ABACBCDDEEFFGGHHIIJJKKLLMMNNOOPPQQRRSSTTUUVVWWXXYYZZ', '2', r`The paths of \`A\` and \`B\` cross, and the paths of \`B\` and \`C\` cross.`]],
+    own: [['ABACBCDDEEFFGGHHIIJJKKLLMMNNOOPPQQRRSSTTUUVVWWXXYYZZ', '2', r`The paths of \`A\` and \`B\` cross, and the paths of \`B\` and \`C\` cross.`]],
     hint: r`The paths of \`A\` and \`B\` cross if you see one \`B\` between the two \`A\`, and the other \`B\` outside.`,
     how: r`Find the two places of every letter. For each pair of letters, count how many places of the second letter are between the places of the first one. The paths cross if it is exactly one.`,
     solution: r`

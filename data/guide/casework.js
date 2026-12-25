@@ -7,7 +7,7 @@ export default [
     output: 'Print the length of the painted part.',
     lines: 'a:0..99 b:a+1..100 | c:0..99 d:c+1..100',
     small: ['0 5\n5 9', '0 9\n3 5', '3 5\n0 9', '7 9\n1 3', '1 3\n7 9', '4 8\n4 8', '0 100\n0 1'],
-    samples: [['1 5\n7 9', '6', 'The parts do not touch: $4 + 2 = 6$.']],
+    own: [['1 5\n7 9', '6', 'The parts do not touch: $4 + 2 = 6$.']],
     hint: r`The fence has only $100$ units.`,
     how: r`Mark every unit from $a$ to $b$ and from $c$ to $d$, and count the marks. You can also add the two lengths and subtract the part that both painted: $\max(0, \min(b, d) - \max(a, c))$.`,
     solution: r`
@@ -22,7 +22,7 @@ The moves go on until the three cows stand next to each other, like $5, 6, 7$. H
     output: 'Print two lines: the smallest and the largest possible number of moves.',
     lines: 'x[3]:1..10^9~different',
     small: ['1 2 3', '3 1 2', '1 2 4', '1 3 4', '1 3 5', '5 1 8', '1 2 1000000000', '1 999999999 1000000000', '1 3 1000000000', '10 13 11', '1 1000000000 500000000'],
-    samples: [['4 7 9', '1\n2', r`The cow at $4$ can walk to $8$, and then the cows stand together. It takes two moves if the cow at $9$ walks to $6$ first, and then the cow at $7$ walks to $5$.`]],
+    own: [['4 7 9', '1\n2', r`The cow at $4$ can walk to $8$, and then the cows stand together. It takes two moves if the cow at $9$ walks to $6$ first, and then the cow at $7$ walks to $5$.`]],
     hint: 'Sort the positions and look at the two gaps. When is one move enough?',
     how: r`Sort the positions and call them $a$, $b$ and $c$. If they already stand together, the smallest number is $0$. If one gap has exactly one free place, like $b = a + 2$, one move is enough. In all other cases two moves are enough. For the largest number, choose the larger gap and fill it slowly, one place per move: that is $\max(b - a, c - b) - 1$.`,
     solution: r`
@@ -55,7 +55,7 @@ if (gap > 6)
 cout << n << '\n' << s << '\n';`,
     runs: [14, 8, 4, 1],
     small: ['2\n00', '3\n010', '3\n001', '5\n11001', '5\n10001', '6\n100000', '7\n0001000', '4\n1001', '9\n000010000', '8\n10000001'],
-    samples: [['7\n1000000', '3', r`The new cows go to the stalls $4$ and $7$.`]],
+    own: [['7\n1000000', '3', r`The new cows go to the stalls $4$ and $7$.`]],
     hint: 'The new cows can go into two different gaps, or both into the same gap. Which gaps are worth a look?',
     how: r`Try the answer from large to small, or better: find the largest $d$ with binary search. For a given $d$, first check that the old cows are far enough from each other. Then go from left to right and put a new cow into every stall that is at least $d$ away from the last cow and from the next old cow. The value $d$ works if you can place two cows. A smaller $d$ is always easier, so binary search is allowed.`,
     solution: r`
@@ -93,19 +93,19 @@ int main() {
 In each round, both players show two signs, one with each hand. The two signs of a player can be equal. Then everybody takes back one hand, and the signs that are left decide the round.
 
 There are $m$ rounds. You know which two signs Elsie shows. In how many ways can Bessie choose the signs for her left and her right hand so that she can always win, no matter which hand Elsie takes back?`,
-    input: r`The first line contains two integers $n$ and $m$ ($1 \le n \le 500$, $1 \le m \le 3000$).
+    input: r`The first line contains two integers $n$ and $m$ ($1 \le n, m \le 3000$).
 
 Line $i$ of the next $n$ lines contains $i$ characters. Character $j$ is \`W\` if sign $i$ beats sign $j$, \`L\` if sign $j$ beats sign $i$, and \`D\` for a draw. The last character of each line is \`D\`.
 
 Each of the next $m$ lines contains two integers from $1$ to $n$: the signs of Elsie.`,
     output: 'For each round, print the number of ways on its own line.',
     valid: r`
-int n = inf.readInt(1, 500, "n");
+int n = inf.readInt(1, 3000, "n");
 inf.readSpace();
 int m = inf.readInt(1, 3000, "m");
 inf.readEoln();
 for (int i = 1; i <= n; i++) {
-  string s = inf.readToken("[DWL]{1,500}", "row");
+  string s = inf.readToken("[DWL]{1,3000}", "row");
   ensuref((int)s.size() == i && s.back() == 'D', "row %d is wrong", i);
   inf.readEoln();
 }
@@ -116,7 +116,7 @@ while (m--) {
   inf.readEoln();
 }`,
     gen: r`
-int n = kind == 0 ? rnd.next(1, 5) : kind == 1 ? 40 : 500, m = kind == 0 ? rnd.next(1, 10) : 3000;
+int n = kind == 0 ? rnd.next(1, 5) : kind == 1 ? 40 : 1200, m = kind == 0 ? rnd.next(1, 10) : 3000;
 string signs = rnd.any(vector<string>{"DWL", "WL", "WWL"});
 cout << n << ' ' << m << '\n';
 for (int i = 0; i < n; i++) {
@@ -125,7 +125,7 @@ for (int i = 0; i < n; i++) {
 }
 while (m--) cout << rnd.next(1, n) << ' ' << rnd.next(1, n) << '\n';`,
     runs: [8, 3, 1],
-    samples: [['3 2\nD\nWD\nLWD\n1 2\n1 1', '0\n5', r`Sign $2$ beats sign $1$, sign $3$ beats sign $2$, and sign $1$ beats sign $3$. No sign beats both $1$ and $2$. In the second round, Bessie needs sign $2$ in at least one hand.`]],
+    own: [['3 2\nD\nWD\nLWD\n1 2\n1 1', '0\n5', r`Sign $2$ beats sign $1$, sign $3$ beats sign $2$, and sign $1$ beats sign $3$. No sign beats both $1$ and $2$. In the second round, Bessie needs sign $2$ in at least one hand.`]],
     hint: 'Bessie wins if one of her two signs beats both signs of Elsie. When does she not win?',
     how: r`Count the signs that beat both signs of Elsie, and call this number $c$. Bessie loses only if she shows none of them, and there are $(n - c)^2$ ways for that. So the answer is $n^2 - (n - c)^2$. Counting takes $n$ steps per round.`,
     solution: r`
@@ -189,7 +189,7 @@ for (char c : string("GH")) if (rnd.next(4)) e[s.find(c)] = max(e[s.find(c)], (i
 cout << n << '\n' << s << '\n';
 println(e);`,
     runs: [16, 8, 2],
-    samples: [['3\nGHG\n3 2 3', '1', r`The first cow has all cows in her list. The second cow has the only Holstein, herself, in her list. The third cow has neither all Guernseys nor a Holstein.`]],
+    own: [['3\nGHG\n3 2 3', '1', r`The first cow has all cows in her list. The second cow has the only Holstein, herself, in her list. The third cow has neither all Guernseys nor a Holstein.`]],
     hint: 'Look at the leader who stands further to the right. Can her list have the other leader?',
     how: r`A list only has cows to the right. So the leader who stands further to the right must have her whole breed in her list. This is only possible for the first cow of her breed. Take this cow, and count the cows of the other breed before her that have her in their list, or that have their whole breed in it. Do this for both breeds.`,
     solution: r`
@@ -219,11 +219,11 @@ int main() {
     legend: r`A field has $n$ rows and $n$ columns. Cell $(i, j)$ has the beauty $a_{ij}$. Farmer John puts cows into some cells, at most one cow per cell. But every square of $2 \times 2$ cells must have exactly two cows.
 
 Find the largest possible total beauty of the cells with cows.`,
-    input: r`The first line contains one integer $n$ ($2 \le n \le 200$).
+    input: r`The first line contains one integer $n$ ($2 \le n \le 1000$).
 
 Each of the next $n$ lines contains $n$ integers from $0$ to $1000$: the beauty of the cells in one row.`,
     output: 'Print the largest total.',
-    lines: 'n:2..200 | n* a[n]:0..1000',
+    lines: 'n:2..1000 | n* a[n]:0..1000',
     gen: r`
 int n = kind == 0 ? rnd.next(2, 6) : kind == 1 ? rnd.next(20, 60) : 200;
 bool turn = rnd.next(2);
@@ -237,8 +237,7 @@ for (int i = 0; i < n; i++) {
   println(a);
 }`,
     runs: [9, 5, 1],
-    groups: [{ kind: 'max', count: 1 }],
-    samples: [['2\n3 1\n2 5', '8', r`The cells with $3$ and $5$ are the best two.`]],
+    own: [['2\n3 1\n2 5', '8', r`The cells with $3$ and $5$ are the best two.`]],
     hint: 'Put cows into the first two rows and follow the rule. What can a row look like if two neighbors in it are equal?',
     how: r`In every correct picture, either every row changes between cow and no cow in each step, or every column does. So there are two cases. In the first one, each row has cows in all its even places or in all its odd places, and you can choose the better one for each row alone. The second case is the same for columns. Take the larger of the two totals.`,
     solution: r`

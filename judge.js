@@ -101,7 +101,7 @@ export function open(p, tests) {
     if (p[key] !== undefined) live[key] = p[key]
   live.samples = tests
     .filter((t) => t.sample)
-    .map(({ input, answer, explain }) => ({ input, answer, explain }))
+    .map(({ input, answer, shown, explain }) => ({ input, answer: shown ?? answer, explain }))
   live.count = tests.length
   if (p.scoring && p.scoring !== 'all') live.scoring = scoring(p)
   live.v = createHash('sha256').update(JSON.stringify([live, tests])).digest('hex').slice(0, 12)

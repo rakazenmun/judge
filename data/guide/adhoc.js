@@ -25,7 +25,7 @@ println(a);
 println(b);`,
     runs: [10, 5, 1],
     small: ['1\n1\n1', '5\n1 2 3 4 5\n5 4 3 2 1', '5\n1 2 3 4 5\n2 3 4 5 1', '6\n1 2 3 4 5 6\n1 2 3 4 5 6'],
-    samples: [['4\n1 2 3 4\n3 1 2 4', '1', r`Move cow $3$ to the front.`]],
+    own: [['4\n1 2 3 4\n3 1 2 4', '1', r`Move cow $3$ to the front.`]],
     hint: r`Look at the first cow in $b$. If she is not the first one in the row, what must happen?`,
     how: r`Go through $b$ from left to right and keep a pointer into $a$. Skip all cows in $a$ that you have already moved. If the next cow in $a$ is the one that $b$ wants, she can stay, so go on with both. If not, the cow that $b$ wants must move to the left: count one step and mark her.`,
     solution: r`
@@ -82,7 +82,7 @@ while (t--) {
 }`,
     runs: [5, 4, 3],
     small: ['3\n0 0 1 1000000000 1000000000\n0 0 1000000000 1 1000000000\n1000000000 1000000000 1 1 1000000000'],
-    samples: [
+    own: [
       ['3\n1 0 2 3 4\n0 5 1 1 5\n0 2 5 3 6', '6\n0\n6', r`In the first test case, $5$ more chips are not enough: with $5$ chips of type B, she can exchange only once and has $1 + 2 = 3$ chips of type A. In the last one, all new chips can be of type A, and then she needs $6$ of them.`],
     ],
     hint: r`First exchange all the chips of type B that she has. Then think like an enemy: which chips would you give her?`,
@@ -145,7 +145,7 @@ while (q--) {
   cout << r << ' ' << c << ' ' << v << '\n';
 }`,
     runs: [10, 5, 1],
-    samples: [['3 2\n4\n1 1 5\n3 3 6\n2 2 1\n1 1 7', '5\n6\n7\n8', r`After the third update, the photo with the rows $2, 3$ and the columns $2, 3$ has the value $6 + 1$. After the last one, the photo in the upper left corner has $7 + 1$.`]],
+    own: [['3 2\n4\n1 1 5\n3 3 6\n2 2 1\n1 1 7', '5\n6\n7\n8', r`After the third update, the photo with the rows $2, 3$ and the columns $2, 3$ has the value $6 + 1$. After the last one, the photo in the upper left corner has $7 + 1$.`]],
     hint: 'Which photos change after an update? How many are there at most?',
     how: r`Store the value of every photo by its upper left corner. An update changes only the photos that contain this cow, at most $k^2 = 625$. Add the difference to each of them. The values never get smaller, so the best value is the old best one or one of the new values.`,
     solution: r`
@@ -185,7 +185,7 @@ cout << n << '\n';
 println(p);`,
     runs: [9, 7],
     small: ['1\n1', '2\n2 1', '4\n1 2 3 4', '4\n4 3 2 1', '4\n2 3 4 1'],
-    samples: [['5\n3 1 2 4 5', '1', r`The first cow walks to the place between $2$ and $4$.`]],
+    own: [['5\n3 1 2 4 5', '1', r`The first cow walks to the place between $2$ and $4$.`]],
     hint: 'Which cows at the end of the line never have to move?',
     how: r`The last cows of the line can stay if they are already in the right order to each other. Every cow before them must move once, and she can go directly to her place in the sorted part. So count from the end while the numbers get smaller. All other cows are the answer.`,
     solution: r`
@@ -216,7 +216,7 @@ cout << n << '\n';
 println(a);`,
     runs: [16, 8],
     small: ['1\n-1', '1\n0', '1\n1', '4\n-1 -1 -1 -1', '4\n-1 -1 -1 3', '4\n-1 -1 -1 4', '3\n-1 1 1', '5\n0 1 2 3 4'],
-    samples: [['6\n-1 0 1 -1 -1 1', '3 4', r`There were breakouts on day $1$, on day $2$, and on day $5$, because day $6$ shows $1$. On day $4$ there can be one more.`]],
+    own: [['6\n-1 0 1 -1 -1 1', '3 4', r`There were breakouts on day $1$, on day $2$, and on day $5$, because day $6$ shows $1$. On day $4$ there can be one more.`]],
     hint: r`A counter with the value $v$ on day $i$ tells you something about the $v$ days before it. What exactly?`,
     how: r`If day $i$ shows $v$, then day $i - 1$ shows $v - 1$, and so on down to $0$. Go from the last day to the first one and fill in these numbers. If a known number is different, or if the first day is not $0$, print $-1$. Every $0$ is a breakout for sure. Every day that is still unknown can have a breakout or not.`,
     solution: r`
@@ -279,7 +279,7 @@ while (t--) {
   cout << n << '\n' << s << '\n';
 }`,
     runs: [5, 4, 1],
-    samples: [
+    own: [
       ['3 0\n1\nCOW\n2\nOWCOWC\n4\nCOWOWCOWCCOW', undefined, r`One block has three letters, and a square always has an even number of them. The second string is a square. The third one needs two operations.`],
     ],
     checker: r`

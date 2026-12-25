@@ -22,7 +22,7 @@ println(a);
 println(b);
 println(box());`,
     runs: [9, 6, 6],
-    samples: [['0 0 4 4\n6 0 9 3\n2 1 7 3', '19', r`The truck hides an area of $4$ on the first billboard and of $2$ on the second one: $16 + 9 - 4 - 2 = 19$.`]],
+    own: [['0 0 4 4\n6 0 9 3\n2 1 7 3', '19', r`The truck hides an area of $4$ on the first billboard and of $2$ on the second one: $16 + 9 - 4 - 2 = 19$.`]],
     hint: 'Which part of a billboard is behind the truck? It is a rectangle too.',
     how: r`The common part of two rectangles goes from the larger left side to the smaller right side, and the same for the height. If a length is negative, there is no common part. Subtract the common part with the truck from the area of each billboard.`,
     solution: r`
@@ -57,7 +57,7 @@ while (!(a[2] <= b[0] || b[2] <= a[0] || a[3] <= b[1] || b[3] <= a[1])) a = box(
 println(a);
 println(b);`,
     runs: [16],
-    samples: [['0 0 2 1\n3 3 4 5', '25', r`Together, the fields are $4$ wide and $5$ high. So the square needs the side $5$.`]],
+    own: [['0 0 2 1\n3 3 4 5', '25', r`Together, the fields are $4$ wide and $5$ high. So the square needs the side $5$.`]],
     hint: 'How wide and how high is the smallest rectangle that covers both fields?',
     how: r`Take the smallest and the largest $x$ and $y$ of all corners. The side of the square is the larger one of the width and the height.`,
     solution: r`
@@ -92,7 +92,7 @@ if (kind == 1) {
 println(a);
 println(b);`,
     runs: [12, 10, 4],
-    samples: [['0 0 6 4\n4 -1 8 5', '16', r`The new billboard hides the right part, from $x = 4$ to $x = 6$. The rest is a square with the area $16$.`]],
+    own: [['0 0 6 4\n4 -1 8 5', '16', r`The new billboard hides the right part, from $x = 4$ to $x = 6$. The rest is a square with the area $16$.`]],
     hint: 'When does the new billboard really help? How many corners of the old one must it cover?',
     how: r`Count the corners of the old billboard that the new one covers. With $4$ corners, everything is hidden. With $0$ or $1$ corner, the part that is still visible reaches all four sides, so Bessie must cover the whole old billboard. With $2$ corners, a strip along one side is hidden, and the rest is a smaller rectangle: subtract the area of the common part.`,
     solution: r`
@@ -128,7 +128,7 @@ for (int k = 0; k < count; k++) {
 cout << n << '\n';
 for (string &s : g) cout << s << '\n';`,
     runs: [9, 8, 7],
-    samples: [['4\n2200\n2330\n0330\n0004', '2', r`Color $3$ lies on top of color $2$, so it was not first. The colors $2$ and $4$ can both be first.`]],
+    own: [['4\n2200\n2330\n0330\n0004', '2', r`Color $3$ lies on top of color $2$, so it was not first. The colors $2$ and $4$ can both be first.`]],
     hint: 'How can you see that one color lies on top of another one?',
     how: r`For each color, find the smallest rectangle around all its cells. The cow painted at least this rectangle. If another color is inside it, that color came later, so it was not first. Every color that is never inside the rectangle of another color can be first.`,
     solution: r`
@@ -180,7 +180,7 @@ println(a);
 println(b);
 println(c);`,
     runs: [16, 8, 8],
-    samples: [
+    own: [
       ['2 2 4 4\n1 1 3 5\n3 1 5 5', 'NO', 'Each black sheet covers one half.'],
       ['2 2 4 4\n1 1 3 5\n3 3 5 5', 'YES', r`You can see the part from $(3, 2)$ to $(4, 3)$.`],
     ],
@@ -213,13 +213,13 @@ int main() {
     legend: r`A room is $w$ wide and $h$ high. A table in the shape of a rectangle stands in it. You want to put a second table into the room, with the width $a$ and the height $b$. You cannot turn the tables, and they may not cover each other. But they may touch each other and the walls.
 
 You can move the first table, but it must stay in the room and you cannot turn it. How far must you move it at least?`,
-    input: r`The first line contains one integer $t$ ($1 \le t \le 1000$), the number of test cases.
+    input: r`The first line contains one integer $t$ ($1 \le t \le 5000$), the number of test cases.
 
 Each test case has three lines. The first one contains $w$ and $h$ ($1 \le w, h \le 10^8$). The second one contains four integers $x_1, y_1, x_2, y_2$ ($0 \le x_1 < x_2 \le w$, $0 \le y_1 < y_2 \le h$), the lower left corner and the upper right corner of the first table. The third one contains $a$ and $b$ ($1 \le a \le w$, $1 \le b \le h$).`,
     output: r`For each test case, print the smallest distance, or $-1$ if there is no way. An error of up to $10^{-6}$ is fine.`,
     compare: 'float',
     valid: r`
-int t = inf.readInt(1, 1000, "t");
+int t = inf.readInt(1, 5000, "t");
 inf.readEoln();
 while (t--) {
   int w = inf.readInt(1, 100000000, "w");
@@ -250,8 +250,8 @@ while (t--) {
   cout << rnd.next(1, w) << ' ' << rnd.next(1, h) << '\n';
 }`,
     runs: [6, 3, 2],
-    samples: [
-      ['3\n4 4\n1 1 3 3\n3 3\n6 5\n0 0 2 2\n3 3\n7 5\n2 1 5 4\n3 2', '-1\n0\n1', 'In the first room, the two tables are $2 + 3 = 5$ wide and $5$ high together, which is too much. In the second room there is already enough space. In the third one, move the first table up or to the right by $1$.'],
+    own: [
+      ['3\n4 4\n1 1 3 3\n3 3\n6 5\n0 0 2 2\n3 3\n7 5\n2 1 5 4\n3 2', '-1\n0.000000000\n1.000000000', 'In the first room, the two tables are $2 + 3 = 5$ wide and $5$ high together, which is too much. In the second room there is already enough space. In the third one, move the first table up or to the right by $1$.'],
     ],
     hint: 'If the second table fits, it can stand next to the first one or above or below it. It is best in a corner.',
     how: r`If the tables stand next to each other, they need the width $(x_2 - x_1) + a \le w$. The second table goes to the left or to the right wall. On the left, the first table must start at $a$ or later, so you move it by $\max(0, a - x_1)$. On the right, it must end at $w - a$, so you move it by $\max(0, x_2 - (w - a))$. The same works for the height. Take the smallest of all these numbers.`,
@@ -264,7 +264,8 @@ while (t--) {
   int best = INT_MAX;
   if (x2 - x1 + a <= w) best = min({best, max(0, a - x1), max(0, x2 - (w - a))});
   if (y2 - y1 + b <= h) best = min({best, max(0, b - y1), max(0, y2 - (h - b))});
-  cout << (best == INT_MAX ? -1 : best) << '\n';
+  if (best == INT_MAX) cout << "-1\n";
+  else cout << fixed << setprecision(9) << (double)best << '\n';
 }`,
   }),
 ]

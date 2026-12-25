@@ -13,7 +13,7 @@ for (int &x : p) x = kind == 3 ? 1000000000 : rnd.next(1, top);
 cout << n << '\n';
 println(p);`,
     runs: [8, 5, 3, 1],
-    samples: [['5\n3 2 7 4 1', '1', r`The groups $7, 2$ and $3, 4, 1$ have the totals $9$ and $8$.`]],
+    own: [['5\n3 2 7 4 1', '1', r`The groups $7, 2$ and $3, 4, 1$ have the totals $9$ and $8$.`]],
     hint: r`Every apple goes into the first or the second group. How many ways are there for $20$ apples?`,
     how: r`There are $2^{20}$ ways, about a million. Go through the apples and try both groups for each one with a recursive function. At the end, compare the difference with the best one. The totals can be larger than an \`int\`.`,
     solution: r`
@@ -51,7 +51,7 @@ inf.readEoln();`,
 cout << rnd.next(kind == 0 ? "[a-c]{1,5}" : kind == 1 ? "[a-z]{1,6}" : "[a-c]{8}") << '\n';`,
     runs: [7, 4, 2],
     small: ['a', 'zzzzzzzz', 'hgfedcba'],
-    samples: [['aba', '3\naab\naba\nbaa', '']],
+    own: [['aba', '3\naab\naba\nbaa', '']],
     hint: r`If you start with the smallest word, C++ has a function that gives you the next one.`,
     how: 'Sort the letters. Then call `next_permutation` until it returns `false`. It gives every word once, in the right order.',
     solution: r`
@@ -73,7 +73,7 @@ for (string &w : words) cout << w << '\n';`,
 int part = kind == 0 ? rnd.next(1, 6) : kind == 1 ? 15 : 40;
 for (int i = 0; i < 64; i++) cout << (rnd.next(100) < part ? '*' : '.') << (i % 8 == 7 ? "\n" : "");`,
     runs: [6, 5, 2],
-    samples: [
+    own: [
       [Array(8).fill('........').join('\n'), '92', ''],
       ['*.......\n' + Array(7).fill('........').join('\n'), '88', r`Four of the $92$ ways have a queen in the first corner.`],
     ],
@@ -165,7 +165,7 @@ for (int i = 0; i < n; i++) {
 shuffle(list.begin(), list.end());
 for (auto [a, b, p, cost] : list) cout << a << ' ' << b << ' ' << p << ' ' << cost << '\n';`,
     runs: [9, 6, 4],
-    samples: [['1 3\n3 5 4\n1 5 3 7\n2 6 2 5\n3 5 4 10', '10', r`The third air conditioner alone is enough. The first two together also work, but they cost $12$.`]],
+    own: [['1 3\n3 5 4\n1 5 3 7\n2 6 2 5\n3 5 4 10', '10', r`The third air conditioner alone is enough. The first two together also work, but they cost $12$.`]],
     hint: r`There are at most $10$ air conditioners. How many ways are there to switch them on?`,
     how: r`Try all $2^m$ groups of air conditioners. For each group, add up the cooling of every stall and check every cow. Keep the smallest cost.`,
     solution: r`
@@ -232,7 +232,7 @@ int n = kind == 0 ? rnd.next(1, 3) : kind == 1 ? rnd.next(4, 6) : 7;
 cout << n << '\n';
 for (int i = 0; i < n; i++) cout << rules[i] << '\n';`,
     runs: [7, 6, 2],
-    samples: [
+    own: [
       ['1\nBeatrice must be milked beside Sue', 'Beatrice\nSue\nBelinda\nBella\nBessie\nBetsy\nBlue\nButtercup', 'Beatrice comes first in the alphabet. Sue must be next to her. The others follow in alphabetical order.'],
     ],
     hint: r`Eight cows have $8! = 40\,320$ orders. In which order should you try them?`,
@@ -276,7 +276,7 @@ for (int k = 0; k < 2; k++) {
   println(a);
 }`,
     runs: [5, 5, 5, 1],
-    samples: [['1 1 1 1 1 1 1 1 1 1\n2 2 2 2 2 2 2 2 2 2', '3', r`The first tank can have $1000$, $1001$ or $1002$ gallons.`]],
+    own: [['1 1 1 1 1 1 1 1 1 1\n2 2 2 2 2 2 2 2 2 2', '3', r`The first tank can have $1000$, $1001$ or $1002$ gallons.`]],
     hint: r`On each day he has $10$ or $11$ buckets to choose from. How many ways are there for four days?`,
     how: r`There are only $10 \cdot 11 \cdot 10 \cdot 11 = 12\,100$ ways. Try them all with a recursive function that moves a bucket, goes to the next day and moves the bucket back. Put the amounts of Friday into a set.`,
     solution: r`
@@ -322,7 +322,7 @@ cout << "5\n";
 for (int i = 0; i < 20; i++) cout << rnd.next(1, kind == 0 ? 13 : kind == 1 ? 4 : i % 4 ? 13 : 1) << '\n';`,
     runs: [9, 3, 2],
     small: ['1\n3\n5\n5\n12', '2\n1\n5\n5\n5\n3\n3\n8\n8', '1\n1\n1\n1\n1', '1\n13\n13\n13\n13'],
-    samples: [['2\n6\n6\n1\n5\n13\n13\n13\n1', '24\n15', r`$6 \cdot (5 - 1) = 24$ does not use the second $6$, but $6 \cdot 5 - 6 \cdot 1 = 24$ uses all cards. In the second game, $13 + 13 \div 13 + 1 = 15$ is the best.`]],
+    own: [['2\n6\n6\n1\n5\n13\n13\n13\n1', '24\n15', r`$6 \cdot (5 - 1) = 24$ does not use the second $6$, but $6 \cdot 5 - 6 \cdot 1 = 24$ uses all cards. In the second game, $13 + 13 \div 13 + 1 = 15$ is the best.`]],
     hint: 'Whatever you do first, it takes two numbers and gives you one. Then you have three numbers.',
     how: 'Write a recursive function for a list of numbers. If there is one number left, it is a result. Otherwise try every two numbers and every operation, put the result back into the list, and call the function again. This also covers all ways to use brackets.',
     solution: r`
@@ -364,43 +364,42 @@ int main() {
   bronze('cses-3175', {
     legend: r`Put the numbers from $1$ to $n$ into an order in which the difference between two neighbors is never $1$. If there are several such orders, find the one with the smallest first number. If the first numbers are equal, the second number decides, and so on.`,
     output: r`Print the numbers in this order. If there is no such order, print \`NO SOLUTION\`.`,
-    lines: 'n:1..20000',
+    lines: 'n:1..10^6',
     gen: r`
 cout << (kind == 0 ? rnd.next(5, 60) : kind == 1 ? rnd.next(100, 3000) : 19990 + rnd.next(0, 10)) << '\n';`,
     runs: [8, 5, 1],
-    small: [1, 2, 3, 6, 7, 8, 9, 10, 11, 12, 13, 14, 20000].map(String),
-    samples: [
+    small: [1, 2, 3, 6, 7, 8, 9, 10, 11, 12, 13, 14, 100000].map(String),
+    own: [
       ['5', '1 3 5 2 4', ''],
       ['4', '2 4 1 3', r`An order that starts with $1$ would have to go on with $3$ or $4$, and then it gets stuck.`],
       ['3', 'NO SOLUTION', ''],
     ],
     hint: 'Always take the smallest number that is allowed. Where can this go wrong?',
-    how: r`Take the smallest free number that does not touch the last one. Only near the end you can get stuck. Then go back one step and try the next number. A recursive function does this. For $n = 2$ and $n = 3$ there is no order.`,
+    how: r`Take the smallest free number that does not touch the last one. Only near the end you can get stuck. Then take back the last number and try the next larger one. If you have to take back everything, there is no order. This happens for $n = 2$ and $n = 3$.`,
     solution: r`
-vector<int> order;
-set<int> unused;
-
-bool go() {
-  if (unused.empty()) return true;
-  int x = 0;
-  while (true) {
-    auto next = unused.upper_bound(x);
-    if (next == unused.end()) return false;
-    x = *next;
-    if (!order.empty() && abs(order.back() - x) == 1) continue;
-    unused.erase(x);
-    order.push_back(x);
-    if (go()) return true;
-    order.pop_back();
-    unused.insert(x);
-  }
-}
-
 int main() {
   int n;
   cin >> n;
+  set<int> unused;
   for (int i = 1; i <= n; i++) unused.insert(i);
-  if (!go()) cout << "NO SOLUTION";
+  vector<int> order;
+  int last = 0;
+  while (!unused.empty()) {
+    auto next = unused.upper_bound(last);
+    while (next != unused.end() && !order.empty() && abs(order.back() - *next) == 1) next++;
+    if (next != unused.end()) {
+      order.push_back(*next);
+      unused.erase(next);
+      last = 0;
+    } else if (order.empty()) {
+      cout << "NO SOLUTION";
+      return 0;
+    } else {
+      last = order.back();
+      order.pop_back();
+      unused.insert(last);
+    }
+  }
   for (int x : order) cout << x << ' ';
 }`,
   }),
@@ -423,7 +422,7 @@ for (int i = 0; i < 3; i++) {
 }`,
     runs: [6, 5, 5, 4, 4],
     small: ['1 1 1 1 1 1', '100 100 100 100 100 100', '3 1 1 3 3 1', '4 2 2 2 2 2', '2 2 2 2 4 2', '1 4 1 4 2 3'],
-    samples: [
+    own: [
       ['3 1 2 2 1 2', undefined, 'One answer has the sign of A in the first row, and the signs of B and C next to each other below it.'],
       ['1 1 1 1 1 1', '-1', ''],
     ],
@@ -494,11 +493,12 @@ int main() {
 - \`PRINT c\` prints the number $c$.
 - \`REP o\` repeats a smaller program $o$ times. The smaller program ends with \`END\`, and it can have more \`REP\` commands inside.
 
-She wants to print the numbers $a_1, a_2, \ldots, a_n$ in this order. What is the smallest number of \`PRINT\` commands in her program?`,
+She wants to print the numbers $a_1, a_2, \ldots, a_n$ in this order. Her program can have at most $k$ \`PRINT\` commands. Is this possible?`,
     input: r`The first line contains one integer $t$ ($1 \le t \le 100$), the number of test cases.
 
 Each test case has two lines. The first one contains two integers $n$ and $k$ ($1 \le n \le 100$, $1 \le k \le 3$). The second one contains $n$ integers $a_1, \ldots, a_n$ ($1 \le a_i \le k$).`,
-    output: r`For each test case, print the smallest number of \`PRINT\` commands on its own line.`,
+    output: r`For each test case, print \`YES\` or \`NO\` on its own line.`,
+    compare: 'nocase',
     valid: r`
 int t = inf.readInt(1, 100, "t");
 inf.readEoln();
@@ -529,9 +529,9 @@ while (t--) {
   println(a);
 }`,
     runs: [5, 5, 4],
-    samples: [['2\n6 2\n1 2 1 2 1 2\n7 3\n1 2 2 3 2 2 3', '2\n3', r`In the first test case, Bessie repeats \`PRINT 1\` and \`PRINT 2\` three times. In the second one, she prints $1$. Then she repeats two times: print $2$ two times, and print $3$.`]],
+    own: [['2\n6 2\n1 2 1 2 1 2\n7 3\n1 2 2 3 2 2 3', 'YES\nYES', r`In the first test case, Bessie repeats \`PRINT 1\` and \`PRINT 2\` three times. In the second one, she prints $1$. Then she repeats two times: print $2$ two times, and print $3$.`]],
     hint: r`Look at one part of the list. The program for it is either one \`REP\`, or two shorter programs one after the other.`,
-    how: r`Let $f(l, r)$ be the answer for the part from $l$ to $r$. One number needs one \`PRINT\`. Otherwise split the part at every place and add the two answers. Also, if the part is a shorter piece that repeats, the answer can be the one for this piece. Start with short parts, so that the smaller answers are ready.`,
+    how: r`Find the smallest number of \`PRINT\` commands and compare it with $k$. Let $f(l, r)$ be this number for the part from $l$ to $r$. One number needs one \`PRINT\`. Otherwise split the part at every place and add the two answers. Also, if the part is a shorter piece that repeats, the answer can be the one for this piece. Start with short parts, so that the smaller answers are ready.`,
     solution: r`
 int t;
 cin >> t;
@@ -553,7 +553,7 @@ while (t--) {
       }
       f[l][r] = best;
     }
-  cout << f[0][n - 1] << '\n';
+  cout << (f[0][n - 1] <= k ? "YES" : "NO") << '\n';
 }`,
   }),
 ]

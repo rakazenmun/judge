@@ -5,7 +5,7 @@ export default [
   bronze('cses-1621', {
     legend: r`You are given $n$ numbers. How many different values are there?`,
     output: 'Print the number of different values.',
-    lines: 'n:1..10^5 | x[n]:1..10^9',
+    lines: 'n:1..200000 | x[n]:1..10^9',
     gen: r`
 int n = kind == 0 ? rnd.next(1, 10) : kind == 1 ? rnd.next(100, 1000) : 100000;
 int top = kind == 0 ? 6 : kind == 1 ? rnd.any(vector<int>{1, 100, 1000000000}) : 50;
@@ -14,7 +14,7 @@ for (int i = 0; i < n; i++) x[i] = kind == 3 ? 1000000000 - i : rnd.next(1, top)
 cout << n << '\n';
 println(x);`,
     runs: [6, 6, 1, 1],
-    samples: [['5\n2 3 2 2 3', '2', 'The values are $2$ and $3$.']],
+    own: [['5\n2 3 2 2 3', '2', 'The values are $2$ and $3$.']],
     hint: 'Which container keeps every value only once?',
     how: 'Put all numbers into a set and print its size.',
     solution: r`
@@ -33,12 +33,12 @@ cout << seen.size();`,
 
 - \`0 k v\`: set $a_k$ to $v$.
 - \`1 k\`: print $a_k$.`,
-    input: r`The first line contains one integer $q$ ($1 \le q \le 10^5$).
+    input: r`The first line contains one integer $q$ ($1 \le q \le 10^6$).
 
 Each of the next $q$ lines contains a query, \`0 k v\` or \`1 k\` ($0 \le k, v \le 10^{18}$).`,
     output: r`Print the answer to every query \`1 k\` on its own line.`,
     valid: r`
-int q = inf.readInt(1, 100000, "q");
+int q = inf.readInt(1, 1000000, "q");
 inf.readEoln();
 while (q--) {
   int type = inf.readInt(0, 1, "type");
@@ -64,7 +64,7 @@ for (int i = 0; i < q; i++) {
   else cout << "1 " << rnd.any(keys) << '\n';
 }`,
     runs: [6, 6, 1],
-    samples: [['6\n1 5\n0 5 3\n1 5\n0 5 9\n0 1 7\n1 5', '0\n3\n9', r`At first $a_5 = 0$. Then it is $3$, and later $9$.`]],
+    own: [['6\n1 5\n0 5 3\n1 5\n0 5 9\n0 1 7\n1 5', '0\n3\n9', r`At first $a_5 = 0$. Then it is $3$, and later $9$.`]],
     hint: r`An array with $10^{18}$ places is too big. Only the places that you use matter.`,
     how: 'Use a map from the place to its value. A map gives $0$ for a place that was never set.',
     solution: r`
@@ -105,7 +105,7 @@ cout << n << ' ' << x << '\n';
 println(a);`,
     runs: [9, 5, 1, 1],
     small: ['1 2\n1', '2 2\n1 1', '3 4\n2 1 5', '4 4\n1 2 5 2'],
-    samples: [['4 8\n2 7 5 1', '2 4', '$7 + 1 = 8$, and these numbers are at positions $2$ and $4$.']],
+    own: [['4 8\n2 7 5 1', '2 4', '$7 + 1 = 8$, and these numbers are at positions $2$ and $4$.']],
     checker: r`
 int n = inf.readInt(), x = inf.readInt();
 vector<int> a = inf.readInts(n);
@@ -165,7 +165,7 @@ if (kind == 2) s[rnd.next(0, n - 1)] = 'Z';
 if (kind == 3) s = string(100, 'Q'), n = 100;
 cout << n << '\n' << s << '\n';`,
     runs: [7, 5, 6, 1],
-    samples: [['6\nAABAAC', '3', r`\`AA\` is there twice, so $k = 2$ is not enough. All groups of $3$ are different: \`AAB\`, \`ABA\`, \`BAA\` and \`AAC\`.`]],
+    own: [['6\nAABAAC', '3', r`\`AA\` is there twice, so $k = 2$ is not enough. All groups of $3$ are different: \`AAB\`, \`ABA\`, \`BAA\` and \`AAC\`.`]],
     hint: r`Try $k = 1, 2, 3, \ldots$. How do you find out if all groups are different?`,
     how: r`For each $k$, put all groups of $k$ letters into a set. If the set has $n - k + 1$ groups, they are all different.`,
     solution: r`
@@ -234,7 +234,7 @@ for (int i = 0; i < n; i++) {
 }`,
     runs: [9, 4, 4],
     small: ['1\nElsie born in next Ox year from Bessie', '1\nElsie born in previous Ox year from Bessie', '1\nElsie born in next Rat year from Bessie', '2\nAnn born in previous Rat year from Bessie\nElsie born in next Ox year from Ann'],
-    samples: [
+    own: [
       ['3\nMildred born in previous Dragon year from Bessie\nGretta born in previous Monkey year from Mildred\nElsie born in next Ox year from Gretta', '12', 'Mildred is $9$ years older than Bessie, and Gretta is $8$ years older than Mildred. Elsie is $5$ years younger than Gretta. So she is $9 + 8 - 5 = 12$ years older than Bessie.'],
     ],
     hint: 'Store the year of every cow as a number. Bessie has $0$.',
@@ -283,7 +283,7 @@ cout << list.size() << '\n';
 for (string &s : list) cout << s << ' ' << rnd.next(1, kind == 2 ? 100 : 3) << '\n';`,
     runs: [6, 9, 3],
     small: ['1\nBessie 5', '2\nBessie 5\nElsie 5', '2\nBessie 5\nElsie 6', '7\nBessie 5\nElsie 5\nDaisy 5\nGertie 5\nAnnabelle 5\nMaggie 5\nHenrietta 5', '7\nBessie 5\nElsie 5\nDaisy 5\nGertie 5\nAnnabelle 5\nMaggie 5\nHenrietta 6'],
-    samples: [
+    own: [
       ['8\nBessie 2\nMaggie 4\nGertie 3\nElsie 4\nDaisy 6\nAnnabelle 2\nHenrietta 5\nBessie 1', 'Tie', 'Annabelle has the smallest total, $2$. Among the others, Bessie and Gertie both have $3$.'],
     ],
     hint: 'Put all seven cows into a map at the start, so that a cow without entries has $0$.',
@@ -309,7 +309,7 @@ else cout << next(by.begin())->second[0];`,
 
 How many different moos can you make? Two moos are the same if they have the same numbers, even if you took them from other places.`,
     output: 'Print the number of different moos.',
-    lines: 'n:1..10^5 | a[n]:1..n',
+    lines: 'n:1..10^6 | a[n]:1..n',
     gen: r`
 int n = kind == 0 ? rnd.next(1, 9) : kind == 1 ? rnd.next(100, 1000) : 100000;
 int top = kind == 0 ? min(n, 4) : kind == 1 ? rnd.any(vector<int>{5, 60, n}) : 40;
@@ -319,7 +319,7 @@ for (int i = 0; i < n; i++) a[i] = kind == 3 ? i % (n / 2) + 1 : rnd.next(1, top
 cout << n << '\n';
 println(a);`,
     runs: [8, 6, 1, 1],
-    samples: [['6\n1 2 3 2 3 3', '3', 'The moos are $1, 2, 2$, then $1, 3, 3$ and $2, 3, 3$.']],
+    own: [['6\n1 2 3 2 3 3', '3', 'The moos are $1, 2, 2$, then $1, 3, 3$ and $2, 3, 3$.']],
     hint: r`Take a number $y$ for the end of the moo. Which two places of $y$ are the best ones, and which numbers can come first?`,
     how: r`For the last two numbers, always use the last two places of $y$. Then every different number before them can be the first one, except $y$ itself. Go through the list and count the different numbers so far. At the second last place of $y$, add this count without $y$.`,
     solution: r`
@@ -345,12 +345,12 @@ cout << total;`,
 Two cities from different states are special if the first two letters of each city are the state code of the other one. For example, \`MIAMI FL\` and \`FLINT MI\` are special.
 
 How many special pairs are there?`,
-    input: r`The first line contains one integer $n$ ($1 \le n \le 5 \cdot 10^4$).
+    input: r`The first line contains one integer $n$ ($1 \le n \le 2 \cdot 10^5$).
 
 Each of the next $n$ lines contains the name of a city, from $2$ to $10$ uppercase letters, and its state code, $2$ uppercase letters.`,
     output: 'Print the number of special pairs.',
     valid: r`
-int n = inf.readInt(1, 50000, "n");
+int n = inf.readInt(1, 200000, "n");
 inf.readEoln();
 while (n--) {
   inf.readToken("[A-Z]{2,10}", "city");
@@ -365,7 +365,7 @@ cout << n << '\n';
 while (n--) cout << rnd.next(code) << (kind < 2 ? rnd.next("[A-Z]{0,8}") : "") << ' ' << rnd.next(code) << '\n';`,
     runs: [9, 5, 1],
     small: ['2\nFLORA FL\nFLINT FL', '3\nMIAMI FL\nMILAN FL\nFLINT MI'],
-    samples: [
+    own: [
       ['6\nMIAMI FL\nDALLAS TX\nFLINT MI\nCLEMSON SC\nBOSTON MA\nORLANDO FL', '1', 'Miami and Flint are the only special pair.'],
     ],
     hint: 'Only the first two letters of a city matter. What must the partner of a city look like?',
@@ -425,7 +425,7 @@ cout << k << ' ' << b.size() << '\n';
 println(a);
 println(b);`,
     runs: [9, 5, 3, 1],
-    samples: [['3 2\n2 -1 4\n5 1', '1', r`If $x = 0$, the points are $2$, $1$ and $5$. For any other $x$, one of the numbers $5$ and $1$ is missing.`]],
+    own: [['3 2\n2 -1 4\n5 1', '1', r`If $x = 0$, the points are $2$, $1$ and $5$. For any other $x$, one of the numbers $5$ and $1$ is missing.`]],
     hint: r`The number $b_1$ was the score after some judge. If you guess the judge, you know $x$.`,
     how: r`Let $p_i$ be the sum of the first $i$ changes. Then $b_1 = x + p_i$ for some $i$, so there are at most $k$ values to try. For each different $x$, check that every $b_j - x$ is one of the sums. A set of the sums makes this fast.`,
     solution: r`
@@ -477,7 +477,7 @@ vector<int> sizes = {1};
 for (auto &[moo, x] : seen) sizes.push_back(x);
 cout << n << ' ' << min(n, rnd.any(sizes) + rnd.next(0, 1)) << '\n' << s << '\n';`,
     runs: [9, 6, 3],
-    samples: [
+    own: [
       ['7 2\nabbacbb', '2\nabb\ncbb', r`The text has one \`abb\` and one \`cbb\`. If the letter \`c\` was an \`a\` before, there were two \`abb\`. If the first \`a\` was a \`c\` before, there were two \`cbb\`.`],
     ],
     hint: 'One letter is part of at most three groups. So you can try every change of one letter.',
@@ -528,7 +528,7 @@ for (int k = 0; k < 3; k++) {
   println(a);
 }`,
     runs: [8, 6, 1],
-    samples: [['3\n1 2 2\n3 1 2\n2 3 2', '4', r`$b_{c_1} = b_2 = 1$, $b_{c_2} = b_3 = 2$ and $b_{c_3} = b_2 = 1$. The value $1$ is in $a$ once and the value $2$ is there twice, so there are $1 + 2 + 1 = 4$ pairs.`]],
+    own: [['3\n1 2 2\n3 1 2\n2 3 2', '4', r`$b_{c_1} = b_2 = 1$, $b_{c_2} = b_3 = 2$ and $b_{c_3} = b_2 = 1$. The value $1$ is in $a$ once and the value $2$ is there twice, so there are $1 + 2 + 1 = 4$ pairs.`]],
     hint: r`Fix $j$. How many $i$ fit?`,
     how: r`Count how often each value is in $a$. For every $j$, add the count of the value $b_{c_j}$. The answer can be as large as $10^{10}$, so use \`long long\`.`,
     solution: r`
@@ -555,11 +555,11 @@ cout << pairs;`,
 You may change numbers to make a list nice, but there is a rule: if you change one number with the value $x$ into $y$, you must change all other numbers with the value $x$ into $y$ too.
 
 What is the smallest number of places that change?`,
-    input: r`The first line contains two integers $n$ and $q$ ($1 \le n \le 10^5$). In this version, $q$ is always $0$.
+    input: r`The first line contains two integers $n$ and $q$ ($1 \le n \le 2 \cdot 10^5$). In this version, $q$ is always $0$.
 
 The second line contains $n$ integers $a_1, a_2, \ldots, a_n$ ($1 \le a_i \le 2 \cdot 10^5$).`,
     output: 'Print the smallest number of places that change.',
-    lines: 'n:1..10^5 q:0..0 | a[n]:1..200000',
+    lines: 'n:1..200000 q:0..0 | a[n]:1..200000',
     gen: r`
 int n = kind == 0 ? rnd.next(1, 9) : kind == 1 ? rnd.next(50, 500) : 100000;
 int block = kind == 0 ? 5 : rnd.next(3, 60), top = rnd.next(2, 5);
@@ -569,7 +569,7 @@ if (kind == 2) a[n - 1] = a[n / 2];
 cout << n << " 0\n";
 println(a);`,
     runs: [9, 6, 2],
-    samples: [['6 0\n1 2 1 3 4 3', '2', r`Change the $2$ into $1$ and the $4$ into $3$. The list becomes $1, 1, 1, 3, 3, 3$.`]],
+    own: [['6 0\n1 2 1 3 4 3', '2', r`Change the $2$ into $1$ and the $4$ into $3$. The list becomes $1, 1, 1, 3, 3, 3$.`]],
     hint: 'If two values overlap, they must become the same value. Which groups of values belong together?',
     how: r`For each value, look at the part of the list from its first to its last place. If two such parts overlap, both values must become equal. So the list splits into blocks: a block ends when every value in it has already had its last place. In a block, keep the value that is there most often and change all others.`,
     solution: r`

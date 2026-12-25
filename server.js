@@ -20,9 +20,9 @@ const run = runner(env)
 if (production && (!auth || !run)) throw Error('Configure Clerk and Modal tokens. See README.')
 const rpc = await storage(env, production)
 const squeeze = promisify(gzip)
-const seedFile = new URL('./data/seeds.br', import.meta.url)
-const loadSeeds = () => JSON.parse(brotliDecompressSync(readFileSync(seedFile)))
-const seedLive = loadSeeds().map(({ code, live }) => ({ code, live, solved: 0 }))
+const seeds = new URL('./data/seeds/', import.meta.url)
+const seedLive = JSON.parse(readFileSync(new URL('index.json', seeds)))
+const loadSeed = (code) => JSON.parse(brotliDecompressSync(readFileSync(new URL(code + '.br', seeds))))
 const guide = JSON.parse(readFileSync(new URL('./data/guide/list.json', import.meta.url)))
 
 // Problems
@@ -63,17 +63,17 @@ async function catalog() {
 }
 async function seed(rows) {
   const now = new Map(rows.map((p) => [p.code, p]))
-  for (const { code, ...rest } of loadSeeds()) {
+  for (const { code, live } of seedLive) {
     const old = now.get(code)
-    if (old && (old.rev !== 1 || old.live.v === rest.live.v)) continue
-    await rpc('seed', { problem: code, ...rest })
+    if (old && (old.rev !== 1 || old.live.v === live.v)) continue
+    await rpc('seed', { problem: code, ...loadSeed(code) })
   }
   fresh = 0
 }
 const find = async (code) => (await catalog()).find((p) => p.code === code)
 const tests = async (code) =>
   (await rpc('tests', { problem: code }).catch(() => null)) ||
-  loadSeeds().find((p) => p.code === code).tests
+  loadSeed(code).tests
 
 const app = express()
 app.set('trust proxy', 1)

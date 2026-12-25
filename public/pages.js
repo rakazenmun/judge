@@ -141,20 +141,20 @@ export function bronze() {
   return {
     title: 'USACO Guide Bronze',
     html: `<div class="intro"><h1>USACO Guide · Bronze</h1>
-      <p>${done} solved. ${live} of ${state.guide.length} problems have hidden tests here. The others open on their own site.</p>
-      <p class="hint">Problem list from the <a href="https://usaco.guide/bronze/" target="_blank" rel="noopener">USACO Guide</a>, CC BY-NC-SA 4.0. The tests here are not the official ones.</p>
+      <p>${done} of ${state.guide.length} solved. ${live < state.guide.length ? `${live} problems have hidden tests here. The others open on their own site.` : 'All of them have hidden tests here.'}</p>
+      <p class="hint">Problem list from the <a href="https://usaco.guide/bronze/" target="_blank" rel="noopener">USACO Guide</a>, CC BY-NC-SA 4.0. The tests here are not the official ones. Ratings are estimates on the Codeforces scale.</p>
       ${chooser(show)}</div>
       ${[...groups]
         .map(
           ([name, rows]) =>
-            `<div class="box"><div class="cap"><h2>${esc(name)}</h2></div><div class="wide"><table class="guide"><thead><tr><th></th><th>Source</th><th>Problem</th><th>Difficulty</th><th>Tests</th></tr></thead><tbody>${rows
+            `<div class="box"><div class="cap"><h2>${esc(name)}</h2></div><div class="wide"><table class="guide"><thead><tr><th></th><th>Source</th><th>Problem</th><th>Difficulty</th><th class="num">Rating</th><th class="num">Tests</th></tr></thead><tbody>${rows
               .map((g) => {
                 const p = find(g.code)
                 return `<tr class="${shade(g.code)}"><td>${dot(g.code) || best(g.code)}</td><td>${esc(g.source)}</td><td>${
                   p
                     ? link({ code: g.code, name: g.name })
                     : `<a href="${esc(g.url)}" target="_blank" rel="noopener">${esc(g.name)} ↗</a>`
-                }</td><td><span class="level ${g.level.replace(' ', '')}">${g.level}</span></td><td>${p ? p.count : ''}</td></tr>`
+                }</td><td><span class="level ${g.level.replace(' ', '')}">${g.level}</span></td><td class="num">${g.rating}</td><td class="num">${p ? p.count : ''}</td></tr>`
               })
               .join('')}</tbody></table></div></div>`,
         )

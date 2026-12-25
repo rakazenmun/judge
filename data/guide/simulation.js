@@ -23,7 +23,7 @@ while (n--) {
   cout << a << ' ' << b << ' ' << g << '\n';
 }`,
     runs: [6, 4, 3, 4],
-    samples: [
+    own: [
       ['4\n1 2 2\n2 3 3\n1 3 3\n1 2 2', '3', 'If the pebble starts at position $1$, it moves to $2$, $3$, $1$ and $2$. The guesses are $2$, $3$, $3$ and $2$, so three of them are right.'],
     ],
     hint: 'There are only three places where the pebble can start. Try each one.',
@@ -51,7 +51,7 @@ Farmer John pours $100$ times. The first time he pours from bucket $1$ into buck
 How much milk is in each bucket at the end?`,
     output: r`Print three lines: the milk in buckets $1$, $2$ and $3$.`,
     lines: '3* c:1..10^9 m:0..c',
-    samples: [
+    own: [
       ['3 3\n5 1\n4 2', '0\n5\n1', 'The first pour moves $3$ units from bucket $1$ to bucket $2$. The second one moves $2$ units from bucket $2$ to bucket $3$, because then bucket $3$ is full.'],
     ],
     hint: 'How much milk moves in one pour? It is the smaller of two numbers.',
@@ -71,7 +71,7 @@ for (long long x : m) cout << x << '\n';`,
     legend: r`A picture has $m$ rows and $n$ columns. Each cell is \`X\` or \`.\`. Make the picture $k$ times larger: every cell becomes a square of $k \times k$ equal cells.`,
     output: r`Print the large picture: $mk$ lines of $nk$ characters.`,
     lines: 'm:1..10 n:1..10 k:1..10 | g<m,n>:.X',
-    samples: [
+    own: [
       ['2 3 2\nX.X\n.X.', 'XX..XX\nXX..XX\n..XX..\n..XX..', 'Every cell becomes a square with $2$ rows and $2$ columns.'],
     ],
     hint: 'Build one wide row first. Then print it several times.',
@@ -110,7 +110,7 @@ for (int trip = 0; trip < 2; trip++) {
   }
 }`,
     runs: [5, 8, 4],
-    samples: [
+    own: [
       ['2 3\n60 50\n40 30\n30 55\n50 45\n20 40', '15', 'From mile $60$ to mile $80$ she drives $45$, but the limit is $30$.'],
     ],
     hint: r`The road has only $100$ miles. Look at each mile alone.`,
@@ -143,7 +143,7 @@ How far does he walk?`,
     output: 'Print the total distance.',
     lines: 'x:0..1000 y:0..1000',
     small: ['0 1000', '1000 0', '500 501', '500 499', '500 498', '500 497', '500 502', '7 519', '512 0', '0 512', '0 513', '0 1'],
-    samples: [
+    own: [
       ['5 3', '4', r`He walks from $5$ to $6$, and then from $6$ back to $3$. That is $1 + 3 = 4$.`],
     ],
     hint: 'Do exactly what the story says. Take care in the last walk: he stops in the middle.',
@@ -168,7 +168,7 @@ The music plays three times. After that, the ID numbers of the cows from positio
 In which order did the cows stand at the start?`,
     output: r`Print $n$ lines: the ID numbers from position $1$ to $n$ at the start.`,
     lines: 'n:1..100 | a[n]~shuffle | c[n]:1000000..9999999',
-    samples: [
+    own: [
       ['3\n1 3 2\n1234567 2222222 7654321', '1234567\n7654321\n2222222', 'The last two cows switch places three times. In the end they have switched places.'],
     ],
     hint: 'Where does the cow from position $i$ stand after one move? And after three?',
@@ -201,7 +201,7 @@ cout << n << '\n';
 for (int i = 0; i < 2 * n; i += 2)
   cout << min(t[i], t[i + 1]) << ' ' << max(t[i], t[i + 1]) << ' ' << rnd.next(1, 10) << '\n';`,
     runs: [6, 5, 5],
-    samples: [
+    own: [
       ['3\n1 5 4\n2 9 3\n6 8 5', '8', 'From time $6$ to time $8$, the second and the third cow need $3 + 5 = 8$ buckets.'],
     ],
     hint: 'How many buckets are in use at one moment? There are only $1000$ moments.',
@@ -260,7 +260,7 @@ for (int i = 0; i < n; i++) {
   if (type == 2) flow -= x;
 }`,
     runs: [7, 5, 4, 4],
-    samples: [
+    own: [
       ['3\non 2 4\nnone 8 10\noff 1 3', '4 8\n5 9', 'In mile $2$ the flow is from $8$ to $10$. The ramp before it added from $2$ to $4$, so the flow was from $8 - 4 = 4$ to $10 - 2 = 8$. The ramp after it leaves from $8 - 3 = 5$ to $10 - 1 = 9$.'],
     ],
     hint: 'Walk along the road and keep the smallest and the largest possible flow. For the first answer, walk the other way.',
@@ -299,7 +299,7 @@ Farmer John opens the outside door of one room, and all cows go in there. Then e
 Going to the next room costs $1$ for each cow. Room $1$ comes after room $n$. Choose the best door.`,
     output: 'Print the smallest total cost.',
     lines: 'n:3..1000 | n* r:1..100',
-    samples: [
+    own: [
       ['4\n1\n2\n1\n3', '8', 'Open the door of room $4$. Three cows stay there. One cow walks $1$ step to room $1$, two cows walk $2$ steps to room $2$, and one cow walks $3$ steps to room $3$: $1 + 4 + 3 = 8$.'],
     ],
     hint: 'If you know the door, the cost is easy to find. How many doors are there?',
@@ -340,7 +340,7 @@ string word = kind == 2 ? "[a-z]{1,10}" : kind == 3 ? "[xyz]{10}" : "[a-e]{1,10}
 cout << n << '\n';
 while (n--) cout << rnd.next(word) << ' ' << rnd.next(word) << '\n';`,
     runs: [6, 5, 4, 1],
-    samples: [
+    own: [
       ['2\nbox cow\ncab bee', [1, 2, 2, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0].join('\n'), 'The first board needs one \\`o\\` on both sides, so one is enough. The second board needs two \\`e\\` if the cows see \\`bee\\`.'],
     ],
     hint: 'Look at one letter and one board. How many blocks does this board need in the worst case?',
@@ -380,7 +380,7 @@ How many cows win alone, and how many different teams of two win?`,
 string letters = string("ABCDEFGHIJKLMNOPQRSTUVWXYZ").substr(rnd.next(0, 20), kind + 1);
 for (int i = 0; i < 9; i++) cout << rnd.any(letters) << (i % 3 == 2 ? "\n" : "");`,
     runs: [1, 6, 8, 5, 3],
-    samples: [
+    own: [
       ['AAB\nCAB\nBBB', '1\n1', 'The last row and the last column have only \\`B\\`, so that cow wins alone. The first row has only \\`A\\` and \\`B\\`, so they win as a team.'],
     ],
     hint: 'There are only $8$ lines. How many different letters does each one have?',
@@ -436,7 +436,7 @@ for (int i = 0; i < n; i++) {
 }`,
     runs: [7, 5, 4, 2],
     small: ['2\nN 1\nS 1', '1\nE 10', '3\nE 10\nN 1\nW 10', '2\nW 5\nE 10'],
-    samples: [
+    own: [
       ['4\nE 2\nN 1\nW 2\nS 2', '6', 'He is back in the first cell at time $6$. All other cells are new.'],
     ],
     hint: 'When was he in this cell the last time?',
@@ -468,7 +468,7 @@ The canvas should look the same after a flip from left to right, and also after 
 
 There are $u$ updates. Each one changes one cell: a painted cell becomes empty, and an empty cell becomes painted. The changes stay. Your moves are only planned, so they do not change the canvas.`,
     output: r`Print $u + 1$ lines: the smallest number of moves before the first update, and after each update.`,
-    lines: 'n:2..400 u:0..20000 ?n%2==0 | g<n,n>:.# | u* r:1..n c:1..n',
+    lines: 'n:2..2000 u:0..10^5 ?n%2==0 | g<n,n>:.# | u* r:1..n c:1..n',
     gen: r`
 int n = 2 * (kind == 0 ? rnd.next(1, 3) : kind == 1 ? rnd.next(5, 30) : 200), u = kind == 0 ? rnd.next(0, 6) : kind == 1 ? 200 : 20000;
 int part = rnd.any(vector<int>{0, 3, 50, 90});
@@ -483,7 +483,7 @@ for (string &s : g) cout << s << '\n';
 int spot = kind == 0 ? n : rnd.any(vector<int>{4, n});
 while (u--) cout << rnd.next(1, spot) << ' ' << rnd.next(1, spot) << '\n';`,
     runs: [8, 4, 2],
-    samples: [
+    own: [
       ['4 2\n#..#\n....\n....\n#...\n4 4\n2 2', '1\n0\n1', 'At first, painting the last corner is enough. The first update does exactly that. The second update paints one cell in the middle, and one move cleans it again.'],
     ],
     hint: 'Which cells must look the same as the cell in the first row and the first column?',
@@ -516,16 +516,16 @@ while (u--) {
     legend: r`You have a long text $s$ and a short word $t$. As long as $t$ is somewhere in $s$, find the place where it starts first and remove it. The parts before and after it move together, so $t$ can appear again.
 
 What is left at the end?`,
-    input: r`The first line contains the text $s$, from $1$ to $10^5$ lowercase letters.
+    input: r`The first line contains the text $s$, from $1$ to $10^6$ lowercase letters.
 
-The second line contains the word $t$, from $1$ to $100$ lowercase letters. It is not longer than $s$.
+The second line contains the word $t$ in lowercase letters. It is not longer than $s$.
 
 At least one letter is left at the end.`,
     output: 'Print the text that is left.',
     valid: r`
-string s = inf.readToken("[a-z]{1,100000}", "s");
+string s = inf.readToken("[a-z]{1,1000000}", "s");
 inf.readEoln();
-string t = inf.readToken("[a-z]{1,100}", "t");
+string t = inf.readToken("[a-z]{1,1000000}", "t");
 inf.readEoln();
 ensuref(t.size() <= s.size(), "t is longer than s");`,
     gen: r`
@@ -536,7 +536,7 @@ s += rnd.next(kind == 3 ? "[a]{50}" : "[a-c]{1,4}");
 while (s.size() + t.size() <= size) s.insert(rnd.next(1, (int)s.size()), t);
 cout << s << '\n' << t << '\n';`,
     runs: [8, 5, 3, 2],
-    samples: [
+    own: [
       ['aabbcab\nab', 'c', r`First remove \`ab\` inside \`aabbcab\`. That leaves \`abcab\`. Then remove \`ab\` two more times.`],
     ],
     hint: 'Build the answer letter by letter. When can the word appear at its end?',
@@ -595,7 +595,7 @@ shuffle(notes.begin(), notes.end());
 cout << n << '\n';
 for (string &s : notes) cout << s << '\n';`,
     runs: [7, 5, 5],
-    samples: [
+    own: [
       ['3\n5 Bessie +2\n2 Elsie -1\n9 Mildred +2', '3', 'On day $2$ Elsie leaves the display. On day $5$ only Bessie is there. On day $9$ Mildred has $9$ gallons too, so both are there.'],
     ],
     hint: 'Sort the notes by day. After each note, find out who is on the display.',
@@ -652,7 +652,7 @@ auto x = rnd.distinct(n, 1, top), y = rnd.distinct(n, 1, top);
 cout << n << '\n';
 for (int i = 0; i < n; i++) cout << (rnd.next(2) ? 'E' : 'N') << ' ' << x[i] << ' ' << y[i] << '\n';`,
     runs: [9, 5, 5, 3],
-    samples: [
+    own: [
       ['3\nE 1 6\nN 4 2\nE 2 3', 'Infinity\n4\n2', 'The second cow is at $(4, 3)$ before the third cow gets there, so the third cow stops after $2$ cells. The first cow is at $(4, 6)$ before the second cow, so the second cow stops after $4$ cells.'],
     ],
     hint: 'Only a cow that looks east and a cow that looks north can meet. Where is that cell, and who gets there first? Then think about the order in which cows stop.',

@@ -20,7 +20,7 @@ Open http://127.0.0.1:3000. Without keys you can read problems and use offline m
 3. Set `ADMIN_USER_ID` to your Clerk user ID. The Polygon page shows your ID until this is set. The admin approves problems, and can edit or delete every problem. The **Anyone can publish** switch on the Polygon page lets authors publish without approval.
 4. Check `/health` for the site and `/health/db` for the database.
 
-On start, the server adds the problems from `data/seeds.br` to the database. It updates them when the file changes, but never touches a problem that someone edited in Polygon.
+On start, the server adds the problems from `data/seeds` to the database. It updates them when the files change, but never touches a problem that someone edited in Polygon.
 
 ## Write a problem
 
@@ -62,9 +62,9 @@ Offline submissions stay on the device. Labels and notes are sent the next time 
 
 ## Built-in problems
 
-`data/cows.js`, `data/practice.json` and `data/guide/*.js` hold the sources. After changing them, run `npm run seed` on Linux with g++ and Python 3. It builds every problem the same way Polygon does and writes `data/seeds.br`.
+`data/cows.js`, `data/practice.json` and `data/guide/*.js` hold the sources. After changing them, run `npm run seed` on Linux with g++ and Python 3. It builds every problem the same way Polygon does and writes `data/seeds`.
 
-The list in `data/guide/list.json` comes from the [USACO Guide](https://usaco.guide), CC BY-NC-SA 4.0. The tests for those problems are our own.
+The list in `data/guide/list.json` comes from the [USACO Guide](https://usaco.guide), CC BY-NC-SA 4.0. The examples and limits match the original problems. The hidden tests are our own.
 
 ## Tests
 

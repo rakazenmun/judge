@@ -19,7 +19,7 @@ if (kind == 3) sort(a.rbegin(), a.rend());
 cout << n << '\n';
 println(a);`,
     runs: [8, 4, 2, 1],
-    samples: [['4\n2 4 1 3', 'Array is sorted in 3 swaps.\nFirst Element: 1\nLast Element: 4', 'The first round swaps $4$ with $1$ and then with $3$. The second round swaps $2$ with $1$.']],
+    own: [['4\n2 4 1 3', 'Array is sorted in 3 swaps.\nFirst Element: 1\nLast Element: 4', 'The first round swaps $4$ with $1$ and then with $3$. The second round swaps $2$ with $1$.']],
     hint: 'Write the loop exactly as described and add one to a counter at every swap.',
     how: r`Use two loops. With $n = 600$ this is only $360\,000$ steps.`,
     solution: r`
@@ -44,19 +44,19 @@ cout << "Last Element: " << a[n - 1] << '\n';`,
 How many chips are won in all games together?`,
     input: r`The first line contains one integer $t$ ($1 \le t \le 1000$), the number of test cases.
 
-Each test case starts with a line with two integers $n$ and $m$ ($1 \le n \cdot m \le 10^5$). Each of the next $n$ lines contains $m$ integers from $1$ to $10^6$: the cards of one player.
+Each test case starts with a line with two integers $n$ and $m$ ($1 \le n \cdot m \le 3 \cdot 10^5$). Each of the next $n$ lines contains $m$ integers from $1$ to $10^6$: the cards of one player.
 
-The sum of $n \cdot m$ over all test cases is at most $10^5$.`,
+The sum of $n \cdot m$ over all test cases is at most $3 \cdot 10^5$.`,
     output: 'For each test case, print the number of chips on its own line.',
     valid: r`
 int t = inf.readInt(1, 1000, "t"), all = 0;
 inf.readEoln();
 while (t--) {
-  int n = inf.readInt(1, 100000, "n");
+  int n = inf.readInt(1, 300000, "n");
   inf.readSpace();
-  int m = inf.readInt(1, 100000, "m");
+  int m = inf.readInt(1, 300000, "m");
   inf.readEoln();
-  ensuref(1LL * n * m <= 100000 && (all += n * m) <= 100000, "there are too many cards");
+  ensuref(1LL * n * m <= 300000 && (all += n * m) <= 300000, "there are too many cards");
   while (n--) {
     inf.readInts(m, 1, 1000000, "card");
     inf.readEoln();
@@ -75,7 +75,7 @@ while (t--) {
   }
 }`,
     runs: [7, 5, 1, 1],
-    samples: [['1\n3 2\n1 4\n2 2\n5 1', '14', r`Players $1$ and $2$ play for $1 + 2$ chips, players $1$ and $3$ for $4 + 3$, and players $2$ and $3$ for $3 + 1$.`]],
+    own: [['1\n3 2\n1 4\n2 2\n5 1', '14', r`Players $1$ and $2$ play for $1 + 2$ chips, players $1$ and $3$ for $4 + 3$, and players $2$ and $3$ for $3 + 1$.`]],
     hint: 'The cards at different places have nothing to do with each other. Solve one column alone. What changes if you sort it?',
     how: r`Take one column and sort it. In sorted order, the number at index $i$ (starting with $0$) is larger than $i$ numbers and smaller than $n - 1 - i$ numbers. So it adds $x \cdot (i - (n - 1 - i))$ to the total. Do this for every column. The answer needs a \`long long\`.`,
     solution: r`
@@ -116,7 +116,7 @@ while (t--) {
 A boat for two people is less stable if the two weights are different: its instability is the difference between them. A boat for one person always has the instability $0$. Put the people into the boats so that the total instability is as small as possible.`,
     output: 'Print the smallest total instability.',
     lines: 'n:2..50 | w[2n]:1..1000',
-    samples: [['2\n5 1 8 6', '1', r`The people with the weights $1$ and $8$ go alone.`]],
+    own: [['2\n5 1 8 6', '1', r`The people with the weights $1$ and $8$ go alone.`]],
     hint: r`Who goes alone? There are at most $4950$ pairs. What do you do with all the others?`,
     how: r`Sort the weights. Try every pair of people who go alone. The others go in sorted order, always the next two together. This takes $(2n)^3$ steps, about a million.`,
     solution: r`
@@ -148,7 +148,7 @@ int n = kind == 0 ? rnd.next(1, 6) : 100, top = kind == 0 ? 12 : 1000000, slow =
 cout << n << '\n';
 while (n--) cout << rnd.next(1, top) << ' ' << rnd.next(1, slow) << '\n';`,
     runs: [8, 4, 3, 2],
-    samples: [['3\n5 2\n1 3\n6 1', '8', r`The first cow is done at time $4$. The next one arrives at $5$ and is done at $7$. The last one waits from $6$ to $7$ and is done at $8$.`]],
+    own: [['3\n5 2\n1 3\n6 1', '8', r`The first cow is done at time $4$. The next one arrives at $5$ and is done at $7$. The last one waits from $6$ to $7$ and is done at $8$.`]],
     hint: 'Sort the cows by the time when they arrive. When can the guard start with the next one?',
     how: r`Go through the cows in the order of $a_i$ and keep the time when the guard is free again. For the next cow he starts at the later one of these two times: when he is free, and when she arrives.`,
     solution: r`
@@ -175,7 +175,7 @@ cout << n << '\n';
 println(c);`,
     runs: [9, 5, 1, 1],
     small: ['1\n1', '2\n2 1', '4\n4 2 4 1', '6\n6 3 2 1 1 1'],
-    samples: [['3\n2 5 3', '6 2', r`For the price $2$, all three cows pay $6$ in total. The price $3$ also brings $6$, but $2$ is lower.`]],
+    own: [['3\n2 5 3', '6 2', r`For the price $2$, all three cows pay $6$ in total. The price $3$ also brings $6$, but $2$ is lower.`]],
     hint: r`The best price is one of the numbers $c_i$. Why?`,
     how: r`Between two numbers $c_i$ you can raise the price without losing a cow, so only these numbers matter. Sort them. For the number at index $i$ (starting with $0$), $n - i$ cows come. The money can be as much as $10^{11}$, so use \`long long\`.`,
     solution: r`
@@ -224,7 +224,7 @@ cout << n << '\n';
 for (int v : list) cout << v << '\n';`,
     runs: [11, 1, 6, 4],
     small: ['1\n0', '3\n0\n1\n1000000000', '6\n10\n11\n13\n16\n20\n25'],
-    samples: [['5\n1\n2\n4\n9\n20', '3', r`She shoots the bale at $1$, and it reaches the bale at $2$. That one has the radius $2$ and reaches the bale at $4$. The last one has the radius $3$ and reaches nothing new.`]],
+    own: [['5\n1\n2\n4\n9\n20', '3', r`She shoots the bale at $1$, and it reaches the bale at $2$. That one has the radius $2$ and reaches the bale at $4$. The last one has the radius $3$ and reaches nothing new.`]],
     hint: 'Sort the bales. What happens on the left and what happens on the right do not change each other.',
     how: r`Sort the positions and try every bale as the first one. To the right, keep the furthest bale that exploded and the current radius. In each step, find the furthest bale within the radius, then make the radius larger by one. Stop if there is no new bale. Do the same to the left. All bales between the two ends have exploded.`,
     solution: r`
@@ -257,8 +257,17 @@ cout << best;`,
 
 Then, for every part of the lists from place $l$ to place $r$ ($1 \le l \le r \le n$), calculate $a_l b_l + a_{l+1} b_{l+1} + \ldots + a_r b_r$, and add up all these results. Make the total as small as possible.`,
     output: 'Print the smallest total.',
-    lines: 'n:1..10^4 | a[n]:1..100 | b[n]:1..100',
-    samples: [['2\n1 2\n3 4', '20', r`With $b = 4, 3$, the three parts give $1 \cdot 4 = 4$, $2 \cdot 3 = 6$ and $4 + 6 = 10$.`]],
+    lines: 'n:2..10^5 | a[n]:-100..100 | b[n]:-100..100',
+    gen: r`
+int n = kind == 0 ? rnd.next(2, 8) : kind == 1 ? rnd.next(100, 2000) : 100000, wide = kind == 0 ? 9 : 100;
+cout << n << '\n';
+for (int k = 0; k < 2; k++) {
+  vector<int> a(n);
+  for (int &x : a) x = kind == 2 ? (k ? 100 : -100) : kind == 3 ? 100 : rnd.next(rnd.next(3) ? -wide : 1, wide);
+  println(a);
+}`,
+    runs: [8, 6, 1, 1],
+    own: [['2\n1 2\n3 4', '20', r`With $b = 4, 3$, the three parts give $1 \cdot 4 = 4$, $2 \cdot 3 = 6$ and $4 + 6 = 10$.`]],
     hint: r`In how many parts is place $i$? This does not depend on the order of $b$.`,
     how: r`Place $i$ is in $i \cdot (n - i + 1)$ parts, because there are $i$ ways to choose $l$ and $n - i + 1$ ways to choose $r$. So the total is the sum of $a_i \cdot i \cdot (n - i + 1) \cdot b_i$. To make it small, the largest factor must meet the smallest $b$. Sort one list up and the other one down.`,
     solution: r`

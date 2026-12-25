@@ -45,7 +45,7 @@ for (auto [a, b] : list) {
 }`,
     runs: [8, 3, 3, 3],
     note: 'No field is a favorite of more than three cows.',
-    samples: [['4 4\n1 2\n2 3\n1 3\n4 3', '1231', r`Field $4$ only has to be different from field $3$, so it gets grass $1$.`]],
+    own: [['4 4\n1 2\n2 3\n1 3\n4 3', '1231', r`Field $4$ only has to be different from field $3$, so it gets grass $1$.`]],
     hint: r`Which kind of grass should field $1$ get? And then field $2$?`,
     how: r`Go through the fields from $1$ to $n$. Give each field the smallest kind that none of its earlier partners has. A field has at most three partners, so one of the four kinds is always free.`,
     solution: r`
@@ -90,7 +90,7 @@ cout << n << '\n';
 for (auto [a, b] : belts) cout << a << ' ' << b << '\n';`,
     runs: [10, 5, 3],
     small: ['1', '2\n1 2', '2\n2 1'],
-    samples: [['4\n1 2\n2 3\n4 3', '3', r`You can reach station $3$ from $1$, $2$ and $4$.`]],
+    own: [['4\n1 2\n2 3\n4 3', '3', r`You can reach station $3$ from $1$, $2$ and $4$.`]],
     hint: 'Can a belt leave the station that Farmer John is looking for?',
     how: r`There are no circles, so no belt can leave this station. On the other hand, if only one station has no belt that leaves it, then every way ends there. So count the stations without a leaving belt. If there is exactly one, it is the answer.`,
     solution: r`
@@ -115,7 +115,7 @@ cout << (count == 1 ? answer : -1);`,
 
 At the start, Farmer John gives balls to some cows. Every cow must touch a ball sooner or later. How many balls does he need?`,
     output: 'Print the smallest number of balls.',
-    lines: 'n:2..100 | x[n]:1..1000~different',
+    lines: 'n:1..100 | x[n]:1..1000~different',
     gen: r`
 int n = kind == 0 ? rnd.next(2, 7) : 100;
 auto x = rnd.distinct(n, 1, kind == 0 ? 14 : kind == 1 ? 1000 : 120);
@@ -123,28 +123,34 @@ cout << n << '\n';
 println(x);`,
     runs: [10, 5, 3],
     small: ['2\n5 1', '4\n1 2 3 4', '4\n1 2 4 5', '4\n1 2 5 6', '5\n1 2 4 7 11'],
-    samples: [['4\n1 2 10 12', '2', r`The cows at $1$ and $2$ pass the ball to each other, and so do the cows at $10$ and $12$.`]],
+    own: [['4\n1 2 10 12', '2', r`The cows at $1$ and $2$ pass the ball to each other, and so do the cows at $10$ and $12$.`]],
     hint: 'Which cows never get a ball from anybody? And what about two cows that only pass to each other?',
     how: r`Find out to whom each cow passes. A cow who gets no ball from another cow needs one at the start. Balls always end with two cows who pass to each other. If nobody else passes to these two, they need a ball of their own.`,
     solution: r`
-int n;
-cin >> n;
-vector<int> x(n), to(n), from(n);
-for (int &v : x) cin >> v;
-sort(x.begin(), x.end());
-for (int i = 0; i < n; i++) {
-  if (i == 0) to[i] = 1;
-  else if (i == n - 1) to[i] = i - 1;
-  else to[i] = x[i] - x[i - 1] <= x[i + 1] - x[i] ? i - 1 : i + 1;
-  from[to[i]]++;
-}
-int balls = 0;
-for (int i = 0; i < n; i++) {
-  int j = to[i];
-  if (from[i] == 0) balls++;
-  if (i < j && to[j] == i && from[i] == 1 && from[j] == 1) balls++;
-}
-cout << balls;`,
+int main() {
+  int n;
+  cin >> n;
+  vector<int> x(n), to(n), from(n);
+  for (int &v : x) cin >> v;
+  if (n == 1) {
+    cout << 1;
+    return 0;
+  }
+  sort(x.begin(), x.end());
+  for (int i = 0; i < n; i++) {
+    if (i == 0) to[i] = 1;
+    else if (i == n - 1) to[i] = i - 1;
+    else to[i] = x[i] - x[i - 1] <= x[i + 1] - x[i] ? i - 1 : i + 1;
+    from[to[i]]++;
+  }
+  int balls = 0;
+  for (int i = 0; i < n; i++) {
+    int j = to[i];
+    if (from[i] == 0) balls++;
+    if (i < j && to[j] == i && from[i] == 1 && from[j] == 1) balls++;
+  }
+  cout << balls;
+}`,
   }),
   bronze('usaco-1013', {
     legend: r`$n$ cows stand in a row in the order $1, 2, \ldots, n$. One exercise has two steps:
@@ -155,7 +161,7 @@ cout << balls;`,
 They do this exercise $k$ times. What is the order at the end?`,
     output: r`Print the cows from place $1$ to place $n$, one per line.`,
     lines: 'n:2..100 k:1..10^9 | a:1..n-1 b:a+1..n | c:1..n-1 d:c+1..n',
-    samples: [['4 3\n1 2\n3 4', '2\n1\n4\n3', 'Every exercise swaps the first two cows and the last two cows. After three times they are swapped.']],
+    own: [['4 3\n1 2\n3 4', '2\n1\n4\n3', 'Every exercise swaps the first two cows and the last two cows. After three times they are swapped.']],
     hint: r`$10^9$ times is too much. But a cow comes back to her first place much earlier.`,
     how: r`One exercise always moves the cow in place $i$ to the same new place. So each cow walks in a circle of at most $n$ places. For each cow, find the length of her circle, and take only the rest of $k$ divided by this length. Then move her this many times.`,
     solution: r`
@@ -227,7 +233,7 @@ for (auto &one : kinds) {
   cout << '\n';
 }`,
     runs: [12, 10],
-    samples: [
+    own: [
       ['4\n2 fly horns\n1 horns\n1 fly\n0', 'no', r`Some cows have only \`fly\`, some have only \`horns\`, and some have both. So one of these features must have appeared twice.`],
       ['3\n1 fly\n2 fly horns\n0', 'yes', r`First some cows learned to fly. Later some of these cows got horns.`],
     ],
@@ -326,7 +332,7 @@ for (auto [x, y] : list) cout << w[x] << ' ' << w[y] << '\n';`,
       '1 A B\nA B', '1 B A\nA B', '2 A C\nA B\nB C', '3 D A\nA B\nB C\nC D', '4 A E\nA B\nB C\nC D\nD E', '2 B C\nA B\nA C',
       '3 B D\nA B\nA C\nC D', '4 E B\nA B\nA C\nC D\nD E', '5 F B\nA B\nA C\nC D\nD E\nE F', '4 D E\nA B\nA C\nB D\nC E', '2 A C\nA B\nC D', '2 B D\nA B\nC D',
     ],
-    samples: [['3 BOB SUE\nAMY SUE\nAMY LIZ\nLIZ BOB', 'SUE is the aunt of BOB', r`The first cow on both ways is AMY. It takes $2$ steps from BOB to her, and $1$ step from SUE.`]],
+    own: [['3 BOB SUE\nAMY SUE\nAMY LIZ\nLIZ BOB', 'SUE is the aunt of BOB', r`The first cow on both ways is AMY. It takes $2$ steps from BOB to her, and $1$ step from SUE.`]],
     hint: 'Write down the whole way up from the first cow. Then walk up from the second one until you meet it.',
     how: r`Store the mother of every cow in a map. Go up from the first cow and store the number of steps to each cow on the way. Then go up from the second cow until you reach a stored cow. Now you know both numbers of steps, and the rest is a list of cases.`,
     solution: r`
