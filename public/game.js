@@ -16,6 +16,15 @@ let jobs = 0
 let bits = []
 let queue = Promise.resolve()
 
+// Levels
+const levels = [
+  { id: 'easy', name: 'Easy', from: 0, to: 900, note: 'rated 800 to 900' },
+  { id: 'medium', name: 'Medium', from: 901, to: 1200, note: 'rated 1000 to 1200' },
+  { id: 'hard', name: 'Hard', from: 1201, to: 9999, note: 'rated 1300 and up' },
+  { id: 'mixed', name: 'Mixed', from: 0, to: 9999, note: 'one easy, one medium, one hard' },
+]
+const level = (id) => levels.find((x) => x.id === id)
+
 // Tasks
 const blankCode = '#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n\t\n}'
 function get(id) {
@@ -24,17 +33,19 @@ function get(id) {
   const p = find(id)
   return p && { id, name: p.name, rating: p.rating, start: blankCode, p }
 }
-function pool() {
+function pool(id) {
+  const { from, to } = level(id)
   const all = [...minis, ...state.problems.filter((p) => !p.held && !home(p.code))]
     .map((t) => [t.rating || 800, t.id || t.code])
+    .filter((x) => x[0] >= from && x[0] <= to)
     .sort((a, b) => a[0] - b[0])
     .map((x) => x[1])
   const third = Math.ceil(all.length / 3)
   return [0, 1, 2].map((i) => all.slice(i * third, (i + 1) * third))
 }
-function deal(tier, not) {
+function deal(id, tier, not) {
   const beaten = recall('beaten', [])
-  const all = pool()[tier].filter((id) => !not.includes(id))
+  const all = pool(id)[tier].filter((id) => !not.includes(id))
   const left = all.filter((id) => !beaten.includes(id) && !state.me.solved[id])
   return mix(left.length ? left : all)[0]
 }
@@ -94,9 +105,11 @@ function room(ids) {
     if (things.every((t) => !t.task || free.has(t.x + ',' + (t.y + 1)))) return { wall, door, things, spot }
   }
 }
-function fresh() {
-  const { wall, door, things, spot } = room([0, 1, 2].map((tier) => deal(tier, [])))
+function fresh(id, idle) {
+  const { wall, door, things, spot } = room([0, 1, 2].map((tier) => deal(id, tier, [])))
   run = {
+    level: id,
+    idle,
     wall,
     door,
     things,
@@ -113,7 +126,7 @@ function fresh() {
     bag: { hint: 0, swap: 0, bet: 0, half: null },
   }
   for (const t of things) if (t.task) ready(t.task)
-  open = null
+  prize = null
   save()
 }
 function ready(id) {
@@ -124,11 +137,12 @@ function ready(id) {
 const jobsOf = () => run.things.filter((t) => t.task).sort((a, b) => a.tier - b.tier)
 const left = () => jobsOf().filter((t) => run.done[t.task] === undefined).length
 function save() {
+  if (run.idle) return
   store('run', run.end ? null : { ...run, base: spent(), mark: 0 })
 }
 function back() {
   run = recall('run', null)
-  if (!run || !jobsOf().every((t) => get(t.task))) fresh()
+  if (!run?.level || !jobsOf().every((t) => get(t.task))) fresh('mixed', true)
 }
 
 // Clock
@@ -144,24 +158,23 @@ const free = () => (run.mark ||= performance.now())
 // Page
 export function game() {
   if (!run) back()
-  if (run.end) fresh()
+  if (!$('lab')) open = 'menu'
   return {
     title: 'Game',
-    html: `<section class="box">
-      <div class="cap"><h2>Get out of the lab</h2><span id="todo"></span><span id="best" class="hint"></span><b id="watch"></b></div>
+    html: `<section class="box" id="arena">
+      <div class="cap"><h2>Get out of the lab</h2><span id="todo"></span><span id="best" class="hint"></span><b id="watch"></b>
+      <button class="secondary" id="stop">Menu</button><button class="secondary" id="full">Fullscreen (F)</button></div>
       <div id="stage"><canvas id="lab"></canvas><div id="panel" hidden></div></div>
     </section>
     <div class="row"><p class="hint">Move with W A S D. Press E at a yellow marker. Finish every task, then leave through the door.</p>
-    <span class="hint" id="load"></span><button class="secondary" id="new">New room</button></div>
+    <span class="hint" id="load"></span></div>
     <section class="box"><div class="cap"><h2>Locker</h2><span class="hint">Every escape unlocks one. Click to wear it.</span></div><div class="in" id="locker"></div></section>`,
     ready() {
       const view = $('lab')
-      const sharp = devicePixelRatio || 1
-      view.width = W * T * sharp
-      view.height = H * T * sharp
       g = view.getContext('2d')
-      g.scale(sharp, sharp)
-      $('new').onclick = again
+      fit()
+      $('stop').onclick = menu
+      $('full').onclick = wide
       keys.clear()
       last = performance.now()
       if (!loaded) $('load').textContent = 'Loading the C++ compiler…'
@@ -174,7 +187,8 @@ export function game() {
       )
       hud()
       locker()
-      if (open === 'cards') offer(...prize)
+      if (open === 'menu') menu()
+      else if (open === 'cards') offer(...prize)
       else if (open) {
         jobs++
         free()
@@ -184,19 +198,80 @@ export function game() {
     },
   }
 }
-function again() {
+function fit() {
+  const view = $('lab')
+  if (!view) return
+  const size = Math.ceil((view.clientWidth / W) * (devicePixelRatio || 1)) / T
+  view.width = W * T * size
+  view.height = H * T * size
+  g.scale(size, size)
+}
+addEventListener('resize', fit)
+async function wide() {
+  $('full').blur()
+  if (document.fullscreenElement) return document.exitFullscreen()
+  await $('arena').requestFullscreen()
+  navigator.keyboard?.lock?.(['Escape'])
+}
+document.addEventListener('fullscreenchange', () => {
+  if ($('full')) $('full').textContent = document.fullscreenElement ? 'Exit fullscreen (F)' : 'Fullscreen (F)'
+  fit()
+})
+
+// Menu
+function menu() {
   jobs++
-  fresh()
+  keys.clear()
+  hold()
+  save()
+  open = 'menu'
+  $('stop').blur()
+  hud()
+  const best = recall('best', {})
+  const last = recall('level', 'easy')
+  const going = !run.idle && !run.end
+  $('panel').className = 'over menu'
+  $('panel').hidden = false
+  $('panel').innerHTML = `<h1>Lab escape</h1>
+    <p>Solve 3 tasks to open the exit. Get out as fast as you can.</p>
+    <form><div class="levels">${levels
+      .map(
+        (x) => `<label><input type="radio" name="level" value="${x.id}" ${x.id === last ? 'checked' : ''}>
+        <b>${x.name}</b><span>${x.note}</span><span>${best[x.id] ? 'Best ' + clock(best[x.id]) : 'No time yet'}</span></label>`,
+      )
+      .join('')}</div>
+    <div class="row">${going ? `<button type="button" class="secondary" id="resume">Continue ${level(run.level).name} (${clock(time())})</button>` : ''}
+    <button class="primary">${going ? 'Start new' : 'Start'}</button></div>
+    <p class="hint">The clock starts at your first step.</p></form>`
+  const form = $('panel').querySelector('form')
+  form.onsubmit = (e) => {
+    e.preventDefault()
+    start(new FormData(form).get('level'))
+  }
+  form.querySelector('.primary').focus()
+  if (going)
+    $('resume').onclick = () => {
+      open = null
+      $('panel').hidden = true
+      if (prize) offer(...prize)
+    }
+}
+function start(id) {
+  jobs++
+  store('level', id)
+  fresh(id)
+  open = null
   $('panel').hidden = true
-  $('new').blur()
   hud()
 }
 function hud() {
+  $('todo').hidden = !!run.idle
+  $('stop').hidden = open === 'menu'
   $('todo').innerHTML = jobsOf()
     .map((t) => `<span class="${run.done[t.task] === undefined ? '' : 'good'}">${esc(get(t.task).name)}</span>`)
     .join('')
-  const best = recall('game')
-  $('best').textContent = best ? 'Best ' + clock(best) : ''
+  const best = recall('best', {})[run.level]
+  $('best').textContent = run.idle ? '' : level(run.level).name + (best ? ', best ' + clock(best) : '')
 }
 
 function locker() {
@@ -222,9 +297,11 @@ addEventListener('pagehide', () => run && save())
 addEventListener('keydown', (e) => {
   if (!$('lab')) return
   if (open === 'cards') return $('panel').querySelectorAll('.card')[e.key - 1]?.click()
+  if (open === 'menu') return e.code === 'KeyF' && wide()
   if (e.key === 'Escape' && open) return shut()
   if (open || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input, textarea, select')) return
-  if (run.end) return e.code === 'KeyR' && again()
+  if (e.code === 'KeyF') return wide()
+  if (run.end) return e.code === 'KeyR' && start(run.level)
   if (/^Key[WASD]$/.test(e.code)) {
     keys.add(e.code)
     free()
@@ -264,7 +341,11 @@ function walk(dt) {
   run.step += dt * 11
 }
 function frame(view) {
-  if (!view.isConnected) return
+  if (!view.isConnected) {
+    if ($('lab')) return
+    hold()
+    return save()
+  }
   const now = performance.now()
   const dt = Math.min(0.04, (now - last) / 1000)
   last = now
@@ -280,8 +361,9 @@ function finish() {
   hold()
   run.end = true
   const ms = time()
-  const best = recall('game')
-  if (!best || ms < best) store('game', ms)
+  const all = recall('best', {})
+  const best = all[run.level]
+  if (!best || ms < best) store('best', { ...all, [run.level]: ms })
   const mine = recall('locker', { have: [] })
   const won = mix(items.filter((x) => !mine.have.includes(x.id)))[0]
   if (won) store('locker', { ...mine, have: [...mine.have, won.id], [won.kind]: won.id })
@@ -297,8 +379,9 @@ function finish() {
       .map((t) => `<tr><td>${esc(get(t.task).name)}</td><td class="num">${clock(run.done[t.task])}</td></tr>`)
       .join('')}</table>
     ${won ? `<p class="won">You unlocked: <b>${won.name}</b></p>` : ''}
-    <button class="primary" id="redo">New room (R)</button>`
-  $('redo').onclick = again
+    <div class="row"><button class="secondary" id="other">Change difficulty</button><button class="primary" id="redo">New room (R)</button></div>`
+  $('other').onclick = menu
+  $('redo').onclick = () => start(run.level)
 }
 
 // Panel
@@ -344,7 +427,7 @@ function panel(at) {
   if ($('swap'))
     $('swap').onclick = () => {
       bag.swap--
-      at.task = deal(at.tier, jobsOf().map((t) => t.task))
+      at.task = deal(run.level, at.tier, jobsOf().map((t) => t.task))
       ready(at.task)
       save()
       hud()
@@ -555,6 +638,7 @@ function offer(at, size, gains, three) {
       .join('')}</div>`
   for (const b of $('panel').querySelectorAll('.card'))
     b.onclick = () => {
+      prize = null
       cards.find((c) => c.id === b.dataset.card).take(run, size, time())
       shut()
     }
