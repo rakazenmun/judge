@@ -10,6 +10,7 @@ import { runner } from './modal-runner.js'
 import { judge, small as shrink, build, blank, clean, open } from './judge.js'
 import { starter } from './public/blocks.js'
 import { contests } from './contests.js'
+import { migrate, version as newest } from './migrate.js'
 import { ends } from './public/race.js'
 
 const env = process.env
@@ -51,10 +52,11 @@ async function catalog() {
       list = [...rows.filter((p) => p.live), ...seedLive.filter((p) => !have.has(p.code))]
       list.sort((a, b) => (a.code < b.code ? -1 : 1))
       fresh = Date.now() + 30000
-      stale = version < 4
+      stale = version < newest
       down = false
       auto = !!settings?.auto
       meet.load(settings || {}, seen)
+      if (stale) renew()
       seeding ??= seed(rows).catch((e) => console.error('Seed', e.message))
     })
     .catch((e) => {
@@ -63,10 +65,25 @@ async function catalog() {
       fresh = Date.now() + 15000
       stale = /Unknown operation|HTTP 40[04]/.test(e.message)
       down = true
+      if (stale) renew()
     })
     .finally(() => (wait = null))
   await wait
   return list
+}
+let renewing = null
+function renew() {
+  if (!env.DATABASE_URL) return
+  renewing ??= migrate(env.DATABASE_URL.trim()).then(
+    () => {
+      console.log('Database updated')
+      fresh = 0
+    },
+    (e) => {
+      console.error('Database update', e.message)
+      setTimeout(() => (renewing = null), 600000)
+    },
+  )
 }
 async function seed(rows) {
   const now = new Map(rows.map((p) => [p.code, p]))

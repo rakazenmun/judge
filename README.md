@@ -16,7 +16,8 @@ Open http://127.0.0.1:3000. Without keys you can read problems and use offline m
 ## Set up or update the live site
 
 1. In Supabase, run all of `supabase.sql` in the SQL editor. It is safe to run again. Old submissions stay. Until you run a new version, the site shows a notice and keeps judging.
-2. In Render, set the variables listed in `.env.example`. `PUBLIC_ORIGIN` must match the site address exactly, with no slash at the end.
+   To never do this by hand again, press **Connect** in Supabase, choose **Session pooler**, copy the string, put your database password in it, and save it in Render as `DATABASE_URL`. Then the server runs `supabase.sql` itself when the database is old. Write symbols like `@` or `#` in the password as `%40` or `%23`. If you do not know the password, reset it in the same window. Keep this string only in Render, because it gives full access to the database. If an update fails, the reason is in the Render log.
+2. In Render, set the variables listed in `.env.example`. `DATABASE_URL` is optional. `PUBLIC_ORIGIN` must match the site address exactly, with no slash at the end.
 3. Set `ADMIN_USER_ID` to your Clerk user ID. The Polygon page shows your ID until this is set. The admin approves problems, and can edit or delete every problem. The **Anyone can publish** switch on the Polygon page lets authors publish without approval.
 4. Check `/health` for the site and `/health/db` for the database.
 
