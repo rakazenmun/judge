@@ -85,7 +85,7 @@ const row = (p) =>
 export function polygon() {
   return {
     title: 'Polygon',
-    html: `<div class="box"><div class="cap"><h2>Polygon</h2><span class="row"><label class="switch" id="open" hidden><input type="checkbox" role="switch"><i></i>Anyone can publish</label><button class="primary" id="new">New problem</button></span></div><form class="filters" id="filters" hidden></form><div id="rows"><div class="empty">Loading…</div></div></div><p class="hint" id="boss"></p>`,
+    html: `<div class="box"><div class="cap"><h2>Polygon</h2><span class="row"><label class="switch" id="open" hidden><input type="checkbox" role="switch"><i></i>Anyone can publish</label><a class="secondary" href="/polygon/keys">API keys</a><button class="primary" id="new">New problem</button></span></div><form class="filters" id="filters" hidden></form><div id="rows"><div class="empty">Loading…</div></div></div><p class="hint" id="boss"></p>`,
     ready() {
       $('new').onclick = async () => {
         try {
@@ -143,6 +143,65 @@ export function polygon() {
         note()
       }
       note()
+    },
+  }
+}
+// Keys
+const task = (key) => `Make a problem for WNBase Judge.
+Topic: <topic>. Rating: <rating>.
+
+Read ${location.origin}/polygon-api.md first and follow it.
+API key: ${key}
+
+Fix every error until the check passes. Then publish it and tell me the name and the link.`
+export function keys() {
+  if (!state.user)
+    return { title: 'API keys', html: '<div class="empty"><button class="link" data-login>Sign in</button> to make an API key.</div>' }
+  const draw = async () => {
+    const rows = await api('keys')
+    if (!$('keys')) return
+    $('keys').innerHTML = rows.length
+      ? `<div class="wide"><table><thead><tr><th>Name</th><th>Created</th><th></th></tr></thead><tbody>${rows.map((k) => `<tr><td>${esc(k.name)}</td><td>${new Date(k.created).toLocaleDateString([], { dateStyle: 'medium' })}</td><td class="num"><button class="link" data-key="${k.id}">Delete</button></td></tr>`).join('')}</tbody></table></div>`
+      : '<div class="empty">No keys yet.</div>'
+  }
+  const attempt = async (work) => {
+    try {
+      say()
+      await work()
+    } catch (e) {
+      say(e.message)
+    }
+  }
+  return {
+    title: 'API keys',
+    html: `<div class="box"><div class="cap"><h2>API keys</h2><a href="/polygon-api.md" target="_blank">API guide</a></div><div class="in" id="make">
+      <p>A key lets an AI agent or a script write, check and publish problems for you. It cannot delete them. Anyone who has the key can publish as you, so keep it secret.</p>
+      <form id="form" class="row"><label>Name <input id="name" maxlength="40" placeholder="My agent" required></label><button class="primary">Create key</button></form>
+      <div id="new"></div></div><div id="keys"><div class="empty">Loading…</div></div></div>`,
+    fresh() {},
+    ready() {
+      attempt(draw)
+      $('form').onsubmit = (e) => {
+        e.preventDefault()
+        attempt(async () => {
+          const { key } = await api('keys', 'POST', { name: $('name').value })
+          $('form').reset()
+          $('new').innerHTML = `<p><b>Copy the key now. It is not shown again.</b></p>
+            <pre class="code" id="key">${esc(key)}</pre><button class="secondary" type="button" data-copy="key">Copy</button>
+            <p>Or give your agent this text, with the key in it:</p>
+            <pre class="code" id="prompt">${esc(task(key))}</pre><button class="secondary" type="button" data-copy="prompt">Copy</button>`
+          await draw()
+        })
+      }
+      $('keys').onclick = (e) => {
+        const id = e.target.dataset.key
+        if (!id || !confirm('Delete this key? Agents that use it stop working.')) return
+        attempt(async () => {
+          await api('keys/' + id, 'DELETE')
+          $('new').innerHTML = ''
+          await draw()
+        })
+      }
     },
   }
 }

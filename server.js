@@ -10,6 +10,7 @@ import { runner } from './modal-runner.js'
 import { judge, small as shrink, build, blank, clean, open } from './judge.js'
 import { starter } from './public/blocks.js'
 import { contests } from './contests.js'
+import { keys, open as allowed } from './keys.js'
 import { migrate, version as newest } from './migrate.js'
 import { ends } from './public/race.js'
 
@@ -38,9 +39,10 @@ let list = null,
   seeding = null
 const any = async (code) => (await catalog()).find((p) => p.code === code)
 const meet = contests(rpc, any)
+const ring = keys(rpc)
 async function catalog() {
   if (list && Date.now() < fresh) return list
-  const seen = meet.seen()
+  const seen = [meet.seen(), ring.seen()]
   wait ??= Promise.all([
     rpc('catalog'),
     rpc('version').catch(() => 0),
@@ -55,7 +57,10 @@ async function catalog() {
       stale = version < newest
       down = false
       auto = !!settings?.auto
-      meet.load(settings || {}, seen)
+      if (settings) {
+        meet.load(settings, seen[0])
+        ring.load(settings, seen[1])
+      }
       if (stale) renew()
       seeding ??= seed(rows).catch((e) => console.error('Seed', e.message))
     })
@@ -153,10 +158,21 @@ app.get('/api/tests/:code', async (req, res) => {
 const clerk = auth
   ? clerkMiddleware({ authorizedParties: [origin], jwtKey: env.CLERK_JWT_KEY })
   : null
-app.use('/api', (req, res, next) => {
+app.use('/api', async (req, res, next) => {
   res.set('Cache-Control', 'no-store')
   if (!auth) return res.status(503).json({ error: 'Sign-in is not configured here.' })
   if (!req.get('Authorization')?.startsWith('Bearer ')) return res.sendStatus(401)
+  const text = req.get('Authorization').slice(7).trim()
+  if (text.startsWith('wnj_')) {
+    await catalog()
+    req.owner = ring.owner(text)
+    if (!req.owner) return res.status(401).json({ error: 'This API key is wrong or deleted.' })
+    if (!allowed(req)) return res.status(403).json({ error: 'An API key cannot do this. See /polygon-api.md.' })
+    req.admin = false
+    req.trusted = req.owner === env.ADMIN_USER_ID
+    req.key = true
+    return next()
+  }
   clerk(req, res, (err) => {
     if (err) return next(err)
     req.owner = getAuth(req).userId
@@ -255,11 +271,19 @@ app.get('/api/polygon', async (req, res) => {
   const rows = await rpc('desk', desk(req))
   res.json(rows.map((p) => ({ ...p, opens: meet.opens(p.code) })))
 })
-app.post('/api/polygon', limit(30, 'Too many new problems. Try again later.'), async (req, res) => {
-  const row = await rpc('create', {
-    owner: req.owner,
-    draft: { ...blank(), blocks: starter(), solutions: [{ name: 'main.cpp', source: '', expect: 'main' }] },
-  })
+function read(raw, old) {
+  try {
+    return clean(raw, old)
+  } catch (e) {
+    const error = e instanceof TypeError ? 'A field is missing.' : e.message
+    throw Object.assign(Error(error), { status: 400, text: error })
+  }
+}
+app.post('/api/polygon', limit(30, 'Too many new problems. Try again later.'), large, async (req, res) => {
+  const draft = req.key
+    ? read({ ...blank(), ...req.body?.draft })
+    : { ...blank(), blocks: starter(), solutions: [{ name: 'main.cpp', source: '', expect: 'main' }] }
+  const row = await rpc('create', { owner: req.owner, draft })
   if (!row) return res.status(429).json({ error: 'You can have 30 unpublished problems.' })
   res.status(201).json(row)
 })
@@ -267,13 +291,10 @@ app.get('/api/polygon/:id', async (req, res) => reply(res, await rpc('get', desk
 app.put('/api/polygon/:id', large, async (req, res) => {
   const old = await rpc('get', desk(req))
   if (!old) return res.sendStatus(404)
-  let draft
-  try {
-    draft = clean(req.body.draft, old.draft)
-  } catch (e) {
-    return res.status(400).json({ error: e instanceof TypeError ? 'A field is missing.' : e.message })
-  }
-  reply(res, await rpc('save', desk(req, { draft, rev: req.body.rev })))
+  const body = req.body || {}
+  const raw = req.key ? { ...old.draft, blocks: null, spare: null, ...body.draft } : body.draft
+  const draft = read(raw, old.draft)
+  reply(res, await rpc('save', desk(req, { draft, rev: req.key ? (body.rev ?? old.rev) : body.rev })))
 })
 app.post('/api/polygon/:id/build', limit(30, 'Build limit reached. Try again later.'), async (req, res) => {
   if (!run) return res.status(503).json({ error: 'Judge not configured.' })
@@ -294,7 +315,7 @@ async function publish(req, rev) {
 }
 app.post('/api/polygon/:id/review', async (req, res) => {
   const row = await rpc('review', desk(req))
-  reply(res, row && !row.error && (req.admin || auto) ? await publish(req, row.rev) : row)
+  reply(res, row && !row.error && (req.admin || req.trusted || auto) ? await publish(req, row.rev) : row)
 })
 app.post('/api/polygon/:id/decide', small, async (req, res) => {
   if (!req.admin) return res.sendStatus(403)
@@ -312,6 +333,22 @@ app.put('/api/settings', small, async (req, res) => {
   auto = !!req.body?.auto
   res.json({ auto })
 })
+
+// Keys
+app.use('/api/keys', async (req, res, next) => {
+  await catalog()
+  next()
+})
+app.get('/api/keys', (req, res) => res.json(ring.mine(req.owner)))
+app.post('/api/keys', limit(20, 'Too many new keys. Try again later.'), small, async (req, res) => {
+  const name = String(req.body?.name || '').trim().slice(0, 40)
+  if (!name) return res.status(400).json({ error: 'Add a name.' })
+  if (ring.mine(req.owner).length >= 5) return res.status(409).json({ error: 'You can have 5 keys. Delete one first.' })
+  res.status(201).json({ key: await ring.create(req.owner, name) })
+})
+app.delete('/api/keys/:id', async (req, res) =>
+  (await ring.remove(req.owner, req.params.id)) ? res.json(true) : res.sendStatus(404),
+)
 
 // Contests
 app.use('/api/contests', async (req, res, next) => {

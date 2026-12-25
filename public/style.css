@@ -669,6 +669,15 @@ summary {
 #meet p {
   margin: 0 0 12px;
 }
+#make p {
+  margin: 0 0 12px;
+}
+#make .row {
+  justify-content: flex-start;
+}
+#new p {
+  margin-top: 16px;
+}
 #meet .row {
   justify-content: flex-start;
 }

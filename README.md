@@ -39,6 +39,8 @@ Open Polygon and press New problem. You only need C++.
 
 A problem can go to review only after its current version passes. Editing a published problem keeps the old version live until the new one is published. Authors can delete their own problems. Old submissions stay, and the number is not used again.
 
+**API:** press **API keys** in Polygon to make a key for an AI agent or a script. It can write, check and publish your problems, but not delete them. A key of the admin publishes at once. Other keys follow the **Anyone can publish** setting. The guide for agents is `public/polygon-api.md`, live at `/polygon-api.md`. The database keeps only a hash of each key, in the settings table.
+
 Limits: 100 tests, 8 MB per test, 24 MB in total, 10 seconds and 512 MB per run.
 
 ## Judging

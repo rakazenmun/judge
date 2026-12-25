@@ -3,7 +3,7 @@ import { esc } from './text.js'
 import * as offline from './offline.js'
 import { state, load, refresh, become, ready } from './data.js'
 import * as pages from './pages.js'
-import { polygon, editor, unsaved, forget } from './polygon.js'
+import { polygon, keys, editor, unsaved, forget } from './polygon.js'
 import { profile } from './profile.js'
 import { contest, tick } from './contest.js'
 import { friend, plan } from './friends.js'
@@ -22,6 +22,7 @@ const routes = [
   [/^\/submission\/(\d+)$/, pages.submissionPage, 'submissions'],
   [/^\/status$/, pages.statusPage, 'status'],
   [/^\/polygon$/, polygon, 'polygon'],
+  [/^\/polygon\/keys$/, keys, 'polygon'],
   [/^\/polygon\/(\d+)$/, editor, 'polygon'],
   [/^\/profile$/, profile, 'profile'],
   [/^\/vscode$/, pages.vscode, 'vscode'],
