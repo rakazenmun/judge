@@ -9,6 +9,7 @@ const shell = [
   '/contest.js',
   '/data.js',
   '/form.js',
+  '/friends.js',
   '/maker.js',
   '/mark.svg',
   '/offline.js',
@@ -71,6 +72,7 @@ export async function prepare(say = () => {}) {
   await Promise.all(shell.map((path, i) => box.put(path, fresh[i])))
 
   const list = await (await grab('/api/problems', { cache: 'no-cache' })).json()
+  list.problems = list.problems.filter((p) => !p.held)
   let done = 0
   for (const p of list.problems) {
     say('Saving problems', done++ / list.problems.length)

@@ -9,6 +9,8 @@ import { storage } from './storage.js'
 import { runner } from './modal-runner.js'
 import { judge, small as shrink, build, blank, clean, open } from './judge.js'
 import { starter } from './public/blocks.js'
+import { contests } from './contests.js'
+import { ends } from './public/race.js'
 
 const env = process.env
 const production = env.NODE_ENV === 'production' || !!env.RENDER
@@ -33,21 +35,26 @@ let list = null,
   down = false,
   auto = false,
   seeding = null
+const any = async (code) => (await catalog()).find((p) => p.code === code)
+const meet = contests(rpc, any)
 async function catalog() {
   if (list && Date.now() < fresh) return list
+  const seen = meet.seen()
   wait ??= Promise.all([
     rpc('catalog'),
     rpc('version').catch(() => 0),
-    rpc('settings').catch(() => ({})),
+    rpc('settings').catch(() => null),
   ])
     .then(([rows, version, settings]) => {
+      if (!settings && version >= 3) throw Error('Settings did not load')
       const have = new Set(rows.map((p) => p.code))
       list = [...rows.filter((p) => p.live), ...seedLive.filter((p) => !have.has(p.code))]
       list.sort((a, b) => (a.code < b.code ? -1 : 1))
       fresh = Date.now() + 30000
       stale = version < 4
       down = false
-      auto = !!settings.auto
+      auto = !!settings?.auto
+      meet.load(settings || {}, seen)
       seeding ??= seed(rows).catch((e) => console.error('Seed', e.message))
     })
     .catch((e) => {
@@ -70,7 +77,8 @@ async function seed(rows) {
   }
   fresh = 0
 }
-const find = async (code) => (await catalog()).find((p) => p.code === code)
+const shown = async () => (await catalog()).filter((p) => !meet.hidden(p.code))
+const find = async (code) => (await shown()).find((p) => p.code === code)
 const tests = async (code) =>
   (await rpc('tests', { problem: code }).catch(() => null)) ||
   loadSeed(code).tests
@@ -113,12 +121,13 @@ app.get('/api/config', async (req, res) => {
   })
 })
 app.get('/api/problems', async (req, res) => {
-  const rows = (await catalog()).map(({ code, live, solved }) => ({ code, solved, ...live }))
+  const secret = { hint: '', editorial: '', held: true }
+  const rows = (await shown()).map(({ code, live, solved }) => ({ code, solved, ...live, ...(meet.held(code) && secret) }))
   res.json({ problems: rows, guide })
 })
 app.get('/api/tests/:code', async (req, res) => {
   const p = await find(req.params.code)
-  if (!p) return res.sendStatus(404)
+  if (!p || meet.held(p.code)) return res.sendStatus(404)
   const body = await squeeze(JSON.stringify({ v: p.live.v, tests: await tests(p.code) }))
   res.set({ 'Content-Encoding': 'gzip', 'Cache-Control': 'no-cache' }).type('json').send(body)
 })
@@ -147,7 +156,12 @@ const number = (x) => (/^[1-9][0-9]{0,8}$/.test(x) ? Number(x) : null)
 
 // Submissions
 app.get('/api/me', async (req, res) =>
-  res.json({ ...(await rpc('me', { owner: req.owner })), id: req.owner, admin: req.admin }),
+  res.json({
+    ...(await rpc('me', { owner: req.owner })),
+    id: req.owner,
+    admin: req.admin,
+    contests: meet.mine(req.owner).filter((c) => c.joined && Date.now() < ends(c)),
+  }),
 )
 app.put('/api/marks/:code', small, async (req, res) => {
   const color = req.body?.color ?? null
@@ -172,6 +186,8 @@ app.get('/api/submissions/:id', async (req, res) => {
   const id = number(req.params.id)
   const row = id && (await rpc('submission', { owner: req.owner, admin: req.admin, id }))
   if (!row) return res.sendStatus(404)
+  const p = meet.held(row.problem) && (await any(row.problem))
+  if (p) row.tests = row.tests?.map((t, i) => (i < p.live.samples.length ? t : { v: t.v, ms: t.ms, kb: t.kb }))
   res.json(row)
 })
 app.post(
@@ -196,6 +212,7 @@ app.post('/api/submissions/:id/small', limit(20, 'Search limit reached. Try agai
   const row = id && (await rpc('submission', { owner: req.owner, id }))
   const p = row?.source && (await find(row.problem))
   if (!p || !run) return res.sendStatus(404)
+  if (meet.held(p.code)) return res.status(409).json({ error: 'This opens when the contest ends.' })
   if (searching.has(req.owner)) return res.status(429).json({ error: 'Wait for your other search to finish.' })
   searching.add(req.owner)
   try {
@@ -214,7 +231,10 @@ app.post('/api/submissions/:id/small', limit(20, 'Search limit reached. Try agai
 const desk = (req, extra) => ({ owner: req.owner, admin: req.admin, id: number(req.params.id), ...extra })
 const reply = (res, row) =>
   !row ? res.sendStatus(404) : row.error ? res.status(409).json(row) : res.json(row)
-app.get('/api/polygon', async (req, res) => res.json(await rpc('desk', desk(req))))
+app.get('/api/polygon', async (req, res) => {
+  const rows = await rpc('desk', desk(req))
+  res.json(rows.map((p) => ({ ...p, opens: meet.opens(p.code) })))
+})
 app.post('/api/polygon', limit(30, 'Too many new problems. Try again later.'), async (req, res) => {
   const row = await rpc('create', {
     owner: req.owner,
@@ -273,11 +293,38 @@ app.put('/api/settings', small, async (req, res) => {
   res.json({ auto })
 })
 
+// Contests
+app.use('/api/contests', async (req, res, next) => {
+  await catalog()
+  next()
+})
+app.get('/api/contests', (req, res) => res.json(meet.mine(req.owner)))
+app.post('/api/contests', limit(20, 'Too many new contests. Try again later.'), small, async (req, res) => {
+  const { id } = await meet.create(req.body || {}, req, auto)
+  fresh = 0
+  res.status(201).json({ id })
+})
+app.get('/api/contests/:id', async (req, res) => res.json(await meet.view(req.params.id, req)))
+app.put('/api/contests/:id', small, async (req, res) => {
+  const { id } = await meet.change(req.params.id, req.body || {}, req, auto)
+  fresh = 0
+  res.json({ id })
+})
+app.delete('/api/contests/:id', async (req, res) => {
+  await meet.remove(req.params.id, req)
+  res.json(true)
+})
+app.post('/api/contests/:id/join', small, async (req, res) => {
+  await meet.join(req.params.id, req.body?.name, req)
+  res.json(true)
+})
+
 app.use('/api', (req, res) => res.sendStatus(404))
 app.get('/{*path}', (req, res) =>
   /\.\w+$/.test(req.path) ? res.sendStatus(404) : res.sendFile('index.html', { root: 'public' }),
 )
 app.use((err, req, res, next) => {
+  if (err.text) return res.status(err.status).json({ error: err.text })
   console.error(err.message)
   if (res.headersSent) return next(err)
   res.status(err.status || 500).json({
@@ -297,7 +344,7 @@ async function submission() {
   const row = await rpc('claim')
   if (!row) return false
   try {
-    const p = await find(row.problem)
+    const p = await any(row.problem)
     const result = await judge(p.live, await tests(row.problem), row.source, run)
     await rpc('finish', { id: row.id, ...result })
   } catch (e) {

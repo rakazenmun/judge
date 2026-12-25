@@ -54,6 +54,14 @@ The Contest page picks three USACO problems you have not tried: one easy, one me
 
 Until the end, the hint, the solution and the hidden tests of these problems stay closed. The result shows points, time, topic and rating. Contests are saved with your notes, so they show on all your devices. They also work offline.
 
+## Contests with friends
+
+On the Contest page, press New contest. Choose a name, a start time, a length and up to 10 problems, then send the link to your friends. They sign in, join with a name, and see the problems when the contest starts. The scoreboard updates while it runs.
+
+You can use every published problem. You can also use your own Polygon problems that passed their check and are not published yet, if you are the admin or **Anyone can publish** is on. Such a problem gets its number at once but stays hidden until the start. Its hint, solution and hidden tests open for everybody when the contest ends. You can edit a contest until it starts, and delete it at any time.
+
+Contests need a connection. They are stored in the settings table.
+
 ## Labels
 
 Green means solved on your own, yellow with a hint, orange with the editorial, red not solved. A yellow, orange or red problem comes back two weeks after you label it. The Problemset and Guide pages link to the list, and the filter is called **Time to redo**. Label the problem again to restart the two weeks, or make it green to take it off the list. The Guide page shows for each topic how many problems you solved, on your own and with help.

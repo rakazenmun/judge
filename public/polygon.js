@@ -1,6 +1,6 @@
 import { $, go, say, query, filters } from './ui.js'
 import { esc } from './text.js'
-import { api, state, load } from './data.js'
+import { api, state, load, find } from './data.js'
 import { statement, missing, typing, count, finder } from './pages.js'
 import { desk, reach, field, code, text, options, cut, limits, extras, scoring, points, sum, preview as pane } from './form.js'
 import { fill, sound, describe, limitText, starter } from './blocks.js'
@@ -81,7 +81,7 @@ int main() {
 // List
 const authors = { '': 'All authors', me: 'Me', other: 'Someone else', base: 'Built in' }
 const row = (p) =>
-  `<tr><td><a href="/polygon/${p.id}">${esc(p.name)}</a></td><td>${p.published ? `<a href="/problem/${p.code}">${esc(p.code)}</a>` : ''}</td><td>${states[p.state]}${p.published && p.state !== 'published' ? ', old version is live' : ''}</td><td>${p.mine ? 'You' : p.base ? 'Built in' : 'Someone else'}</td><td>${new Date(p.updated).toLocaleDateString([], { dateStyle: 'medium' })}</td><td class="num"><button class="link" data-remove="${p.id}">Delete</button></td></tr>`
+  `<tr><td><a href="/polygon/${p.id}">${esc(p.name)}</a></td><td>${!p.published ? '' : p.opens ? esc(p.code) : `<a href="/problem/${p.code}">${esc(p.code)}</a>`}</td><td>${states[p.state]}${p.published && p.state !== 'published' ? ', old version is live' : ''}${p.opens ? `, hidden until ${new Date(p.opens).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}` : ''}</td><td>${p.mine ? 'You' : p.base ? 'Built in' : 'Someone else'}</td><td>${new Date(p.updated).toLocaleDateString([], { dateStyle: 'medium' })}</td><td class="num"><button class="link" data-remove="${p.id}">Delete</button></td></tr>`
 export function polygon() {
   return {
     title: 'Polygon',
@@ -276,7 +276,7 @@ function preview() {
 function bar() {
   const { p, draft, dirty } = desk
   const ready = p.built === p.rev && !dirty
-  const live = p.published && p.code ? `<a href="/problem/${p.code}">See problem ${esc(p.code)}</a>` : ''
+  const live = p.published && find(p.code) ? `<a href="/problem/${p.code}">See problem ${esc(p.code)}</a>` : ''
   const judge = state.me.admin && p.state === 'pending' && !p.mine
   const run = draft.blocks ? 'Check' : 'Build'
   const direct = state.me.admin || state.config.auto

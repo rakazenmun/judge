@@ -6,6 +6,7 @@ import * as pages from './pages.js'
 import { polygon, editor, unsaved, forget } from './polygon.js'
 import { profile } from './profile.js'
 import { contest, tick } from './contest.js'
+import { friend, plan } from './friends.js'
 
 // Routes
 const routes = [
@@ -13,6 +14,9 @@ const routes = [
   [/^\/problem\/([\w-]+)$/, pages.problem, 'problems'],
   [/^\/guide(\/bronze)?$/, pages.bronze, 'guide'],
   [/^\/contest$/, contest, 'contest'],
+  [/^\/contest\/new$/, plan, 'contest'],
+  [/^\/contest\/(\w+)$/, friend, 'contest'],
+  [/^\/contest\/(\w+)\/edit$/, plan, 'contest'],
   [/^\/submit$/, pages.submitPage, 'submit'],
   [/^\/submissions$/, pages.submissions, 'submissions'],
   [/^\/submission\/(\d+)$/, pages.submissionPage, 'submissions'],

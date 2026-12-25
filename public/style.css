@@ -665,8 +665,25 @@ summary {
 .clock {
   font: bold 18px/1 Arial, sans-serif;
 }
-#contest p {
+#contest p,
+#meet p {
   margin: 0 0 12px;
+}
+#meet .row {
+  justify-content: flex-start;
+}
+#meet form {
+  margin-bottom: 12px;
+}
+#link {
+  overflow-wrap: anywhere;
+}
+#chosen {
+  margin: 0 0 10px;
+  padding-left: 22px;
+}
+#chosen li {
+  padding: 3px 0;
 }
 #tiny p {
   margin: 0;

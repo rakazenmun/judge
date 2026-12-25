@@ -1,37 +1,12 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { spawn, spawnSync } from 'node:child_process'
-import { setTimeout as pause } from 'node:timers/promises'
-import { env, token } from '../fixtures/keys.js'
+import { spawnSync } from 'node:child_process'
+import { boot, until } from '../fixtures/server.js'
 
 const linux = process.platform === 'linux' && !spawnSync('g++', ['--version']).error
-const port = 34561
-const origin = 'https://judge.wnbase.com'
 
 test('submissions, labels and Polygon', { skip: !linux, timeout: 180000 }, async (t) => {
-  const server = spawn(process.execPath, ['--import', './fixtures/modal-mock.js', 'server.js'], {
-    env: { PATH: process.env.PATH, PORT: port, NODE_ENV: 'test', ADMIN_USER_ID: 'boss', ...env },
-    stdio: 'ignore',
-  })
-  t.after(() => server.kill())
-  const call = async (who, path, method = 'GET', body) => {
-    const headers = { 'Content-Type': 'application/json' }
-    if (who) headers.Authorization = 'Bearer ' + token(who, origin)
-    const res = await fetch(`http://127.0.0.1:${port}/api/${path}`, {
-      method,
-      headers,
-      body: body && JSON.stringify(body),
-    })
-    return { status: res.status, data: await res.json().catch(() => null) }
-  }
-  const until = async (look) => {
-    for (;;) {
-      const found = await look()
-      if (found) return found
-      await pause(300)
-    }
-  }
-  await until(() => call('', 'problems').then((r) => r.status === 200, () => false))
+  const { call } = await boot(t, 34561)
 
   assert.equal((await call('', 'submissions')).status, 401)
   const source = '#include <iostream>\nint main(){std::string s;std::cin>>s;std::cout<<std::count(s.begin(),s.end(),82);}'

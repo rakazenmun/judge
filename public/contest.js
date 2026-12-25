@@ -1,7 +1,8 @@
 import { $, say, again } from './ui.js'
 import { esc } from './text.js'
 import * as offline from './offline.js'
-import { state, find, history, note, refresh, upload } from './data.js'
+import { state, find, history, load, note, refresh, upload } from './data.js'
+import { friends } from './friends.js'
 import { clock, draw, ends, inside, limit, pick, share, tally, total } from './race.js'
 
 const all = () => JSON.parse(state.me.notes?.contest || '[]')
@@ -11,24 +12,36 @@ async function change(edit) {
   if (!offline.on()) upload().catch(() => {})
 }
 
-export function running() {
+const practice = () => {
   const c = all().at(-1)
   return c && Date.now() < ends(c) ? c : null
 }
-export const closed = (code) => !!running()?.codes.includes(code)
+const live = () =>
+  [...(state.me.contests || []), practice()].filter((c) => c && c.start <= Date.now() && Date.now() < ends(c))
+export const home = (code) => live().find((c) => c.codes?.includes(code))
 
 // Timer
-let was
+let was,
+  next = 0
+const redraw = () => /^\/(contest(\/\w{8})?$|problem\/|submission\/)/.test(location.pathname) && again()
 export function tick() {
-  const c = running()
-  const left = c && clock(ends(c) - Date.now())
-  $('race').textContent = c ? 'Contest ' + left : 'Contest'
-  if (c && $('clock')) $('clock').textContent = left
+  const [c] = live()
+  $('race').textContent = c ? 'Contest ' + clock(ends(c) - Date.now()) : 'Contest'
+  if ($('clock')) $('clock').textContent = clock($('clock').dataset.until - Date.now())
   const late = was && !c && Date.now() >= limit(was)
   was = c
-  if (!late) return
-  if (/^\/(contest|problem\/|submission\/)/.test(location.pathname)) again()
-  say('Time is up. The Contest page shows your result.')
+  if (late) {
+    say('Time is up. The Contest page shows your result.')
+    offline.on() ? redraw() : load().then(redraw, redraw)
+  }
+  const starts = !offline.on() && state.me.contests?.some((c) => !c.codes && Date.now() >= c.start)
+  if (!starts || Date.now() < next) return
+  next = Date.now() + 3000
+  Promise.all([load(), refresh()]).then(() => {
+    if (!live()[0]?.codes) return
+    say('Your contest has started. The Contest page shows the problems.')
+    redraw()
+  }, console.error)
 }
 
 // Problems
@@ -41,7 +54,7 @@ function pool(count) {
   return [fresh, open].find((rows) => rows.length >= count) || usaco
 }
 const start = (count, hours) =>
-  change((list) => (running() ? list : [...list, { start: Date.now(), hours, codes: pick(pool(count), count) }]))
+  change((list) => (practice() ? list : [...list, { start: Date.now(), hours, codes: pick(pool(count), count) }]))
 const swap = (code) =>
   change((list) => {
     const c = list.at(-1)
@@ -105,7 +118,7 @@ const older = (list) => `<div class="box"><div class="cap"><h2>Past contests</h2
   )
   .join('')}</tbody></table></div></div>`
 
-const live = (c) => `<div class="box"><div class="cap"><h2>Practice contest</h2><b class="clock" id="clock">${clock(ends(c) - Date.now())}</b></div>
+const race = (c) => `<div class="box"><div class="cap"><h2>Practice contest</h2><b class="clock" id="clock" data-until="${ends(c)}">${clock(ends(c) - Date.now())}</b></div>
   ${board(c)}
   <div class="in row"><button type="button" class="secondary" id="finish">Finish now</button><span class="hint">${total(c)} of 1000 points. Your best submission counts. Swap a problem if you know it already.</span></div></div>`
 const lobby = ([last, ...rest]) => `${last ? `<div class="box"><div class="cap"><h2>Your result</h2><b>${total(last)} of 1000 points</b></div>${board(last, true)}</div>` : ''}
@@ -117,8 +130,8 @@ const lobby = ([last, ...rest]) => `${last ? `<div class="box"><div class="cap">
 
 function show() {
   const list = seen()
-  const c = running() && list.at(-1)
-  $('contest').innerHTML = c ? live(c) : lobby(list.reverse())
+  const c = practice() && list.at(-1)
+  $('contest').innerHTML = c ? race(c) : lobby(list.reverse())
   if (!c)
     return ($('start').onsubmit = async (e) => {
       e.preventDefault()
@@ -131,19 +144,22 @@ function show() {
 }
 
 export function contest() {
-  const page = { title: 'Contest', html: '<div id="contest"></div>' }
+  const page = { title: 'Contest', html: '<div id="contest"></div><div id="friends"></div>' }
   if (!state.user && !offline.on())
-    return { ...page, html: '<div class="empty"><button class="link" data-login>Sign in</button> to start a practice contest.</div>' }
+    return { ...page, html: '<div class="empty"><button class="link" data-login>Sign in</button> to start a contest.</div>' }
   return {
     ...page,
-    ready: show,
+    ready() {
+      show()
+      if (!offline.on()) friends().catch((e) => say(e.message))
+    },
     every: 10000,
     async update() {
       const before = JSON.stringify(seen())
       const busy = await sync()
       if ($('contest') && JSON.stringify(seen()) !== before) show()
       this.every = busy ? 2500 : 10000
-      return busy || !!running()
+      return busy || !!practice()
     },
   }
 }
