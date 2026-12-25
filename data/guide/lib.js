@@ -69,7 +69,8 @@ export function bronze(code, p) {
   const generators = [],
     script = []
   if (p.gen) {
-    generators.push({ name: 'gen', source: tool('registerGen(argc, argv, 1);\n    int kind = atoi(argv[1]);', p.gen) })
+    const text = p.gen.replace(/\bint ([tq]) = (?=kind == \d \? \d)/, 'int $1 = argc > 3 ? 1 : ')
+    generators.push({ name: 'gen', source: tool('registerGen(argc, argv, 1);\n    int kind = atoi(argv[1]);', text) })
     p.runs.forEach((count, kind) => {
       for (let i = 1; i <= count; i++) script.push(`gen ${kind} ${i}`)
     })

@@ -386,15 +386,22 @@ def small(box, job):
     used = {line.split()[0] for line in job["lines"]}
     gens = {g["name"]: box.compile(g["source"], TOOL)[0] for g in job["generators"] if g["name"] in used}
     check, valid = Checker(box, job["checker"]), None
-    best, tried, end = None, 0, time.monotonic() + job["seconds"]
+    best, tried = None, 0
+    end = time.monotonic() + job["seconds"]
+    last = end + job["seconds"]
 
     def inputs():
         yield from ((t["input"].encode(), t["answer"].encode()) for t in job["tests"])
+        large = set()
         for turn in count(1) if job["lines"] else ():
             for line in job["lines"]:
+                if line in large and turn % 8:
+                    continue
                 name, *args = shlex.split(line)
                 made = box.run(gens[name], [*args, str(turn)], TOOL, b"", 10000, 512)
-                yield made["out"] if made["state"] == "OK" else b"", None
+                data = made["out"] if made["state"] == "OK" else b""
+                (large.discard if 0 < len(data) < 1000 else large.add)(line)
+                yield data, None
 
     for data, answer in inputs():
         if time.monotonic() > end:
@@ -412,7 +419,7 @@ def small(box, job):
             if box.run(valid, [], TOOL, data, 10000, 512)["state"] != "OK":
                 continue
         best = dict(row, input=data.decode(), answer=clip(answer))
-        end = min(end, time.monotonic() + 5)
+        end = min(last, time.monotonic() + 5)
     return dict(best=best, tried=tried)
 
 

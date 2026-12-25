@@ -223,6 +223,12 @@ app.post(
     work()
   },
 )
+async function recipe({ code, live }) {
+  if (seedLive.some((p) => p.code === code && p.live.v === live.v)) return loadSeed(code).draft
+  const boss = { owner: '', admin: true }
+  const { id, state } = (await rpc('desk', boss)).find((p) => p.code === code)
+  return state === 'published' && (await rpc('get', { ...boss, id })).draft
+}
 const searching = new Set()
 app.post('/api/submissions/:id/small', limit(20, 'Search limit reached. Try again later.'), async (req, res) => {
   const id = number(req.params.id)
@@ -233,11 +239,8 @@ app.post('/api/submissions/:id/small', limit(20, 'Search limit reached. Try agai
   if (searching.has(req.owner)) return res.status(429).json({ error: 'Wait for your other search to finish.' })
   searching.add(req.owner)
   try {
-    const all = await rpc('desk', { owner: req.owner, admin: true })
-    const home = all.find((x) => x.code === p.code)
-    if (home.state !== 'published')
-      return res.status(409).json({ error: 'The author is changing this problem. Try again later.' })
-    const { draft } = await rpc('get', { owner: req.owner, admin: true, id: home.id })
+    const draft = await recipe(p)
+    if (!draft) return res.status(409).json({ error: 'The author is changing this problem. Try again later.' })
     res.json(await shrink(p.live, draft, await tests(p.code), row.source, run))
   } finally {
     searching.delete(req.owner)

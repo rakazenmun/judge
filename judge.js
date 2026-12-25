@@ -154,7 +154,7 @@ export function small(p, draft, tests, source, run) {
     .filter((line) => line.trim())
     .map((line, i) => [size(made[i]), line])
     .sort((a, b) => a[0] - b[0])
-    .filter(([chars], i) => i < 12 && (i < 3 || chars < 600))
+    .slice(0, 12)
     .map(([, line]) => line)
   const job = {
     op: 'small',
