@@ -172,7 +172,7 @@ export function game() {
       <button class="secondary" id="stop">Menu</button><button class="secondary" id="full">Fullscreen (F)</button></div>
       <div id="stage"><canvas id="lab"></canvas><div id="panel" hidden></div></div>
     </section>
-    <div class="row"><p class="hint">A and D move, W jumps, S drops through thin floors. E uses terminals and levers, and grabs, drops or throws crates. Walk into a crate to push it. R goes back to the last door.</p>
+    <div class="row"><p class="hint">Move with WASD or the arrow keys. Up jumps, down drops through thin floors. E uses terminals and levers, and grabs, drops or throws crates. Walk into a crate to push it. R goes back to the last door.</p>
     <span class="hint" id="load"></span></div>
     <section class="box"><div class="cap"><h2>Locker</h2><span class="hint">Click to wear. Every escape unlocks a hat or a pet. Aura points unlock auras.</span></div><div class="in" id="locker"></div></section>`,
     ready() {
@@ -522,7 +522,7 @@ addEventListener('keydown', (e) => {
   if (open || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input, textarea, select')) return
   if (e.code === 'KeyF') return full()
   if (run.end) return e.code === 'KeyR' && !team && start(run.level)
-  if (/^(Key[WASD]|Space)$/.test(e.code)) {
+  if (/^(Key[WASD]|Space|Arrow(Up|Down|Left|Right))$/.test(e.code)) {
     e.preventDefault()
     keys.add(e.code)
     free()
@@ -615,10 +615,11 @@ function follow(p, dt) {
   p.y += (p.ty - p.y) * part
   if (p.moving) p.step += dt * 11
 }
+const down = (...all) => all.some((k) => keys.has(k))
 function tick(dt) {
   const near = [...peers.values()].filter((p) => p.x !== undefined && !p.gone)
   step(w, dt, me.dead ? near : [me, ...near])
-  if (!open && !run.end) move(w, me, { left: keys.has('KeyA'), right: keys.has('KeyD'), jump: keys.has('KeyW') || keys.has('Space'), down: keys.has('KeyS') }, dt, say)
+  if (!open && !run.end) move(w, me, { left: down('KeyA', 'ArrowLeft'), right: down('KeyD', 'ArrowRight'), jump: down('KeyW', 'ArrowUp', 'Space'), down: down('KeyS', 'ArrowDown') }, dt, say)
   if (held) carry(me, held)
   for (const c of w.crates) {
     const p = c.held && c !== held && peers.get(c.held)
