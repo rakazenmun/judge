@@ -158,12 +158,12 @@ const acts = {
     if (team.mode === 'race') standing(team)
   },
   move(team, p, m) {
-    p.at = [whole(m.x, 20000), whole(m.y, 900), m.f < 0 ? -1 : 1, whole(m.s, 127), whole(m.n, 14), team.mode === 'race' ? p.race.at : team.at || 0]
+    p.at = [whole(m.x, 20000), whole(m.y, 900), m.f < 0 ? -1 : 1, whole(m.s, 1023), whole(m.n, 14), team.mode === 'race' ? p.race.at : team.at || 0]
     team.moved = true
   },
   pull(team, p, m) {
     if (!team.run || team.mode === 'race') return
-    const x = whole(m.x, 400)
+    const x = whole(m.x, 2000)
     team.pulled[x] = !!m.on
     tell(team, { t: 'pull', x, on: !!m.on })
   },

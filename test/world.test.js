@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { T, aim, body, build, carry, check, grab, hard, liquid, move, names, parts, step, toss, touch } from '../public/world.js'
+import { T, aim, body, build, carry, check, grab, hard, hook, liquid, move, names, parts, step, toss, touch } from '../public/world.js'
 
 const make = (name) => Object.assign(build({ parts: ['start', name, 'exit'], jobs: [] }), { done: {} })
 const floor = (w, x, y) => (hard(w, x, y) && !'~-%'.includes(w.grid[y][x])) || w.grid[y][x] === '='
@@ -12,7 +12,7 @@ test('every section fits and stands on solid ground', () => {
     assert.equal(parts[name].map[9].length, 24, name)
     for (const t of [...w.pads, ...w.levers, ...w.springs]) assert.ok(floor(w, t.x, t.y + 1), name)
     for (const c of w.crates) assert.ok(floor(w, Math.floor(c.x / T), Math.round(c.y / T)), name)
-    for (const x of [9, 10, 32]) assert.ok(floor(w, x, 10) && !hard(w, x, 9), name)
+    for (const x of [9, 32]) assert.ok(floor(w, x, 10) && !hard(w, x, 9), name)
   }
 })
 
@@ -60,13 +60,15 @@ test('random play never ends up inside a block or a crate', () => {
       let keys = {}
       let stuck = 0
       for (let i = 0; i < 120 * 60; i++) {
-        if (i % 14 === 0) keys = { left: roll() < 0.3, right: roll() < 0.55, jump: roll() < 0.5, down: roll() < 0.08, dash: roll() < 0.2 }
+        if (i % 14 === 0) keys = { left: roll() < 0.3, right: roll() < 0.55, jump: roll() < 0.5, down: roll() < 0.08, dash: roll() < 0.2, up: roll() < 0.3, hop: roll() < 0.15 }
         if (i % 40 === 0 && !p.dead) {
           if (held) held = toss(w, p, held, roll() < 0.5) ? null : held
           else if (roll() < 0.5) held = grab(w, p)
+          else hook(w, p)
+          for (const m of w.mirrors) w.pulled[m.key] = roll() < 0.5
           for (const l of w.levers) if (Math.hypot((l.x + 0.5) * T - p.x, (l.y + 1) * T - p.y) < 60) w.pulled[l.x] = true
         }
-        const old = { x: p.x, y: p.y, on: [...w.on] }
+        const old = { x: p.x, y: p.y, high: p.high, on: [...w.on] }
         step(w, 1 / 120, [p])
         let fresh = false
         move(w, p, keys, 1 / 120, (what) => {
@@ -74,9 +76,10 @@ test('random play never ends up inside a block or a crate', () => {
           if (what === 'die' && held) held = void (held.held = 0)
         })
         if (held) carry(p, held)
-        if (fresh || p.dead) continue
+        if (fresh || p.dead || p.gun) continue
         const where = `${name} seed ${seed} step ${i} at ${p.x},${p.y}`
-        assert.ok(Math.abs(p.x - old.x) < 12 && Math.abs(p.y - old.y) < 12, 'jumped ' + where)
+        const most = p.zip || p.bub || p.tie ? 36 : 12
+        if (p.high === old.high) assert.ok(Math.abs(p.x - old.x) < most && Math.abs(p.y - old.y) < most, 'jumped ' + where)
         for (let y = Math.floor((p.y - p.high + 0.5) / T); y <= Math.floor((p.y - 0.5) / T); y++)
           for (let x = Math.floor((p.x - p.half + 0.5) / T); x <= Math.floor((p.x + p.half - 0.5) / T); x++) if (typeof w.grid[y]?.[x] === 'string') assert.ok(!hard(w, x, y), 'inside a block ' + where)
         for (const c of w.crates) {

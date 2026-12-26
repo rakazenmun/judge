@@ -1,7 +1,7 @@
 import { aura, auraColor } from './aura.js'
 import { items, wear } from './loot.js'
 import { box, text } from './tasks.js'
-import { H, T, lit, sawAt, tallest } from './world.js'
+import { H, T, bubbleAt, facing, lit, sawAt, tallest } from './world.js'
 
 export const wide = 24 * T
 export const tall = H * T
@@ -195,7 +195,7 @@ function midLayer(at, scale) {
 }
 
 // Tiles
-const metal = '#i<>f'
+const metal = '#i<>f{}'
 function drawPart(w, part, at, scale) {
   const t = themes[at]
   const pad = 1
@@ -213,6 +213,12 @@ function drawPart(w, part, at, scale) {
         box(g, a, b + 5, T, 8, 3, t.base)
         shape(g, t.base, [a + 6, b + 13], [a + 14, b + 13], [a + 10, b + 21])
         shape(g, t.base, [a + 34, b + 13], [a + 42, b + 13], [a + 38, b + 21])
+        continue
+      }
+      if (c === 'h') {
+        box(g, a + 8, b, 5, T, 0, t.edge)
+        box(g, a + 35, b, 5, T, 0, t.edge)
+        for (let i = 0; i < 4; i++) box(g, a + 8, b + 3 + i * 12, 32, 4, 1, '#c9d3e8')
         continue
       }
       if (typeof c !== 'string' || !(metal + '!^').includes(c)) {
@@ -446,6 +452,17 @@ function solids(g, w, cam, now) {
           g.globalAlpha = 1
         }
       }
+      if (c === '{' || c === '}') {
+        const way = c === '}' ? 1 : -1
+        box(g, a, b, T + 0.5, 12, 0, '#3a0f33')
+        for (let i = 0; i < 2; i++) {
+          const k = (now / 160 + i) % 2
+          g.globalAlpha = 1 - Math.abs(k - 1) * 0.6
+          line(g, '#ff5fc8', 5, [a + 12 + i * 24 - 5 * way, b + 1], [a + 12 + i * 24 + 5 * way, b + 6], [a + 12 + i * 24 - 5 * way, b + 11])
+        }
+        g.globalAlpha = 1
+        lamp(g, '#ff5fc8', a + 24, b, 40, 0.3)
+      }
       if (c === '<' || c === '>') {
         const way = c === '>' ? 1 : -1
         box(g, a, b, T + 0.5, 16, 0, '#171a2b')
@@ -633,6 +650,151 @@ function field(g, [a, b], now) {
     lamp(g, '#c45cff', x, 5 * T, 60, 0.3)
   }
 }
+function moon(g, [a, b], now) {
+  const fade = g.createLinearGradient(0, T, 0, 10 * T)
+  fade.addColorStop(0, 'rgba(120, 200, 255, 0.2)')
+  fade.addColorStop(1, 'rgba(120, 200, 255, 0.05)')
+  g.fillStyle = fade
+  g.fillRect(a, T, b - a, 9 * T)
+  for (let i = 0; i < 26; i++) {
+    const x = a + noise(i * 3) * (b - a)
+    const y = T + ((noise(i) * 400 + now / (60 + noise(i * 7) * 70)) % 420)
+    g.globalAlpha = 0.35 + Math.sin(now / 500 + i) * 0.25
+    ball(g, '#d3f0ff', x + Math.sin(now / 900 + i) * 14, 10 * T - y + T, 1.5 + noise(i * 5) * 3)
+  }
+  g.globalAlpha = 1
+}
+function toys(g, w, cam, now, me) {
+  for (const z of w.zips) {
+    line(g, '#11162c', 6, z.a, z.b)
+    line(g, '#c9d3e8', 2.5, z.a, z.b)
+    for (const [x, y] of [z.a, z.b]) {
+      ball(g, '#3d486b', x, y, 9)
+      ball(g, '#ffd23f', x, y, 4)
+    }
+  }
+  for (const o of w.ropes) {
+    const on = me?.tie && !me.tie.hook && me.tie.x === o.x && me.tie.y === o.y
+    const sway = Math.sin(now / 700 + o.x) * 5
+    const end = [o.x + sway, o.y + o.long]
+    const dots = on ? [[o.x, o.y], [me.x, me.y - me.high + 6], [me.x - me.vx * 0.04, me.y - me.high + 6 + Math.max(0, o.long - me.tie.long)]] : [[o.x, o.y], [o.x + sway * 0.4, o.y + o.long * 0.5], end]
+    line(g, '#5a3a1a', 8, ...dots)
+    line(g, '#d9a05b', 4, ...dots)
+    ball(g, '#d9a05b', ...dots.at(-1), 7)
+    box(g, o.x - 12, o.y - 4, 24, 9, 3, '#3d486b')
+  }
+  for (const h of w.hooks) {
+    if (!nearby(cam, h.x)) continue
+    const near = me && Math.hypot(h.x - me.x, h.y - me.y + 46) < 280
+    lamp(g, '#5dff8f', h.x, h.y, near ? 54 : 30, near ? 0.7 : 0.35)
+    g.strokeStyle = near ? '#5dff8f' : '#8fb0a0'
+    g.lineWidth = 5
+    g.beginPath()
+    g.arc(h.x, h.y, 12 + (near ? Math.sin(now / 140) * 2 : 0), 0, 7)
+    g.stroke()
+    box(g, h.x - 3, h.y - 34, 6, 22, 1, '#3d486b')
+  }
+  if (me?.tie?.hook) {
+    line(g, '#5dff8f', 5, [me.tie.x, me.tie.y], [me.x, me.y - me.high + 6])
+    line(g, '#ffffff', 1.8, [me.tie.x, me.tie.y], [me.x, me.y - me.high + 6])
+  }
+  for (const c of w.cannons) {
+    if (!nearby(cam, c.x)) continue
+    const kick = Math.max(0, 1 - (w.time - c.hit) * 4) * 14
+    const load = me?.gun?.c === c ? Math.sin(now / 25) * 2 : 0
+    g.save()
+    g.translate(c.x + load, 10 * T - 26)
+    g.rotate(Math.atan2(c.vy, c.vx))
+    box(g, -26 - kick, -25, 74, 50, 14, '#3d486b')
+    box(g, 38 - kick, -29, 14, 58, 5, '#76839f')
+    box(g, -14 - kick, -25, 8, 50, 1, '#ff8b3d')
+    g.restore()
+    ball(g, '#2b3350', c.x, 10 * T - 14, 16)
+    ball(g, '#ffb02e', c.x, 10 * T - 14, 6)
+  }
+  for (const o of w.orbs) {
+    if (!nearby(cam, o.x)) continue
+    const k = Math.min(1, (w.time - o.hit) / 1.2)
+    const r = 15 * k + Math.sin(now / 200 + o.x) * 1.5
+    lamp(g, '#ffe14d', o.x, o.y, 52 * k + 8, 0.6 * k + 0.1)
+    g.globalAlpha = 0.3 + k * 0.7
+    ball(g, '#ffe14d', o.x, o.y, Math.max(3, r))
+    ball(g, '#fffbe0', o.x - 3, o.y - 3, Math.max(1, r * 0.5))
+    g.globalAlpha = 1
+    g.strokeStyle = '#ffe14d'
+    g.lineWidth = 2
+    g.beginPath()
+    g.arc(o.x, o.y, 23, now / 300, now / 300 + 4.4 * k)
+    g.stroke()
+  }
+  for (const b of w.bubbles)
+    for (const i of [0, 1]) {
+      const y = bubbleAt(w, b, i)
+      const r = 31 + Math.sin(now / 260 + i * 2) * 2
+      lamp(g, '#8feaff', b.x, y, 52, 0.3)
+      g.fillStyle = 'rgba(160, 235, 255, 0.2)'
+      g.strokeStyle = '#c8f6ff'
+      g.lineWidth = 2.5
+      g.beginPath()
+      g.ellipse(b.x, y, r, r - Math.sin(now / 260 + i * 2) * 3, 0, 0, 7)
+      g.fill()
+      g.stroke()
+      g.lineWidth = 4
+      g.beginPath()
+      g.arc(b.x, y, r - 8, 3.6, 4.5)
+      g.stroke()
+    }
+  for (const c of w.curtains) {
+    if (!nearby(cam, c.x)) continue
+    const color = c.small ? '#5cc8ff' : '#ff9d2e'
+    const glass = g.createLinearGradient(c.x - 13, 0, c.x + 13, 0)
+    glass.addColorStop(0, color + '00')
+    glass.addColorStop(0.5, color + '88')
+    glass.addColorStop(1, color + '00')
+    g.fillStyle = glass
+    g.fillRect(c.x - 13, T, 26, 9 * T)
+    for (let i = 0; i < 7; i++) {
+      const k = (now / 1200 + i / 7) % 1
+      const y = T + (c.small ? k : 1 - k) * 9 * T
+      const wide = c.small ? 12 * (1 - k) + 3 : 12 * k + 3
+      box(g, c.x - wide, y, wide * 2, 3, 1, '#ffffffaa')
+    }
+  }
+}
+function light(g, w, now) {
+  for (const [i, dots] of w.rays.entries()) {
+    const at = dots.map(([x, y]) => [(x + 0.5) * T, (y + 0.5) * T])
+    const l = w.lasers[i]
+    g.globalCompositeOperation = 'lighter'
+    line(g, 'rgba(60, 255, 150, 0.22)', 17 + Math.sin(now / 60) * 2, ...at)
+    line(g, 'rgba(90, 255, 170, 0.75)', 7, ...at)
+    line(g, '#ffffff', 2.4, ...at)
+    lamp(g, '#5dff9f', ...at.at(-1), 44, 0.8)
+    g.globalCompositeOperation = 'source-over'
+    box(g, l.x * T + 6, l.y * T + 9, 34, 30, 6, '#3d486b')
+    box(g, l.x * T + 34, l.y * T + 16, 10, 16, 2, '#5dff9f')
+  }
+  for (const m of w.mirrors) {
+    const [x, y] = [(m.x + 0.5) * T, (m.y + 0.5) * T]
+    m.turn = (m.turn ?? facing(w, m)) + (facing(w, m) - (m.turn ?? facing(w, m))) * 0.25
+    ball(g, '#22304f', x, y, 23)
+    g.save()
+    g.translate(x, y)
+    g.rotate(Math.PI / 4 - (m.turn * Math.PI) / 2)
+    box(g, -24, -4.5, 48, 9, 3, '#e8fbff')
+    box(g, -24, 1, 48, 4, 2, '#7fb6dc')
+    g.restore()
+    lamp(g, '#c8f6ff', x, y, 40, 0.3)
+  }
+  for (const e of w.eyes) {
+    const [x, y] = [(e.x + 0.5) * T, (e.y + 0.5) * T]
+    const on = w.time - (e.lit ?? -9) < 0.1
+    ball(g, '#11162c', x, y, 20)
+    ball(g, on ? '#5dff9f' : '#5a2030', x, y, 13)
+    ball(g, on ? '#ffffff' : '#ff4d5e', x, y, 5)
+    lamp(g, on ? '#5dff9f' : '#ff4d5e', x, y, on ? 90 : 36, 0.6)
+  }
+}
 function guide(g, m, now) {
   const { path, x, y, fast, size } = m
   const color = fast ? '#ffd23f' : '#5dff8f'
@@ -774,8 +936,9 @@ export function person(g, p, now) {
       line(g, i % 3 ? main : bright, 10 - i * 0.9, p.tail[i - 1], p.tail[i])
     }
   g.save()
-  g.translate(x, p.up ? y - tallest : y)
-  g.scale(face * (1 + tall) * 0.84, (1 - tall) * (p.up ? -0.84 : 0.84))
+  g.translate(x, p.up ? y - (p.high || tallest) : y)
+  const big = p.small ? 0.42 : 0.84
+  g.scale(face * (1 + tall) * big * (p.low ? 1.15 : 1), (1 - tall) * (p.up ? -big : big) * (p.low ? 0.6 : 1))
   g.rotate(p.dash > 0 ? 0.4 : p.mood ? Math.sin(now / 110) * 0.16 : p.moving ? 0.1 : 0)
   if (p.mood) g.translate(0, -Math.abs(Math.sin(now / 130)) * 7)
   const hop = Math.abs(run) * 2.5
@@ -793,7 +956,7 @@ export function person(g, p, now) {
   box(g, -11, -18 - hop, 23, 4, 1, main)
   ball(g, main, 4, -26 - hop, 3.4)
   ball(g, '#fff', 4, -26 - hop, 1.6)
-  if (p.holding) {
+  if (p.holding || p.hang) {
     line(g, '#dfe6ff', 6, [-6, -30 - hop], [-13, -50])
     line(g, '#dfe6ff', 6, [8, -30 - hop], [14, -50])
   } else line(g, '#dfe6ff', 6, [0, -29 - hop], fly ? [11, -36] : [2 - run * 11, -17 - hop])
@@ -913,7 +1076,10 @@ export function paint(g, w, o) {
   g.globalCompositeOperation = 'source-over'
   pools(g, w, cam, now)
   for (const f of w.flips) if (f[1] > cam && f[0] < cam + wide) field(g, f, now)
+  for (const f of w.lows) if (f[1] > cam && f[0] < cam + wide) moon(g, f, now)
   solids(g, w, cam, now)
+  toys(g, w, cam, now, o.me)
+  light(g, w, now)
   for (const o of w.portals) if (nearby(cam, o.wall)) hole(g, o, now)
   for (const m of w.tips) {
     if (!nearby(cam, m.x)) continue

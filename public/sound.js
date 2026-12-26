@@ -107,6 +107,14 @@ const effects = {
   },
   unlock: () => (tone(70, 40, 1, { gain: 0.6 }), tune([392, 523, 659, 784, 1047, 1568], 0.09, { type: 'triangle', gain: 0.2, long: 0.6 })),
   win: () => tune([523, 523, 659, 784, 659, 784, 1047], 0.12, { type: 'square', gain: 0.09, long: 0.3 }),
+  orb: () => tune([587, 880, 1175], 0.045, { type: 'triangle', gain: 0.18, long: 0.2 }),
+  boom: () => (tone(150, 38, 0.4, { gain: 0.8 }), noise(1400, 120, 0.4, { gain: 0.5 })),
+  catch: () => tone(520, 700, 0.07, { type: 'square', gain: 0.08 }),
+  bubble: () => tone(420, 1250, 0.09, { gain: 0.25 }),
+  slide: () => noise(2600, 700, 0.35, { gain: 0.25 }),
+  boost: () => tone(240, 980, 0.22, { type: 'sawtooth', gain: 0.1 }),
+  size: () => tune([880, 660, 440], 0.05, { type: 'triangle', gain: 0.16, long: 0.12 }),
+  mirror: () => tune([1319, 1760], 0.05, { gain: 0.12, long: 0.16 }),
   emote: () => tune([660, 880], 0.07, { gain: 0.15, long: 0.12 }),
 }
 export function sound(name, x) {

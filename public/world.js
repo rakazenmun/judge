@@ -1,311 +1,10 @@
+import { parts } from './sections.js'
+
+export { parts }
 export const T = 48
 export const H = 12
 export const tallest = 52
 
-// Sections
-export const parts = {
-  pools: {
-    map: ['', '', '', '...........o', '..........===', '.....o..........o', '....===........===', '', '............o', '###~~~##---###~~~##---##'],
-  },
-  weight: {
-    map: [
-      '....................#...',
-      '....................#...',
-      '....................#...',
-      '....................#...',
-      '..C.................#...',
-      '.====...o...........#...',
-      '.......==...........#...',
-      '.....==.............U...',
-      '.........o..1.......U...',
-      '########%%%###%%%#######',
-    ],
-  },
-  climb: {
-    map: [
-      '...................#....',
-      '...................#....',
-      '..........u........#....',
-      '.........===...o...#....',
-      '...................#....',
-      '.....===......===..#....',
-      '...................#....',
-      '..===......===.....U....',
-      '...................U....',
-      '######%%%%%%%%%#########',
-    ],
-  },
-  ferry: {
-    map: ['', '', '', '', '..............o', '', '.......o', '', '', '#####%%%%%%%%%%%%%%#####'],
-    lifts: [
-      { x: 5, y: 9, w: 3, dx: 4, dy: 0, t: 4 },
-      { x: 13, y: 8, w: 3, dx: 3, dy: -1, t: 5 },
-    ],
-  },
-  bounce: {
-    map: [
-      '',
-      '.......o........o',
-      '',
-      '',
-      '..........##......##....',
-      '..........##......##....',
-      '..........##......##....',
-      '..........##......##....',
-      '.......s..##....s.##....',
-      '####~~####%%##--########',
-    ],
-  },
-  beams: {
-    map: [
-      '..####################..',
-      '..####################..',
-      '..####################..',
-      '..###!###^###!###^####..',
-      '',
-      '',
-      '',
-      '',
-      '.......o...o...o........',
-      '######~~##--##~~########',
-    ],
-  },
-  updraft: {
-    map: [
-      '',
-      '.......oo',
-      '',
-      '...........##...o.......',
-      '...........##...........',
-      '...........##...........',
-      '...........##...........',
-      '...........##...........',
-      '...........##...........',
-      '#######ff####%%%ff%%%###',
-    ],
-  },
-  split: {
-    map: ['', '', '', '', '........o..o', '.....#---------#........', '.....###########........', '..==..............==....', '........o..o............', '######~~~~~~~~~#########'],
-  },
-  bridge: {
-    map: ['', '', '', '', '..C', '.====.......o....o......', '', '.....==.................', '........1...............', '#########XXXXXXXXXX#####', '#########%%%%%%%%%%#####'],
-  },
-  belts: {
-    map: ['', '', '', '', '', '.........o......o', '', '', '', '####<<<<<<<<##>>>>>%%###'],
-    saws: [{ x: 6, y: 9.3, dx: 5, dy: 0, t: 3 }],
-  },
-  ice: {
-    map: ['', '', '', '', '', '..........o......o', '', '.......................', '', '###iiiiii%%iiiii%%%iiii#'],
-  },
-  keys: {
-    map: [
-      '...........#........#...',
-      '...........#........#...',
-      '...........#........#...',
-      '.......o...#........#...',
-      '..u........#......v.#...',
-      '.===..==...#.....===#...',
-      '...........#........#...',
-      '....==.....U..==....V...',
-      '...........U........V...',
-      '######%%%####~~##--#####',
-    ],
-  },
-  boost: {
-    map: ['', '', '', '.............o', '', '', '............###.........', '............###.........', '....C...o...###...o.....', '######%%########~~~#####'],
-  },
-  elevator: {
-    map: [
-      '',
-      '........o...............',
-      '',
-      '............###.........',
-      '............###.........',
-      '............###.........',
-      '............###..==.....',
-      '............###.........',
-      '.....u......###.........',
-      '###############%%%%#####',
-    ],
-    lifts: [{ x: 8, y: 9.75, w: 3, dx: 0, dy: -6, t: 3.4, on: 1 }],
-  },
-  shaft: {
-    map: ['', '..........o', '', '........=====...........', '', '...====.......====......', '', '.===.............====...', '', '#####%%%%%%%%%%%%%######'],
-    saws: [{ x: 8.5, y: 3.6, dx: 4, dy: 0, t: 2.6 }],
-  },
-  saws: {
-    map: ['', '', '', '', '.......o....o', '', '......==...==...........', '', '...............o........', '#########~~~#########--#'],
-    saws: [
-      { x: 5.5, y: 9.2, dx: 0, dy: -5, t: 2.2 },
-      { x: 10.5, y: 4.5, dx: 0, dy: 4.7, t: 2.4 },
-      { x: 16.5, y: 9.2, dx: 0, dy: -4, t: 1.9 },
-    ],
-  },
-  tower: {
-    map: [
-      '',
-      '........o...............',
-      '..............##........',
-      '......=====...##........',
-      '..............##........',
-      '..===.........##...o....',
-      '..............##........',
-      '......===.....##........',
-      '..............##........',
-      '######~~~---############',
-    ],
-  },
-  pads: {
-    map: ['', '', '.......o.....o', '', '', '', '', '', '.......s.....s..........', '#####%%##%%%%##%%%%%####'],
-  },
-  relay: {
-    map: [
-      '',
-      '.........u..............',
-      '........===.............',
-      '',
-      '...............o........',
-      '',
-      '',
-      '',
-      '',
-      '####ff####XXXXXXXXXX####',
-      '##########%%%%%%%%%%####',
-    ],
-  },
-  tram: {
-    map: ['########################', '########################', '#########!####^#########', '', '', '', '...........oo', '', '', '#####%%%%%%%%%%%%%%#####'],
-    lifts: [{ x: 5, y: 9, w: 3, dx: 11, dy: 0, t: 7 }],
-  },
-  wind: {
-    map: ['', '', '......o.....o.....o', '', '', '', '', '', '', '#####%ff%%%%ff%%%%ff%###'],
-  },
-  press: {
-    map: ['', '..####################..', '..####################..', '..####!######^#####!##..', '', '', '', '', '........o......o........', '###>>>>>>><<<<<<>>>>>###'],
-  },
-  haul: {
-    map: [
-      '.......#...........#....',
-      '.......#...........#....',
-      '.......#...........#....',
-      '.......#...........#....',
-      '...u...#...........#....',
-      '..===..#...o.......#....',
-      '.......#...==......#....',
-      '....==.U...........V....',
-      '.......U.C......2..V....',
-      '###########%%%%#########',
-    ],
-  },
-  frost: {
-    map: ['', '', '', '', '', '........o......o........', '', '.......##......##.......', '......###......###......', '##iiiiiiii%%%iiiiii--iii'],
-    saws: [{ x: 11.5, y: 6, dx: 0, dy: 3.4, t: 2.4 }],
-  },
-  steps: {
-    map: ['', '', '', '', '..........oo', '..........##............', '.......##.##.##.........', '....##.##.##.##.##......', '....##.##.##.##.##......', '######~##-##~##-########'],
-  },
-  chimney: {
-    tip: 'Jump off walls',
-    map: [
-      '.........##.............',
-      '.........##.............',
-      '.........##..o..........',
-      '.........##...##........',
-      '.........##...##........',
-      '.........##...##........',
-      '.........##...##........',
-      '..............##........',
-      '..............##..o.....',
-      '##################%%%###',
-    ],
-  },
-  gap: {
-    tip: 'Dash with Shift',
-    map: ['', '', '', '', '', '...........o', '', '', '', '########%%%%%%%#########'],
-  },
-  climber: {
-    tip: 'Jump off walls',
-    map: [
-      '..............##........',
-      '..............##........',
-      '..............##........',
-      '..........##.o##........',
-      '..........##............',
-      '..........##............',
-      '..........####....==....',
-      '..........####..........',
-      '..........####..........',
-      '######~~######--##%%%###',
-    ],
-  },
-  warp: {
-    map: [
-      '..........##............',
-      '..........##............',
-      '..........##............',
-      '..........##...o........',
-      '..........##............',
-      '..........##............',
-      '..........##............',
-      '..........##............',
-      '..........##............',
-      '#####~~#####%%%#########',
-    ],
-    portals: [[9, 9, -1, 12, 4, 1]],
-  },
-  send: {
-    map: [
-      '.........##.........#...',
-      '.........##.........#...',
-      '.........##.........#...',
-      '.........##.........#...',
-      '.........##.....o...#...',
-      '.........##..1......#...',
-      '.........########...#...',
-      '.........##.........U...',
-      '....C....##.........U...',
-      '############%%%%########',
-    ],
-    portals: [[8, 9, -1, 11, 6, 1]],
-  },
-  hoops: {
-    map: [
-      '........##......##......',
-      '........##......##......',
-      '........##......##......',
-      '........##...o..##......',
-      '........##......##......',
-      '........##......##......',
-      '........##....====......',
-      '........##......##......',
-      '........##......##......',
-      '###--####%%%%%%%%####~~#',
-    ],
-    portals: [
-      [7, 9, -1, 10, 3, 1],
-      [15, 6, -1, 18, 5, 1],
-    ],
-  },
-  flip: {
-    tip: 'Gravity flips here',
-    map: ['########%%######%%######', '', '', '.....o......o.....o', '', '', '', '', '', '#####%%%%%%%%%%%%%%%####'],
-    flips: [[4, 20]],
-  },
-  hang: {
-    tip: 'Gravity flips here',
-    map: ['########################', '........##.....###......', '........##.....###......', '............o...........', '', '', '', '', '', '########%%%%%%%%%#######'],
-    flips: [[3, 20]],
-    saws: [{ x: 12.5, y: 2.6, dx: 0, dy: 4, t: 2.4 }],
-  },
-  swap: {
-    tip: 'Gravity flips here',
-    map: ['###########%%%##########', '', '', '........o.....o', '', '', '', '', '', '#####%%%%%%###%%%%%%####'],
-    flips: [
-      [4, 10.4],
-      [14, 19.6],
-    ],
-  },
-}
 const plain = (wide) => ({ map: Array(9).fill('.'.repeat(wide)).concat('#'.repeat(wide)) })
 const extra = {
   start: () => plain(9),
@@ -332,6 +31,18 @@ export function build(room) {
     saws: [],
     portals: [],
     flips: [],
+    lows: [],
+    hooks: [],
+    ropes: [],
+    zips: [],
+    cannons: [],
+    orbs: [],
+    bubbles: [],
+    lasers: [],
+    mirrors: [],
+    eyes: [],
+    curtains: [],
+    rays: [],
     tips: [],
     jobs: room.jobs,
     on: [],
@@ -379,6 +90,17 @@ export function build(room) {
         w.portals.push({ face: f, to, wall: (left + a + (f < 0 ? 1 : 0)) * T, low: (b + 1) * T, pair: (i / 2) % 3 })
     }
     for (const [a, b] of part.flips || []) w.flips.push([(left + a) * T, (left + b) * T])
+    for (const [a, b] of part.lows || []) w.lows.push([(left + a) * T, (left + b) * T])
+    for (const [x, y] of part.hooks || []) w.hooks.push({ x: (left + x) * T, y: y * T })
+    for (const [x, y, long] of part.ropes || []) w.ropes.push({ x: (left + x + 0.5) * T, y: y * T, long: long * T })
+    for (const [a, b, c, d] of part.zips || []) w.zips.push({ a: [(left + a) * T, b * T], b: [(left + c) * T, d * T] })
+    for (const [x, y, vx, vy] of part.cannons || []) w.cannons.push({ x: (left + x) * T, y: y * T, vx, vy, hit: -9 })
+    for (const [x, y] of part.orbs || []) w.orbs.push({ x: (left + x) * T, y: y * T, hit: -9 })
+    for (const [x, low, high] of part.bubbles || []) w.bubbles.push({ x: (left + x) * T, low: low * T, high: high * T })
+    for (const [x, y, dx, dy] of part.lasers || []) w.lasers.push({ x: left + x, y, dx, dy })
+    for (const [x, y] of part.mirrors || []) w.mirrors.push({ x: left + x, y, key: 1000 + w.mirrors.length })
+    for (const [x, y, wire] of part.eyes || []) w.eyes.push({ x: left + x, y, wire: n * 3 + wire - 1 })
+    for (const [x, small] of part.curtains || []) w.curtains.push({ x: (left + x) * T, small: !!small })
     if (part.tip) w.tips.push({ x: (left + 1.5) * T, text: part.tip })
     left += wide
   })
@@ -402,7 +124,7 @@ export function hard(w, x, y) {
   if (c.c === 'U') return !w.on[c.wire]
   if (c.c === 'X') return !!w.on[c.wire]
   if (c.c === 'D') return !w.open[c.wire]
-  return '#i<>!^f'.includes(c)
+  return '#i<>!^f{}'.includes(c)
 }
 const cell = (v) => Math.floor(v / T)
 export const wave = (w, s) => (1 - Math.cos((w.time / s.t) * Math.PI * 2)) / 2
@@ -453,7 +175,7 @@ function shiftY(w, b, dy, thin) {
     for (const x of [left, right, cell(b.x)]) {
       const c = w.grid[y]?.[x]
       if (hard(w, x, y)) hit = c?.c || c || '#'
-      else if (way > 0 && c === '=' && !thin) hit ||= c
+      else if (way > 0 && !thin && (c === '=' || (c === 'h' && w.grid[y - 1][x] !== 'h'))) hit ||= '='
     }
     if (!hit) continue
     to = (way > 0 ? y : y + 1) * T
@@ -474,6 +196,7 @@ function shiftY(w, b, dy, thin) {
   b.y = way > 0 ? to : to + b.high
   return hit
 }
+const heavy = (w, x) => (w.lows.some(([a, b]) => x > a && x < b) ? 0.36 : 1)
 const upside = (w, x) => w.flips.some(([a, b]) => x > a && x < b)
 function warp(w, b, dx) {
   if (!dx || b.warp > w.time) return
@@ -498,6 +221,32 @@ function ride(w, b, thin) {
   if (l.my) shiftY(w, b, l.my)
 }
 
+// Light
+export const facing = (w, m) => (w.pulled[m.key] ? 1 : 0)
+function shine(w) {
+  w.rays = w.lasers.map((l) => {
+    let { x, y, dx, dy } = l
+    const dots = [[x, y]]
+    for (let i = 0; i < 60; i++) {
+      x += dx
+      y += dy
+      const eye = w.eyes.find((e) => e.x === x && e.y === y)
+      if (eye) {
+        w.on[eye.wire] = true
+        eye.lit = w.time
+        break
+      }
+      if (hard(w, x, y) || w.crates.some((c) => cell(c.x) === x && cell(c.y - 20) === y)) break
+      const m = w.mirrors.find((m) => m.x === x && m.y === y)
+      if (!m) continue
+      dots.push([x, y])
+      ;[dx, dy] = facing(w, m) ? [-dy, -dx] : [dy, dx]
+    }
+    dots.push([x, y])
+    return dots
+  })
+}
+
 // Step
 export function step(w, dt, bodies) {
   w.time += dt
@@ -517,6 +266,7 @@ export function step(w, dt, bodies) {
   w.on = []
   for (const p of w.pads) w.on[p.wire] ||= p.down > 0
   for (const l of w.levers) w.on[l.wire] ||= !!w.pulled[l.x]
+  if (w.lasers.length) shine(w)
   w.open = w.locks.map((id) => w.jobs.every((j) => j.hall !== id || w.done[j.task] !== undefined))
 }
 export function reset(c) {
@@ -526,7 +276,7 @@ function fall(w, c, dt) {
   const dir = upside(w, c.x) ? -1 : 1
   const wet = liquid(w, cell(c.x), cell(dir > 0 ? c.y - 12 : c.y - c.high + 12))
   ride(w, c)
-  c.vy += 1900 * dir * dt
+  c.vy += 1900 * heavy(w, c.x) * dir * dt
   if (c.vy * dir > (wet ? 130 : 900)) c.vy = (wet ? 130 : 900) * dir
   const dx = c.vx * dt
   if (shiftX(w, c, dx) && !warp(w, c, dx)) c.vx *= -0.25
@@ -539,13 +289,143 @@ function fall(w, c, dt) {
   if (c.y > H * T + 60) reset(c)
 }
 
+// Holds
+const loose = { tie: null, zip: null, bub: null, gun: null, climb: false, low: false, small: false, fast: false, skid: 0, free: 0 }
+const hand = (p) => p.y - p.high + 6
+export function fit(w, p, half, high) {
+  if (p.half === half && p.high === high) return true
+  const next = { ...p, half, high, y: p.up ? p.y - p.high + high : p.y }
+  if (!free(w, next)) {
+    const side = [-6, 6].find((d) => free(w, { ...next, x: p.x + d }))
+    if (side === undefined) return
+    next.x += side
+  }
+  Object.assign(p, { half, high, x: next.x, y: next.y })
+  return true
+}
+export function hook(w, p) {
+  if (p.box || p.up) return
+  const h = w.hooks.filter((h) => Math.hypot(h.x - p.x, h.y - hand(p)) < 280 && h.y < hand(p)).sort((a, b) => Math.abs(a.x - p.x - p.face * 90) - Math.abs(b.x - p.x - p.face * 90))[0]
+  if (!h) return
+  p.tie = { x: h.x, y: h.y, long: Math.hypot(h.x - p.x, h.y - hand(p)), hook: true }
+  p.ground = p.dash = false
+  p.on = null
+  return true
+}
+function letGo(w, p, vy) {
+  Object.assign(p, { tie: null, zip: null, bub: null, climb: false, free: w.time + 0.3, dashes: 1, rise: false, air: 9, want: 9, cling: 9 })
+  if (vy !== undefined) p.vy = vy
+}
+function reach(w, p) {
+  if (p.box || p.up || p.ground || w.time < p.free) return
+  const y = hand(p)
+  for (const o of w.ropes)
+    if (Math.abs(o.x - p.x) < 16 && y > o.y + 20 && y < o.y + o.long) return (p.tie = { x: o.x, y: o.y, long: y - o.y, most: o.long })
+  for (const z of w.zips) {
+    const k = (p.x - z.a[0]) / (z.b[0] - z.a[0])
+    if (k > 0 && k < 1 && p.vy > -200 && Math.abs(z.a[1] + (z.b[1] - z.a[1]) * k - y) < 16) return (p.zip = { z, k, pace: Math.max(220, p.vx) })
+  }
+  for (const b of w.bubbles)
+    for (const i of [0, 1]) if (Math.abs(b.x - p.x) < 32 && Math.abs(bubbleAt(w, b, i) - p.y + 24) < 34) return (p.bub = { b, i })
+}
+export function bubbleAt(w, b, i) {
+  const span = b.low - b.high
+  return b.low - ((w.time * 105 + (i * span) / 2) % span)
+}
+function hold(w, p, keys, dt, tap, say) {
+  const dx = !!keys.right - !!keys.left
+  if (dx) p.face = dx
+  if (p.gun) {
+    const { c } = p.gun
+    p.gun.t -= dt
+    p.x = c.x
+    p.y = c.y
+    if (p.gun.t > 0) return true
+    Object.assign(p, { gun: null, vx: c.vx, vy: c.vy, face: Math.sign(c.vx) || p.face, lock: 0.95, fast: true, free: w.time + 0.5, air: 9, ground: false, dashes: 1 })
+    c.hit = w.time
+    say('boom')
+    return true
+  }
+  if (p.tie) {
+    const o = p.tie
+    if (tap.hop || (o.hook && tap.jump) || tap.dash) {
+      p.vx *= 1.1
+      p.lock = 0.3
+      p.fast = true
+      letGo(w, p, Math.min(p.vy, 0) - 400)
+      say('jump')
+      return true
+    }
+    if (o.most) o.long = Math.max(30, Math.min(o.most, o.long + (!!keys.down - !!keys.up) * 170 * dt))
+    p.vx = (p.vx + dx * 620 * dt) * (1 - dt * 0.25)
+    p.vy += 1900 * dt
+    let [x, y] = [p.x + p.vx * dt, hand(p) + p.vy * dt]
+    const far = Math.hypot(x - o.x, y - o.y)
+    if (far > o.long) {
+      x = o.x + ((x - o.x) * o.long) / far
+      y = o.y + ((y - o.y) * o.long) / far
+    }
+    const [sx, sy] = [x - p.x, y - hand(p)]
+    p.vx = Math.max(-640, Math.min(640, sx / dt))
+    p.vy = Math.max(-640, Math.min(640, sy / dt))
+    if (shiftX(w, p, p.vx * dt)) p.vx *= -0.4
+    if (shiftY(w, p, p.vy * dt, true)) p.vy = 0
+    return true
+  }
+  if (p.zip) {
+    const { z } = p.zip
+    const [a, b] = [z.b[0] - z.a[0], z.b[1] - z.a[1]]
+    const long = Math.hypot(a, b)
+    p.zip.pace = Math.min(580, p.zip.pace + 900 * (Math.abs(b) / long + 0.15) * dt)
+    p.zip.k += (p.zip.pace * dt) / long
+    p.vx = (p.zip.pace * a) / long
+    p.vy = (p.zip.pace * b) / long
+    const stop = shiftX(w, p, z.a[0] + a * p.zip.k - p.x) || shiftY(w, p, z.a[1] + b * p.zip.k - hand(p), true)
+    if (tap.jump || p.zip.k >= 1 || stop) {
+      p.lock = 0.2
+      p.fast = true
+      letGo(w, p, tap.jump ? -560 : 0)
+      if (tap.jump) say('jump')
+    }
+    return true
+  }
+  if (p.bub) {
+    const y = bubbleAt(w, p.bub.b, p.bub.i)
+    const pop = tap.jump || Math.abs(y + 24 - p.y) > 50
+    if (!pop) {
+      shiftX(w, p, (p.bub.b.x - p.x) * Math.min(1, dt * 10))
+      p.vx = 0
+      p.vy = 0
+      if (!shiftY(w, p, y + 24 - p.y, true)) return true
+    }
+    letGo(w, p, pop && tap.jump ? -640 : -460)
+    say('bubble')
+    return true
+  }
+  const over = (y) => w.grid[cell(y)]?.[cell(p.x)] === 'h'
+  const on = over(p.y - 14) || over(p.y - p.high / 2)
+  if (!p.climb && on && !p.box && !p.up && w.time > p.free && (keys.up || (keys.down && over(p.y + 2)))) p.climb = true
+  if (!p.climb) return
+  if (tap.hop || !on) {
+    letGo(w, p, tap.hop ? -620 : keys.up ? -330 : 0)
+    return true
+  }
+  p.want = 9
+  p.vx = dx * 130
+  p.vy = (!!keys.down - !!keys.up) * 210
+  shiftX(w, p, p.vx * dt)
+  if (shiftY(w, p, p.vy * dt, true) && keys.down) letGo(w, p, 0)
+  p.step += Math.abs(p.vy) * dt * 0.04
+  return true
+}
+
 // Player
 export function body(w, x, y, hot) {
-  return { x, y, vx: 0, vy: 0, half: 13, high: tallest, face: 1, step: 0, air: 0, want: 9, hot, part: 0, dead: 0, safe: 0.5, dash: 0, wait: 0, lock: 0, dashes: 1, cling: 9 }
+  return { x, y, vx: 0, vy: 0, half: 13, high: tallest, face: 1, step: 0, air: 0, want: 9, hot, part: 0, dead: 0, safe: 0.5, dash: 0, wait: 0, lock: 0, dashes: 1, cling: 9, ...loose }
 }
 export function check(w, p) {
   const at = w.parts[p.part]
-  Object.assign(p, { x: (at.x + 1) * T, y: 10 * T, vx: 0, vy: 0, dead: 0, safe: 0.8, ground: true, on: '#', wet: false, half: 13, high: tallest, box: null, up: false, dash: 0, lock: 0, dashes: 1, cling: 9, by: null })
+  Object.assign(p, { x: (at.x + 1) * T, y: 10 * T, vx: 0, vy: 0, dead: 0, safe: 0.8, ground: true, on: '#', wet: false, half: 13, high: tallest, box: null, up: false, dash: 0, lock: 0, dashes: 1, cling: 9, by: null, ...loose })
 }
 export function move(w, p, keys, dt, say = () => {}) {
   if (p.dead) {
@@ -566,15 +446,51 @@ export function move(w, p, keys, dt, say = () => {}) {
     say('flip')
   }
   const dir = up ? -1 : 1
+  const tap = { jump: keys.jump && !p.was, hop: keys.hop && !p.hopped, dash: keys.dash && !p.had }
+  p.hopped = keys.hop
+  for (const c of w.curtains) {
+    if (!p.box && (p.x - c.x) * ((p.last ?? p.x) - c.x) < 0 && p.small !== c.small) {
+      p.small = c.small
+      say('size')
+    }
+  }
+  p.last = p.x
+  if (!p.tie && !p.zip && !p.bub && !p.gun) {
+    reach(w, p)
+    const c = !p.box && !p.small && w.time > p.free && w.cannons.find((c) => Math.abs(c.x - p.x) < 24 && Math.abs(c.y - p.y) < 40)
+    if (c) p.gun = { c, t: 0.45 }
+    if (p.tie || p.zip || p.bub || p.gun) {
+      p.ground = p.dash = false
+      say('catch')
+    }
+  }
+  if (hold(w, p, keys, dt, tap, say)) {
+    p.was = keys.jump
+    p.had = keys.dash
+    p.ground = p.moving = p.slide = p.wet = false
+    p.on = null
+    p.dash = 0
+    return after(w, p, say)
+  }
+  const sink = keys.down && p.ground && !p.box && !p.small && p.on !== '=' && !p.on?.w
+  if (sink && !p.low && Math.abs(p.vx) > 180) {
+    p.vx = Math.sign(p.vx) * Math.max(470, Math.abs(p.vx))
+    p.skid = 0.6
+    say('slide')
+  }
+  p.skid -= dt
+  if (p.box) p.low = false
+  else if (p.small) p.low = !fit(w, p, 7, 26)
+  else p.low = sink ? !!fit(w, p, 13, 30) : !fit(w, p, 13, tallest)
   const dx = !!keys.right - !!keys.left
   if (dx && p.lock <= 0) p.face = dx
   ride(w, p, keys.down)
   const slick = p.ground && p.on === 'i'
   const belt = p.ground ? (p.on === '<' ? -140 : p.on === '>' ? 140 : 0) : 0
-  const pull = (slick ? 420 : p.ground ? 3200 : 2100) * (p.lock > 0 ? 0.12 : 1) * dt
-  const goal = dx * (p.wet ? 215 : 290)
+  const pull = (slick ? 420 : p.ground ? 3200 : 2100) * (p.lock > 0 || p.skid > 0 ? 0.12 : 1) * dt
+  const goal = dx * (p.wet ? 215 : p.low && !p.small ? 130 : 290)
   p.vx += Math.max(-pull, Math.min(pull, goal - p.vx))
-  p.want = keys.jump && !p.was ? 0 : p.want + dt
+  p.want = tap.jump ? 0 : p.want + dt
   p.was = keys.jump
   p.air = p.ground || p.wet ? 0 : p.air + dt
   const near = (way) => hard(w, cell(p.x + way * (p.half + 3)), cell(p.y - p.high / 2)) && hard(w, cell(p.x + way * (p.half + 3)), cell(p.y - p.high / 2 + dir * 14))
@@ -582,8 +498,18 @@ export function move(w, p, keys, dt, say = () => {}) {
   p.cling = wall ? 0 : p.cling + dt
   if (wall) p.side = wall
   if (p.ground || p.wet || wall) p.dashes = 1
-  if (p.want < 0.11 && p.air < 0.09) {
-    p.vy = -715 * dir
+  const orb = p.want < 0.11 && p.air >= 0.09 && w.orbs.find((o) => w.time > o.hit + 1.2 && Math.hypot(o.x - p.x, o.y - p.y + p.high / 2) < 50)
+  const stuck = p.low && !p.small && !free(w, { ...p, high: tallest })
+  if (orb) {
+    p.vy = -700 * dir
+    p.want = 9
+    p.rise = true
+    p.dash = 0
+    p.dashes = 1
+    orb.hit = w.time
+    say('orb', orb)
+  } else if (p.want < 0.11 && p.air < 0.09 && !stuck) {
+    p.vy = (p.small ? -560 : -715) * dir
     p.air = p.want = 9
     p.ground = false
     p.rise = true
@@ -612,14 +538,14 @@ export function move(w, p, keys, dt, say = () => {}) {
   if (p.vy * dir >= 0) p.rise = false
   const fan = !up && w.fans.find((f) => Math.abs(p.x - (f.x + 0.5) * T) < 30 && p.y > f.top * T + 30 && p.y <= f.y * T + 2)
   if (fan) p.vy = Math.max(-430, p.vy - 3300 * dt)
-  p.vy += 1900 * dir * dt
+  p.vy += 1900 * heavy(w, p.x) * dir * dt
   p.slide = !!wall && wall === dx && p.vy * dir > 0
   const most = p.wet ? 170 : p.slide ? 150 : 860
   if (p.vy * dir > most) p.vy = most * dir
   if (p.dash > 0) {
     p.vx = p.face * 680
     p.vy = dir
-  } else if (Math.abs(p.vx) > 340 && p.lock <= 0) p.vx = Math.sign(p.vx) * 340
+  } else if (Math.abs(p.vx) > 340 && p.lock <= 0 && p.skid <= 0 && !p.fast) p.vx = Math.sign(p.vx) * 340
 
   const go = (p.vx + belt) * dt
   const at = p.x
@@ -648,6 +574,13 @@ export function move(w, p, keys, dt, say = () => {}) {
     const row = up ? cell(p.y - p.high - 1) : cell(p.y + 1)
     const under = w.grid[row]?.[cell(p.x)]
     if (typeof hit === 'string' && hard(w, cell(p.x), row)) p.on = under?.c || under || '#'
+    p.fast = p.on === '{' || p.on === '}'
+    if (p.fast) {
+      const way = p.on === '}' ? 1 : -1
+      if (p.vx * way < 600) say('boost')
+      p.vx = way * 640
+      p.lock = 0.3
+    }
     if (!was && speed > 200) say('land', speed)
     const now = w.parts.findIndex((a) => p.x < (a.x + a.w) * T)
     if (now > p.part) {
@@ -657,10 +590,19 @@ export function move(w, p, keys, dt, say = () => {}) {
   }
   const over = w.crates.find((c) => !c.held && c !== p.box && c.on && touch(p, c))
   if (over) {
-    const way = p.x < over.x ? -1 : 1
-    const far = 260 * dt
-    if (shiftX(w, p, way * far)) shiftX(w, p, -way * far * 2)
+    const near = p.x < over.x ? -1 : 1
+    const way = [near, -near].find((k) => free(w, { ...p, x: over.x + k * (p.half + over.half + 0.1) }))
+    if (way) {
+      p.vx = way * 120
+      shiftX(w, p, way * 330 * dt)
+    } else shiftY(w, p, -260 * dt)
   }
+  p.moving = !!dx && p.ground
+  if (p.ground) p.step += Math.abs(p.vx) * dt * 0.04
+  after(w, p, say, speed)
+}
+function after(w, p, say, speed = 0) {
+  const { up } = p
   const pool = liquid(w, cell(p.x), cell(up ? p.y - p.high + 14 : p.y - 14))
   if (pool && !p.wet) say('splash', pool)
   p.wet = !!pool
@@ -675,15 +617,13 @@ export function move(w, p, keys, dt, say = () => {}) {
     s.hit = w.time
     say('spring')
   }
-  p.moving = !!dx && p.ground
-  if (p.ground) p.step += Math.abs(p.vx) * dt * 0.04
   if (p.y > H * T + 80 || p.y < -80) return die(w, p, say)
   if (p.safe > 0) return
   for (const b of w.beams)
     if (lit(w, b) < 1.3 && Math.abs(p.x - (b.x + 0.5) * T) < 15 && p.y > b.y * T && p.y - p.high < b.end * T) return die(w, p, say, 'beam')
   for (const s of w.saws) {
     const [x, y] = sawAt(w, s)
-    if (Math.hypot(p.x - x, p.y - 22 - y) < 36) return die(w, p, say, 'saw')
+    if (Math.hypot(p.x - x, p.y - p.high / 2 - y) < 24 + p.half) return die(w, p, say, 'saw')
   }
 }
 function die(w, p, say, why) {
@@ -693,6 +633,7 @@ function die(w, p, say, why) {
 
 // Carry
 export function grab(w, p) {
+  if (p.small || p.low || p.tie || p.zip || p.bub || p.gun) return
   const all = w.crates.filter((c) => !c.held && Math.hypot(c.x - p.x, c.y - p.y) < 66).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))
   for (const c of all)
     for (const dx of [0, 7, -7]) {

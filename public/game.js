@@ -9,7 +9,7 @@ import { minis, box, text, mix } from './tasks.js'
 import { cards, items } from './loot.js'
 import { auraName, auras } from './aura.js'
 import { hush, muted, setVolume, song, sound, toggle, volume, wake } from './sound.js'
-import { aim, body, build as world, carry, check as home, free as fits, grab, move, names, reset, step, tallest, toss, T } from './world.js'
+import { aim, body, build as world, carry, check as home, free as fits, grab, hook, move, names, reset, step, tallest, toss, T } from './world.js'
 import { badge, burst, celebrate, coats, paint, person, poolTone, standings, tail, tall, themes, tones, wide } from './scene.js'
 import { connect, drop, send } from './team.js'
 
@@ -18,6 +18,7 @@ let run, g, last, loaded, open, shot, saving, prize, pad, typing, checking
 let jobs = 0
 let w, me, held, cam, extra
 let flash = 0
+let release = false
 let buddy, ranks, spans, wasOpen, wasDown, target
 let pushed, told, looks, drawn, shown
 let slow = 0
@@ -175,7 +176,7 @@ export function game() {
       <button class="secondary" id="stop">Menu</button><button class="secondary" id="full">Fullscreen (F)</button></div>
       <div id="stage"><canvas id="lab"></canvas><div id="panel" hidden></div></div>
     </section>
-    <div class="row"><p class="hint">Move with WASD or the arrow keys. Jump off walls too. Shift or Q dashes. E uses terminals and levers and picks up crates and friends. With a crate, E places it when you stand still and throws it when you move. 1 to 6 are emotes. R goes back to the last door. M turns sound off.</p>
+    <div class="row"><p class="hint">Move with WASD or the arrow keys. Jump off walls too. Shift or Q dashes. E uses terminals and levers and picks up crates and friends. E also grapples and turns mirrors. With a crate, E places it when you stand still and throws it when you move. 1 to 6 are emotes. R goes back to the last door. M turns sound off.</p>
     <span class="hint" id="load"></span></div>
     <section class="box"><div class="cap"><h2>Locker</h2><span class="hint">Click to wear. Every escape unlocks something new. Aura points unlock auras, each with a Fire and a Water version.</span></div><div class="in" id="locker"></div></section>`,
     ready() {
@@ -416,7 +417,7 @@ const talk = {
       const p = peers.get(Number(id))
       if (!p) continue
       if (p.x === undefined || Math.hypot(p.x - x, p.y - y) > 260) Object.assign(p, { x, y })
-      Object.assign(p, { tx: x, ty: y, face, part, moving: !!(state & 1), busy: !!(state & 2), ground: !(state & 4), gone: !!(state & 8), dash: !!(state & 16), up: !!(state & 32), room, apart: room !== run.at })
+      Object.assign(p, { tx: x, ty: y, face, part, moving: !!(state & 1), busy: !!(state & 2), ground: !(state & 4), gone: !!(state & 8), dash: !!(state & 16), up: !!(state & 32), small: !!(state & 64), low: !!(state & 128), hang: !!(state & 256), room, apart: room !== run.at })
     }
   },
   pull(m) {
@@ -642,6 +643,7 @@ const thrown = () => !me.ground || down('KeyA', 'KeyD', 'ArrowLeft', 'ArrowRight
 const racing = () => team?.mode === 'race'
 function use() {
   if (me.by) return
+  if (me.tie) return (release = true)
   if (buddy) {
     const { path } = aim(w, me, { half: 13, high: tallest }, thrown()) || {}
     if (!path) return pop('No room here', me.x, me.y - 110, '#ffd23f')
@@ -665,11 +667,18 @@ function use() {
     sound('lever')
     return send({ t: 'pull', x: lever.x, on: w.pulled[lever.x] })
   }
+  const mirror = w.mirrors.find((m) => Math.hypot((m.x + 0.5) * T - me.x, (m.y + 0.5) * T - me.y + tallest / 2) < 84)
+  if (mirror) {
+    w.pulled[mirror.key] = !w.pulled[mirror.key]
+    sound('mirror')
+    return send({ t: 'pull', x: mirror.key, on: w.pulled[mirror.key] })
+  }
   held = grab(w, me)
   if (held) {
     sound('grab')
     return send({ t: 'hold', i: w.crates.indexOf(held) })
   }
+  if (hook(w, me)) return sound('catch')
   if (!team || racing()) return
   const pal = [...peers.values()].filter((p) => p.x !== undefined && !p.gone && !p.busy && !p.apart && gap(p.x, p.y) < 70)[0]
   if (pal && fits(w, { ...me, high: tallest * 2 })) send({ t: 'lift', id: pal.id })
@@ -696,11 +705,19 @@ function retry() {
   home(w, me)
   burst(me.x, me.y - 24, tint(), 24)
 }
-const noisy = ['jump', 'wall', 'dash', 'splash', 'spring', 'die', 'born', 'warp', 'flip']
+const noisy = ['orb', 'boom', 'catch', 'bubble', 'slide', 'boost', 'size', 'jump', 'wall', 'dash', 'splash', 'spring', 'die', 'born', 'warp', 'flip']
 const tint = () => (me.hot ? tones.hot : tones.cold)
 function say(what, why) {
   if (noisy.includes(what)) sound(what)
   if (what === 'land') sound('land', why)
+  if (what === 'orb') burst(why.x, why.y, ['#ffe14d', '#ffffff'], 20, { speed: 240, up: 40 })
+  if (what === 'bubble') burst(me.x, me.y - 24, ['#bff4ff', '#ffffff'], 18, { speed: 190, up: 40, life: 0.5, drop: 200 })
+  if (what === 'boost') burst(me.x, me.y, ['#ff5fc8', '#ffd0ee'], 14, { speed: 260, up: 60, life: 0.4 })
+  if (what === 'slide') burst(me.x, me.y, ['#c9d3e8', '#ffd98a'], 16, { speed: 200, up: 50, life: 0.45, size: 4 })
+  if (what === 'boom') {
+    shake = 0.3
+    burst(me.x, me.y - 20, ['#ffb02e', '#ffffff', '#8a96b3'], 40, { speed: 420, up: 120 })
+  }
   if (what === 'wall') burst(me.x + why * 13, me.y - 20, ['#c9d3e8'], 9, { speed: 150, up: 40, life: 0.35, size: 4, drop: 200 })
   if (what === 'dash') burst(me.x, me.y - 26, tint(), 16, { speed: 170, up: 10, life: 0.45, size: 5, drop: 60 })
   if (what === 'warp') {
@@ -760,10 +777,13 @@ function tick(dt) {
         jump: down('KeyW', 'ArrowUp', 'Space'),
         down: down('KeyS', 'ArrowDown'),
         dash: down('ShiftLeft', 'ShiftRight', 'KeyQ'),
+        up: down('KeyW', 'ArrowUp'),
+        hop: down('Space') || release,
       },
       dt,
       say,
     )
+  release = false
   if (held) carry(me, held)
   for (const c of w.crates) {
     const p = c.held && c !== held && peers.get(c.held)
@@ -841,7 +861,7 @@ function frame(view) {
   if (team) tellPush(now)
   if (team && run.zero && now - (sent || 0) > 66) {
     sent = now
-    send({ t: 'move', x: me.x, y: me.y, f: me.face, s: (me.moving && !open) + (open?.task ? 2 : 0) + (me.ground ? 0 : 4) + (me.dead ? 8 : 0) + (me.dash > 0 ? 16 : 0) + (me.up ? 32 : 0), n: me.part })
+    send({ t: 'move', x: me.x, y: me.y, f: me.face, s: (me.moving && !open) + (open?.task ? 2 : 0) + (me.ground ? 0 : 4) + (me.dead ? 8 : 0) + (me.dash > 0 ? 16 : 0) + (me.up ? 32 : 0) + (me.small ? 64 : 0) + (me.low ? 128 : 0) + (me.tie || me.zip ? 256 : 0), n: me.part })
   }
   const face = clock(time())
   if (shown !== face) $('watch').textContent = shown = face
@@ -1309,14 +1329,14 @@ function draw(now, dt, calm) {
   const look = looks
   const near = !open && !run.end && close()
   const crew = team?.players || []
-  Object.assign(me, { ...worn(look), hot: run.hot, holding: !!held || !!buddy, tag: team && title(), color: team ? crew.find((p) => p.id === team.id)?.color : 0 })
+  Object.assign(me, { ...worn(look), hot: run.hot, holding: !!held || !!buddy, hang: !!(me.tie || me.zip), tag: team && title(), color: team ? crew.find((p) => p.id === team.id)?.color : 0 })
   const all = [...[...peers.values()].filter((p) => p.x !== undefined && !p.gone && !p.apart), ...(me.dead || run.idle ? [] : [me])]
   for (const p of all) {
     if (p !== me) Object.assign(p, { ...worn(p.look), tag: p.name, ghost: racing(), holding: w.crates.some((c) => c.held === p.id) })
     tail(p, dt)
   }
   const pets = all.map((p) => [p, p === me ? look.pet : p.look.pet]).filter((x) => x[1]).map(([p, id]) => ({ id, face: p.face, ...trail(p, now) }))
-  paint(g, w, { cam, now, dt, calm, scale: size, at: run.at, people: all, pets, near, aim: target, title: (id) => get(id).name + (get(id).rating ? '  ' + get(id).rating : '') })
+  paint(g, w, { cam, now, dt, calm, scale: size, at: run.at, people: all, pets, near, me: run.idle ? null : me, aim: target, title: (id) => get(id).name + (get(id).rating ? '  ' + get(id).rating : '') })
 }
 function trail(who, now) {
   const pet = (who.pet ||= { x: who.x, y: who.y })
