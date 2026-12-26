@@ -20,7 +20,8 @@ test('every problem opens and its name fits a team message', () => {
 
 test('problems do not repeat until the pool runs out', () => {
   for (const level of ['easy', 'medium', 'hard', 'mixed']) {
-    delete kept['wn.seen']
+    delete kept['wn.met']
+    kept['wn.seen'] = '{"4A":"solution"}'
     const met = new Set()
     let again = 0
     for (let room = 0; room < 30; room++) {

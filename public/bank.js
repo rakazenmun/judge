@@ -28,10 +28,10 @@ export function get(id) {
 
 // Seen
 const key = (id) => id.replace(/^(bug|line)_/, 'fix_').replace(/^((?:ask|out)[_-][^_]+?)[_-]\d+$/, '$1')
-const seen = () => recall('seen', [])
+const seen = () => recall('met', [])
 export function saw(ids) {
   const now = [...new Set(ids.map(key))]
-  store('seen', [...seen().filter((x) => !now.includes(x)), ...now].slice(-3000))
+  store('met', [...seen().filter((x) => !now.includes(x)), ...now].slice(-3000))
 }
 export function fresh(ids, not) {
   const past = new Map(seen().map((x, i) => [x, i]))
