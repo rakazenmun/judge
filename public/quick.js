@@ -84,11 +84,11 @@ const bigs = [
   ['cout << a[n / 2];', 'O(1)'],
   ['for (int i = 0; i < n; i += 5) c++;', 'O(n)'],
   ['int f(int n) {\n\tif (n < 2) return n;\n\treturn f(n - 1) + f(n - 1);\n}', 'O(2ⁿ)'],
-  ['int l = 0;\nfor (int r = 0; r < n; r++)\n\twhile (sum(l, r) > k) l++;\n// sum is O(1)', 'O(n)'],
+  ['// longest part of a with total <= k, nothing in a is negative\nint l = 0, total = 0;\nfor (int r = 0; r < n; r++) {\n\ttotal += a[r];\n\twhile (total > k) total -= a[l++];\n}', 'O(n)'],
   ['set<int> s;\nfor (int x : a) s.insert(x);', 'O(n log n)'],
   ['for (int i = 0; i < n; i++)\n\tfor (int j = 0; j < 100; j++) c++;', 'O(n)'],
   ['for (int i = 1; i <= n; i++)\n\tfor (int j = i; j <= n; j += i) c++;', 'O(n log n)'],
-  ['while (l < r) {\n\tint m = (l + r) / 2;\n\tif (ok(m)) r = m;\n\telse l = m + 1;\n}\n// r - l starts at n, ok is O(1)', 'O(log n)'],
+  ['while (l < r) {\n\tint m = (l + r) / 2;\n\tif (ok(m)) r = m;\n\telse l = m + 1;\n}\n// r - l starts at n, and ok(m) is one quick check, O(1)', 'O(log n)'],
   ['for (int i = 0; i < n; i++)\n\ta.erase(a.begin());\n// a is a vector', 'O(n²)'],
   ['for (int m = 0; m < (1 << n); m++) c++;', 'O(2ⁿ)'],
   ['priority_queue<int> q;\nfor (int x : a) q.push(x);\nwhile (q.size()) q.pop();', 'O(n log n)'],
@@ -128,7 +128,7 @@ const program = (goal, start, main, cases, solve) => ({
   plain: true,
   cases: () => cases,
   input: (d) => d.length + '\n' + d.join(' '),
-  show: (d) => d.join(' '),
+  show: (d) => (d.length ? '{' + d.join(', ') + '}' : '{ } (empty)'),
   read: (out) => out.trim(),
   solve,
   good: (d, got) => got === String(solve(d)),
@@ -141,8 +141,8 @@ const movers = {
     const tall = [1, 3, 5, 6]
     do tall.sort(() => r(0, 1) - 0.5)
     while (tall[0] < 3)
-    const task = program('The pillars must go up like stairs. Return true if pillar a goes before pillar b.', 'bool before(int a, int b) {\n\t\n}', array('""').replace('<< "";', ';\n\tstable_sort(a.begin(), a.end(), before);\n\tfor (int x : a) cout << x << " ";'), arrays(['these pillars', tall], ['equal heights', [2, 2, 1, 1]], ['already sorted', [1, 2, 3]]), (a) => [...a].sort((x, y) => x - y).join(' '))
-    return { ...task, name: 'Raise the pillars', tall, act: (got) => ({ tall: nums(got) }) }
+    const task = program('The pillars must go up like stairs, shortest first. `a` and `b` are the heights of two pillars. Return true if pillar `a` goes before pillar `b`.', 'bool before(int a, int b) {\n\t\n}', array('""').replace('<< "";', ';\n\tstable_sort(a.begin(), a.end(), before);\n\tfor (int x : a) cout << x << " ";'), arrays(['these pillars', tall], ['equal heights', [2, 2, 1, 1]], ['already sorted', [1, 2, 3]]), (a) => [...a].sort((x, y) => x - y).join(' '))
+    return { ...task, name: 'Raise the pillars', why: 'The pillars in the room end up in this order.', tall, act: (got) => ({ tall: nums(got) }) }
   },
   planks(r) {
     const a = []
@@ -151,14 +151,14 @@ const movers = {
       a.push(Math.min(left, r(1, 5)))
       left -= a.at(-1)
     }
-    const task = program('Your bridge gets as long as the number you return. Return the total length of all planks.', 'long long total(vector<int> planks) {\n\t\n}', array('total(a)'), arrays(['these planks', a], ['no planks', []], ['very long planks', [2000000000, 2000000000]]), (a) => a.reduce((x, y) => x + y, 0))
-    return { ...task, name: 'Build the bridge', act: (got) => ({ built: Math.max(0, Math.min(14, Number(got) || 0)) }) }
+    const task = program('`planks` has the length of every plank. Return the total length. The bridge gets exactly as long as the number you return.', 'long long total(vector<int> planks) {\n\t\n}', array('total(a)'), arrays(['these planks', a], ['no planks', []], ['very long planks', [2000000000, 2000000000]]), (a) => a.reduce((x, y) => x + y, 0))
+    return { ...task, name: 'Build the bridge', why: 'The gap is 14 blocks wide, so the bridge just fits.', act: (got) => ({ built: Math.max(0, Math.min(14, Number(got) || 0)) }) }
   },
   pumps(r) {
     const [liters, each] = [r(20, 60), r(3, 9)]
     const solve = ([a, b]) => Math.ceil(a / b)
-    const task = program('Drain the goo. One pump moves `each` liters. Return how many pumps you need for all of it.', 'long long pumps(long long liters, long long each) {\n\t\n}', only('', 'pumps(a, b)'), arrays(['this pool', [liters, each]], ['it divides exactly', [12, 4]], ['an empty pool', [0, 5]], ['a huge pool', [999999999999, 2]]), solve)
-    return { ...task, name: 'Drain the goo', input: (d) => d.join(' '), show: ([a, b]) => `liters = ${a}, each = ${b}`, act: (got) => ({ drained: Math.min(1, (Number(got) || 0) / solve([liters, each])) }) }
+    const task = program('The pool holds `liters` liters of goo. One pump removes `each` liters. Return how many pumps you need to empty it.', 'long long pumps(long long liters, long long each) {\n\t\n}', only('', 'pumps(a, b)'), arrays(['this pool', [liters, each]], ['it divides exactly', [12, 4]], ['an empty pool', [0, 5]], ['a huge pool', [999999999999, 2]]), solve)
+    return { ...task, name: 'Drain the goo', why: liters % each ? `${Math.floor(liters / each)} pumps remove only ${Math.floor(liters / each) * each} liters, so you need one more.` : `${liters / each} pumps remove exactly ${liters} liters.`, input: (d) => d.join(' '), show: ([a, b]) => `liters = ${a}, each = ${b}`, act: (got) => ({ drained: Math.min(1, (Number(got) || 0) / solve([liters, each])) }) }
   },
 }
 

@@ -1196,6 +1196,118 @@ button.block {
   font-size: 12px;
   color: #a9b7da;
 }
+#shelf {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 9px;
+  background: rgba(6, 10, 24, 0.88);
+  color: #ffd23f;
+}
+#shelf button {
+  padding: 5px 9px;
+  font-size: 12px;
+}
+#shelf button.secondary {
+  border-color: #4a5b8d;
+  background: #1a2447;
+  color: #fff;
+}
+#shelf button:disabled {
+  opacity: 0.45;
+}
+#got {
+  font-weight: bold;
+  color: #7a2fd0;
+}
+.bar {
+  height: 10px;
+  margin-top: 6px;
+  border-radius: 5px;
+  background: var(--soft);
+  overflow: hidden;
+}
+.bar i {
+  display: block;
+  height: 100%;
+  background: #7a2fd0;
+}
+#journal h3 {
+  margin: 20px 0 8px;
+}
+.quests {
+  margin: 0;
+  padding-left: 20px;
+}
+.goals {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 8px;
+}
+.goals > div {
+  display: grid;
+  padding: 8px 11px;
+  border: 1px solid var(--soft);
+  border-radius: 5px;
+  color: #5b6676;
+  font-size: 12px;
+}
+.goals b {
+  font-size: 14px;
+}
+.goals .got {
+  border-color: #d9a51f;
+  background: #fff3c9;
+  color: #3b2f06;
+}
+#panel.plain {
+  width: min(960px, 96%);
+  height: fit-content;
+  max-height: 94%;
+}
+#panel.plain #data {
+  font: inherit;
+}
+#panel.plain .desk {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+}
+#panel.plain #data > p {
+  margin: 12px 0 0;
+}
+#panel.plain .goal {
+  margin-top: 6px;
+  font-size: 16px;
+  line-height: 1.55;
+}
+#panel.plain .goal code {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--soft);
+  font: 14px var(--mono);
+}
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.pair b {
+  font-size: 13px;
+}
+.pair pre {
+  margin: 5px 0 0;
+  padding: 10px 12px;
+  border: 1px solid var(--soft);
+  border-radius: 5px;
+  background: var(--pale);
+  font: 15px/1.5 var(--mono);
+  white-space: pre-wrap;
+}
 #panel.puzzle {
   width: min(600px, 94%);
 }

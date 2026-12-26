@@ -15,6 +15,7 @@ const title = (x) =>
     .trim()
     .slice(0, 16) || 'Player'
 const place = (r) => ({
+  look: whole(r.look, 5),
   parts: (Array.isArray(r.parts) ? r.parts : []).slice(0, 15).map((x) => word(x, 12)),
   jobs: (Array.isArray(r.jobs) ? r.jobs : [])
     .slice(0, 16)
@@ -27,9 +28,10 @@ const jobs = (team) => team.run.rooms[team.at].jobs.map((j) => j.task)
 const clean = (team) => Object.assign(team, { pulled: {}, got: {}, crates: {} })
 
 // Send
+const everyone = (team) => [...team.players.values(), ...team.watchers]
 const send = (p, m) => p.socket.readyState === 1 && p.socket.send(JSON.stringify(m))
 function tell(team, m) {
-  for (const p of team.players.values()) send(p, m)
+  for (const p of everyone(team)) send(p, m)
 }
 const list = (team) =>
   tell(team, {
@@ -37,6 +39,7 @@ const list = (team) =>
     host: team.host,
     level: team.level,
     mode: team.mode,
+    watching: team.watchers.size,
     players: [...team.players.values()].map(({ id, name, look, color, hot }) => ({ id, name, look, color, hot })),
   })
 const scene = (team, p) => ({
@@ -85,6 +88,16 @@ function release(team, p) {
 
 // Join
 function enter(socket, team, m) {
+  if (m.watch) {
+    const p = { id: 0, socket, race: fresh() }
+    team.watchers.add(p)
+    send(p, { t: 'in', code: team.code, id: 0 })
+    list(team)
+    if (team.run) send(p, scene(team, p))
+    if (team.run && team.mode === 'race') standing(team)
+    if (team.run && team.mode === 'hide') hunt(team)
+    return p
+  }
   const used = [...team.players.values()].map((p) => p.color)
   const p = {
     id: ++team.count,
@@ -115,11 +128,12 @@ function create(level) {
   let code
   do code = Array.from({ length: 4 }, () => letters[randomInt(letters.length)]).join('')
   while (teams.has(code))
-  const team = { code, level: word(level, 10), players: new Map(), count: 0, host: 0, mode: 'coop', placed: 0, past: {}, run: null, crates: {} }
+  const team = { code, level: word(level, 10), players: new Map(), count: 0, host: 0, mode: 'coop', watchers: new Set(), placed: 0, past: {}, run: null, crates: {} }
   teams.set(code, team)
   return team
 }
 function leave(team, p) {
+  if (!p.id) return void (team.watchers.delete(p), list(team))
   team.players.delete(p.id)
   team.past[p.name] = p.race
   release(team, p)
@@ -179,7 +193,7 @@ const acts = {
     team.run = { level: word(m.run.level, 10), rooms: m.run.rooms.map(place) }
     Object.assign(clean(team), { at: 0, start: Date.now(), done: {}, by: {}, over: 0, placed: 0, past: {} })
     for (const p of team.players.values()) Object.assign(p, { at: null, by: 0, race: fresh() })
-    for (const p of team.players.values()) send(p, scene(team, p))
+    for (const p of everyone(team)) send(p, scene(team, p))
     if (team.mode === 'race') standing(team)
     if (team.mode === 'relay') {
       team.turn = p.id
@@ -315,6 +329,7 @@ export function attach(server) {
       } catch {
         return socket.close()
       }
+      if (p && !p.id) return
       if (p) return Object.hasOwn(acts, m?.t) && acts[m.t](team, p, m)
       const no = (text) => socket.send(JSON.stringify({ t: 'no', text }))
       if (m?.t === 'make') {
@@ -323,7 +338,7 @@ export function attach(server) {
       } else if (m?.t === 'join') {
         team = teams.get(String(m.code).toUpperCase())
         if (!team) return no('There is no team with this code.')
-        if (team.players.size >= most) return no('This team is full.')
+        if (m.watch ? team.watchers.size >= 20 : team.players.size >= most) return no('This team is full.')
       } else return
       p = enter(socket, team, m)
     })

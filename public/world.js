@@ -9,6 +9,7 @@ const plain = (wide) => ({ map: Array(9).fill('.'.repeat(wide)).concat('#'.repea
 const extra = {
   start: () => plain(9),
   exit: () => plain(12),
+  home: () => ({ map: ['', '', '', '', '....=====..........=====', '', '...........====', '', '', '#'.repeat(24)] }),
   hall: (count) => plain(4 + count * 4),
   lock: () => ({ map: [...Array(7).fill('.##.'), '.DD.', '.DD.', '####'] }),
 }
@@ -143,7 +144,7 @@ export const wave = (w, s) => (1 - Math.cos((w.time / s.t) * Math.PI * 2)) / 2
 export const lit = (w, b) => (w.time + b.late) % 2.6
 export const sawAt = (w, s) => [(s.x + s.dx * wave(w, s)) * T, (s.y + s.dy * wave(w, s)) * T]
 function spot(w, l) {
-  const k = l.wire === undefined ? wave(w, l) : l.at * l.at * (3 - 2 * l.at)
+  const k = l.ride ? l.at : l.wire === undefined ? wave(w, l) : l.at * l.at * (3 - 2 * l.at)
   l.px = (l.x + l.dx * k) * T
   l.py = (l.y + l.dy * k) * T
 }
@@ -265,6 +266,12 @@ export function step(w, dt, bodies) {
   for (const l of w.lifts) {
     const [x, y] = [l.px, l.py]
     if (l.wire !== undefined) l.at = Math.max(0, Math.min(1, l.at + (w.on[l.wire] ? dt : -dt) / l.t))
+    if (l.ride) {
+      const on = bodies.filter((b) => Math.abs(b.y - l.py) < 6 && b.x > l.px - 10 && b.x < l.px + l.w * T + 10)
+      l.idle = on.length ? 0 : (l.idle || 0) + dt
+      if (on.length && !on.some((b) => b.brake)) l.at = Math.min(1, l.at + dt / l.t)
+      if (l.idle > 0.8) l.at = Math.max(0, l.at - dt / l.t)
+    }
     spot(w, l)
     l.mx = l.px - x
     l.my = l.py - y
@@ -496,7 +503,9 @@ export function move(w, p, keys, dt, say = () => {}) {
   else p.low = sink ? !!fit(w, p, 13, 30) : !fit(w, p, 13, tallest)
   const dx = !!keys.right - !!keys.left
   if (dx && p.lock <= 0) p.face = dx
-  ride(w, p, keys.down)
+  p.brake = !!keys.down && !!p.on?.ride
+  const thin = keys.down && !p.brake
+  ride(w, p, thin)
   const slick = p.ground && (p.on === 'i' || w.rule === 'ice')
   const belt = p.ground ? (p.on === '<' ? -140 : p.on === '>' ? 140 : 0) : 0
   const pull = (slick ? 420 : p.ground ? 3200 : 2100) * (p.lock > 0 || p.skid > 0 ? 0.12 : 1) * dt
@@ -578,7 +587,7 @@ export function move(w, p, keys, dt, say = () => {}) {
 
   const was = p.ground
   const speed = p.vy * dir
-  const hit = shiftY(w, p, p.vy * dt, keys.down)
+  const hit = shiftY(w, p, p.vy * dt, thin)
   p.ground = speed > 0 && !!hit
   p.on = p.ground ? hit : null
   if (hit) p.vy = 0

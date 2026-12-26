@@ -138,3 +138,25 @@ test('zero speed does not freeze the game', () => {
   move(w, p, {}, 1 / 120)
   assert.equal(p.vy, 0)
 })
+
+test('the tram waits, moves with you and brakes', () => {
+  const w = make('tram')
+  const [l] = w.lifts
+  const from = l.px
+  for (let i = 0; i < 240; i++) step(w, 1 / 120, [])
+  assert.equal(l.px, from)
+  const p = body(w, from + 60, l.py, true)
+  Object.assign(p, { on: l, ground: true, safe: 9 })
+  const go = (keys, n) => {
+    for (let i = 0; i < n; i++) {
+      step(w, 1 / 120, [p])
+      move(w, p, keys, 1 / 120)
+    }
+  }
+  go({}, 120)
+  assert.ok(l.px > from + 100 && Math.abs(p.x - l.px - 60) < 4)
+  go({ down: true }, 5)
+  const at = l.px
+  go({ down: true }, 120)
+  assert.ok(Math.abs(l.px - at) < 1 && p.on === l)
+})

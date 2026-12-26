@@ -1,7 +1,7 @@
 import { recall, store } from './ui.js'
 
 const level = { fx: 0.7, music: 0.45, ...recall('sound', {}) }
-let ctx, out, music, soft, hiss
+let ctx, end, out, music, soft, hiss
 let room = -1
 let beat = 0
 let next = 0
@@ -27,6 +27,12 @@ function mix() {
   music.gain.setTargetAtTime(mute || room < 0 ? 0 : level.music * 0.5, ctx.currentTime, 0.2)
   soft.frequency.setTargetAtTime(quiet ? 480 : 9000, ctx.currentTime, 0.25)
 }
+export function tape() {
+  if (!ctx) return
+  const to = ctx.createMediaStreamDestination()
+  end.connect(to)
+  return to.stream
+}
 export function wake() {
   if (ctx) return ctx.resume()
   ctx = new AudioContext()
@@ -38,6 +44,7 @@ export function wake() {
   soft.frequency.value = 9000
   music.connect(soft).connect(press)
   out.connect(press).connect(ctx.destination)
+  end = press
   hiss = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate)
   const data = hiss.getChannelData(0)
   for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1

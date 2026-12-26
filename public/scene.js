@@ -1,4 +1,5 @@
 import { aura, auraColor } from './aura.js'
+import { egg, furnish } from './home.js'
 import { items, wear } from './loot.js'
 import { box, text } from './tasks.js'
 import { H, T, bubbleAt, facing, lit, needed, sawAt, tallest } from './world.js'
@@ -9,6 +10,9 @@ export const themes = [
   { name: 'Cryo lab', neon: '#37e0ff', dark: '#0a1128', deep: '#16315c', base: '#1f2f4f', edge: '#5d83b5', light: '#7f97cc', far: '#132447', mid: '#0e1a36' },
   { name: 'Greenhouse', neon: '#62ff9b', dark: '#061a1c', deep: '#15504a', base: '#1d3a38', edge: '#5fa583', light: '#7fb8a0', far: '#0e3331', mid: '#0a2527' },
   { name: 'Reactor', neon: '#ff8b3d', dark: '#1c0a16', deep: '#5a1c2a', base: '#3b2430', edge: '#b0705c', light: '#c99484', far: '#3a1424', mid: '#280e1b' },
+  { name: 'Space station', neon: '#a9c4ff', dark: '#04050f', deep: '#121a3a', base: '#39415c', edge: '#c3cde6', light: '#a2acc9', far: '#1a2140', mid: '#141a30' },
+  { name: 'Sewer', neon: '#c8e85a', dark: '#0a120c', deep: '#2b3d22', base: '#33382a', edge: '#8d9a5c', light: '#98a27c', far: '#1f2c1b', mid: '#151d13' },
+  { name: 'Candy factory', neon: '#ff8fd0', dark: '#2a0f2e', deep: '#7a3a78', base: '#5c2f5e', edge: '#ffc4e4', light: '#d6a6cf', far: '#53265a', mid: '#3d1b44' },
 ]
 export const tones = { hot: ['#ff6a2b', '#ffd98a', '#b3230f'], cold: ['#2fb4ff', '#d3f6ff', '#0f4fb8'], goo: ['#a6ff3d', '#efffb8', '#3f8a10'] }
 export const poolTone = { '~': tones.hot, '-': tones.cold, '%': tones.goo }
@@ -146,6 +150,49 @@ function farLayer(at, scale) {
       for (let k = 0; k < 9; k++) box(g, x + 70, 120 + k * 46, 160, 12, 5, t.far)
       pipe(g, '#4a1a28', '#74323a', 30, [x + 330, 0], [x + 330, 300], [x + 420, 300], [x + 420, 576])
     }
+  if (at === 3) {
+    for (let i = 0; i < 170; i++) ball(g, i % 7 ? '#ffffffaa' : '#a9c4ff', noise(i) * 1536, noise(i * 3) * 560, noise(i * 7) * 1.8 + 0.3)
+    for (const [x, y, r, a, b] of [
+      [330, 230, 120, '#4a6bd8', '#1a2560'],
+      [1120, 330, 74, '#e08a5a', '#5a2438'],
+    ]) {
+      const ball_ = g.createRadialGradient(x - r * 0.4, y - r * 0.4, r * 0.1, x, y, r)
+      ball_.addColorStop(0, a)
+      ball_.addColorStop(1, b)
+      ball(g, ball_, x, y, r)
+    }
+    g.strokeStyle = 'rgba(224, 180, 150, 0.6)'
+    g.lineWidth = 9
+    g.beginPath()
+    g.ellipse(1120, 330, 122, 24, -0.3, 0, 7)
+    g.stroke()
+    for (let i = 0; i < 6; i++) box(g, i * 256, 0, 22, tall, 0, t.far)
+    box(g, 0, 58, 1536, 14, 0, t.far)
+    box(g, 0, 440, 1536, 22, 0, t.far)
+  }
+  if (at === 4)
+    for (let i = 0; i < 5; i++) {
+      const x = i * 307 + 30
+      for (let y = 40; y < 560; y += 26) for (let k = 0; k < 6; k++) box(g, x - 30 + k * 51 + ((y / 26) % 2) * 25, y, 47, 22, 2, noise(i * 40 + y + k) < 0.5 ? '#1a2617' : '#202e1c')
+      ball(g, t.far, x + 130, 300, 116)
+      ball(g, '#070c08', x + 130, 300, 94)
+      box(g, x + 82, 340, 96, 236, 8, '#5a7a1c')
+      box(g, x + 90, 346, 14, 230, 6, '#8fb53a')
+      box(g, x + 128, 352, 9, 224, 4, '#a9cf4f')
+    }
+  if (at === 5)
+    for (let i = 0; i < 6; i++) {
+      const x = i * 256 + 60
+      box(g, x + 66, 250, 14, 330, 6, '#ffe9f6')
+      ball(g, '#ff6fb8', x + 73, 210, 74)
+      g.strokeStyle = '#ffe9f6'
+      g.lineWidth = 13
+      g.beginPath()
+      for (let a = 0; a < 17; a += 0.2) g.lineTo(x + 73 + Math.cos(a + i) * a * 4, 210 + Math.sin(a + i) * a * 4)
+      g.stroke()
+      ball(g, i % 2 ? '#7a3f86' : '#8a4a94', x + 190, 520, 120)
+      for (let k = 0; k < 12; k++) box(g, x + 110 + noise(k + i * 20) * 150, 420 + noise(k * 5 + i) * 90, 14, 5, 2, ['#ffe14d', '#5dffc8', '#ff6fb8', '#8fd8ff'][k % 4])
+    }
   return c
 }
 function midLayer(at, scale) {
@@ -275,6 +322,10 @@ function drawPart(w, part, at, scale) {
         g.fillRect(a, b, T, 2)
         g.fillStyle = 'rgba(0, 0, 0, 0.35)'
         g.fillRect(a, b + 8, T, 4)
+        if (at === 5)
+          for (let i = 0; i < 4; i++) box(g, a + i * 12, b - 3, 12.5, 12 + noise(x * 17 + i) * 15, 6, '#fff0fa')
+        if (at === 4 && n > 0.4) for (let i = 0; i < 3; i++) box(g, a + 4 + i * 15, b + 2, 7, 10 + noise(x * 7 + i) * 24, 4, '#a9cf4f')
+        if (at === 3) box(g, a + 4, b + 10, T - 8, 3, 1, '#a9c4ff88')
         if (at === 1)
           for (let i = 0; i < 6; i++) {
             const k = noise(x * 31 + i)
@@ -584,6 +635,10 @@ function lift(g, l, t, now) {
   box(g, l.px, l.py, long, 16, 6, t.edge)
   box(g, l.px, l.py, long, 3, 2, '#ffffffaa')
   box(g, l.px + 5, l.py + 8, long - 10, 6, 3, t.dark)
+  if (l.ride) {
+    const way = l.idle ? '#8a96b3' : '#5dff8f'
+    for (let i = 0; i < 3; i++) line(g, way, 3, [l.px + long / 2 - 18 + i * 14, l.py + 8], [l.px + long / 2 - 13 + i * 14, l.py + 11], [l.px + long / 2 - 18 + i * 14, l.py + 14])
+  }
   for (const x of [l.px + 26, l.px + long - 26]) {
     box(g, x - 9, l.py + 14, 18, 8, 3, '#2b3350')
     const long = 14 + Math.sin(now / 40 + x) * 5
@@ -998,6 +1053,7 @@ export function person(g, p, now) {
     }
   g.save()
   g.translate(x, p.up ? y - (p.high || tallest) : y)
+  const head = p.head ? 1.7 : 1
   const big = p.small || p.high === 26 ? 0.42 : 0.84
   g.scale(face * (1 + tall) * big * (p.low ? 1.15 : 1), (1 - tall) * (p.up ? -big : big) * (p.low ? 0.6 : 1))
   g.rotate(p.dash > 0 ? 0.4 : p.mood ? Math.sin(now / 110) * 0.16 : p.moving ? 0.1 : 0)
@@ -1021,6 +1077,10 @@ export function person(g, p, now) {
     line(g, '#dfe6ff', 6, [-6, -30 - hop], [-13, -50])
     line(g, '#dfe6ff', 6, [8, -30 - hop], [14, -50])
   } else line(g, '#dfe6ff', 6, [0, -29 - hop], fly ? [11, -36] : [2 - run * 11, -17 - hop])
+  g.save()
+  g.translate(0, -36 - hop)
+  g.scale(head, head)
+  g.translate(0, 36 + hop)
   ball(g, suit[1], 0, -45 - hop, 15.5)
   ball(g, suit[0], 1.5, -46.5 - hop, 13.5)
   const glass = g.createLinearGradient(-6, -56, 14, -36)
@@ -1041,6 +1101,7 @@ export function person(g, p, now) {
     line(g, '#aab6dc', 2.5, [-4, -60 - hop], [-7, -68 - hop])
     ball(g, main, -7, -69 - hop, 3.6)
   }
+  g.restore()
   g.restore()
   g.save()
   aura(g, p.aura, p.hot, x, top - 14, now, true)
@@ -1093,7 +1154,7 @@ export function paint(g, w, o) {
   const lamps = seen.flatMap(([p]) => p.lamps)
   for (const l of w.lifts) if (nearby(cam, l.px)) lift(g, l, t, now)
   const out = w.parts.at(-1)
-  portal(g, (out.x + 7) * T, 10 * T, now, !needed(w.jobs, w.done).length, t)
+  if (out.name === 'exit') portal(g, (out.x + 7) * T, 10 * T, now, !needed(w.jobs, w.done).length, t)
   for (const [p, img] of seen) g.drawImage(img, (p.x - 1) * T, 0, (p.w + 2) * T, tall)
   g.restore()
 
@@ -1188,6 +1249,8 @@ export function paint(g, w, o) {
     lamp(g, '#ff4d5e', x, y, 54, 0.4)
     saw(g, x, y, now)
   }
+  if (o.home) furnish(g, o.home, now)
+  if (o.egg) egg(g, at, o.egg, now)
   for (const p of o.pets) wear(g, p.id, p.x, p.y - 12, p.face)
   for (const p of o.people) p.mask ? crate(g, p, now) : person(g, p, now)
   for (const c of w.crates) crate(g, c, now)

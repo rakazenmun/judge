@@ -7,9 +7,11 @@ import { build, check, judge, play, pull, warm } from './offline.js'
 import { edit, load, mark } from './code.js'
 import { minis, box, text, mix } from './tasks.js'
 import { cards, items } from './loot.js'
+import { decor, eggNames } from './home.js'
+import { bump, goals, life, pay, quests, rank, studied, study } from './progress.js'
 import { answers, breaks, mover, pick, quick } from './quick.js'
 import { auraName, auras } from './aura.js'
-import { hush, muted, setVolume, song, sound, toggle, volume, wake } from './sound.js'
+import { hush, muted, setVolume, song, sound, tape, toggle, volume, wake } from './sound.js'
 import { aim, body, build as world, carry, check as home, free as fits, grab, hook, move, names, needed, reset, step, tallest, toss, T } from './world.js'
 import { badge, burst, celebrate, coats, paint, person, poolTone, standings, tail, tall, themes, tones, wide } from './scene.js'
 import { connect, drop, send } from './team.js'
@@ -20,7 +22,11 @@ let jobs = 0
 let w, me, held, cam, extra
 let flash = 0
 let release = false
-let hunt
+let hunt, clip, opened
+let toasts = []
+let typed = []
+let eye = 0
+let seen
 let buddy, ranks, spans, wasOpen, wasDown, target
 let pushed, told, looks, drawn, shown
 let slow = 0
@@ -90,18 +96,23 @@ function deal(id, tier, not) {
 
 // Room
 const rooms = 3
-const theme = () => themes[run.at % themes.length]
+const skin = () => run.rooms[run.at].look ?? run.at % themes.length
+const theme = () => themes[skin()]
+const watching = () => team?.id === 0
+const atHome = () => run.mode === 'home'
 const bestKey = (id, mode = recall('mode', 'escape')) => (mode === 'escape' ? '' : mode + '.') + id
 function short(id, mode) {
   const ids = []
   const bag = mix(names)
-  return themes.map((x, tier) => {
-    if (mode === 'jump') return { parts: ['start', ...bag.splice(-6), 'exit'], jobs: [] }
+  const skins = mix([0, 1, 2, 3, 4, 5])
+  return [0, 1, 2].map((tier) => {
+    const look = skins[tier]
+    if (mode === 'jump') return { look, parts: ['start', ...bag.splice(-6), 'exit'], jobs: [] }
     const jobs = [0, 1, 2].map((hall) => {
       ids.push(hall === 1 ? pick(ids) : deal(id, tier, ids))
       return { task: ids.at(-1), tier, hall }
     })
-    return { parts: ['start', 'hall', 'lock', 'hall', 'lock', 'hall', 'lock', 'exit'], jobs }
+    return { look, parts: ['start', 'hall', 'lock', 'hall', 'lock', 'hall', 'lock', 'exit'], jobs }
   })
 }
 function plan(id, many = 1) {
@@ -111,7 +122,9 @@ function plan(id, many = 1) {
   const secret = Math.floor(Math.random() * 3)
   const fork = (secret + 1 + Math.floor(Math.random() * 2)) % 3
   const movers = mix(['pillars', 'planks', 'pumps'])
-  return themes.map((x, tier) => {
+  const skins = mix([0, 1, 2, 3, 4, 5])
+  return [0, 1, 2].map((tier) => {
+    const look = skins[tier]
     const halls = tier < 2 ? 2 : 3
     const jobs = Array.from({ length: halls * each }, (_, i) => {
       const small = i % each === each - 1 && Math.floor(i / each) === halls - 2
@@ -144,7 +157,7 @@ function plan(id, many = 1) {
       }
       if (name === 'secret') add(deal({ easy: 'medium', medium: 'hard' }[id] || 'hard', 0, ids), { extra: true })
     })
-    return { parts: [...parts, 'exit'], jobs }
+    return { look, parts: [...parts, 'exit'], jobs }
   })
 }
 function shell(id, list, idle) {
@@ -180,7 +193,11 @@ function raise() {
     if (task.tall) s.tall = task.tall
     if (run.done[s.job.task] !== undefined) act(s.job, task.solve(task.cases()[0].data))
   }
+  const sum = [...room.parts.join('')].reduce((s, c) => s + c.charCodeAt(0), 0)
+  const nook = room.parts.length > 2 && w.parts[1 + (sum % (room.parts.length - 2))]
+  w.egg = nook && (nook.x + 0.55) * T
   me = body(w, 0, 0, run.hot)
+  me.head = recall('head', false)
   me.part = run.part
   home(w, me)
   held = buddy = null
@@ -212,7 +229,7 @@ const jobsOf = () => run.rooms[run.at].jobs
 const every = () => run.rooms.flatMap((x) => x.jobs)
 const rest = () => run.rooms.flatMap((x) => needed(x.jobs, run.done)).filter((t) => !get(t.task).small)
 function save() {
-  if (run.idle) return
+  if (run.idle || atHome()) return
   if (team) return store('draft', { team: team.code, code: run.code })
   store('run', run.end ? null : { ...run, base: spent(), mark: 0 })
 }
@@ -242,11 +259,12 @@ export function game() {
     html: `<section class="box" id="arena">
       <div class="cap"><h2>Get out of the lab</h2><span id="todo"></span><span id="best" class="hint"></span><b id="points"></b><b id="watch"></b>
       <button class="secondary" id="stop">Menu</button><button class="secondary" id="full">Fullscreen (F)</button></div>
-      <div id="stage"><canvas id="lab"></canvas><div id="panel" hidden></div></div>
+      <div id="stage"><canvas id="lab"></canvas><div id="shelf" hidden></div><div id="panel" hidden></div></div>
     </section>
-    <div class="row"><p class="hint">Move with WASD or the arrow keys. Jump off walls too. Shift or Q dashes. E uses terminals and levers and picks up crates and friends. E also grapples and turns mirrors. With a crate, E places it when you stand still and throws it when you move. 1 to 6 are emotes. R goes back to the last door. M turns sound off.</p>
+    <div class="row"><p class="hint">Move with WASD or the arrow keys. Jump off walls too. Shift or Q dashes. E uses terminals and levers and picks up crates and friends. E also grapples and turns mirrors. With a crate, E places it when you stand still and throws it when you move. 1 to 6 are emotes. R goes back to the last door. C records a clip. M turns sound off.</p>
     <span class="hint" id="load"></span></div>
-    <section class="box"><div class="cap"><h2>Locker</h2><span class="hint">Click to wear. Every escape unlocks something new. Aura points unlock auras, each with a Fire and a Water version.</span></div><div class="in" id="locker"></div></section>`,
+    <section class="box"><div class="cap"><h2>Locker</h2><span class="hint">Click to wear. Every escape unlocks something new. Aura points unlock auras, each with a Fire and a Water version.</span></div><div class="in" id="locker"></div></section>
+    <section class="box"><div class="cap"><h2>Progress</h2><span class="hint" id="next"></span></div><div class="in" id="journal"></div></section>`,
     ready() {
       const view = $('lab')
       g = view.getContext('2d', { alpha: false })
@@ -266,6 +284,7 @@ export function game() {
         (e) => $('load') && ($('load').textContent = 'The compiler did not load. ' + e.message),
       )
       locker()
+      journal()
       hud()
       const code = query('room')
       if (!team && code && recall('team', '') === code) join(code)
@@ -343,6 +362,12 @@ function menu() {
   hold()
   save()
   open = 'menu'
+  if (atHome()) {
+    run = null
+    back()
+  }
+  $('shelf').hidden = true
+  locker()
   $('stop').blur()
   $('panel').className = 'over menu'
   $('panel').hidden = false
@@ -354,13 +379,14 @@ function menu() {
     ${suits()}
     <form>${picker(modes, 'mode', recall('mode', 'escape'))}<div class="levels">${choice(recall('level', 'easy'))}</div>
     <div class="row">${going ? `<button type="button" class="secondary" id="resume">Continue ${modes.find((x) => x.id === run.mode)?.name || 'Escape'}, ${level(run.level).name}, room ${run.at + 1} (${clock(time())})</button>` : ''}
+    <button type="button" class="secondary" id="mine">My room</button>
     <button type="button" class="secondary" id="setup">Settings</button>
     <button class="primary">${going ? 'Start new' : 'Start'}</button></div></form>
     <form id="group"><b>Play with friends</b>
       <input id="name" placeholder="Your name" aria-label="Your name" maxlength="16" value="${esc(title())}">
       <button type="button" class="secondary" id="make">Create a team</button>
       <input id="code" placeholder="Room code" aria-label="Room code" maxlength="4" value="${esc(query('room') || recall('team', ''))}">
-      <button class="secondary">Join</button></form>
+      <button class="secondary">Join</button><button type="button" class="secondary" id="watcher">Watch</button></form>
     <p id="sorry" class="bad" role="status">${lost || ''}</p>`
   lost = ''
   pickSuit()
@@ -375,6 +401,8 @@ function menu() {
     start(new FormData(form).get('level'))
   }
   ;(query('room') ? $('name') : form.querySelector('.primary')).focus()
+  $('mine').onclick = visit
+  $('watcher').onclick = () => $('code').value.trim() && link({ t: 'join', watch: true, code: $('code').value.trim().toUpperCase() })
   $('make').onclick = () => {
     store('level', new FormData(form).get('level'))
     link({ t: 'make', level: recall('level', 'easy') })
@@ -497,7 +525,7 @@ const talk = {
       const p = peers.get(Number(id))
       if (!p) continue
       if (p.x === undefined || Math.hypot(p.x - x, p.y - y) > 260) Object.assign(p, { x, y })
-      Object.assign(p, { tx: x, ty: y, face, part, moving: !!(state & 1), busy: !!(state & 2), ground: !(state & 4), gone: !!(state & 8), dash: !!(state & 16), up: !!(state & 32), small: !!(state & 64), low: !!(state & 128), hang: !!(state & 256), room, apart: room !== run.at })
+      Object.assign(p, { tx: x, ty: y, face, part, moving: !!(state & 1), busy: !!(state & 2), ground: !(state & 4), gone: !!(state & 8), dash: !!(state & 16), up: !!(state & 32), small: !!(state & 64), low: !!(state & 128), brake: !!(state & 128), hang: !!(state & 256), room, apart: room !== run.at })
     }
   },
   pull(m) {
@@ -618,8 +646,11 @@ function hud() {
   const turn = team?.mode === 'relay' && team.players?.find((p) => p.id === team.turn)?.name
   $('todo').textContent = team?.mode === 'hide' ? 'Hide and seek' : turn ? `${turn} codes next. ${more} left` : more ? `${more} ${more === 1 ? 'terminal' : 'terminals'} left in this room` : 'The exit is open'
   const { points = 0, streak = 0 } = recall('aura', {})
-  $('points').textContent = points + ' aura' + (streak > 1 ? ', ' + streak + ' streak' : '')
-  $('best').textContent = run.idle ? '' : `Room ${run.at + 1}${run.mode === 'endless' ? '' : ' of ' + rooms}, ${level(run.level).name}`
+  if (atHome()) $('todo').textContent = 'My room'
+  if (watching()) $('todo').textContent = `Watching ${star()?.name || 'nobody yet'}. Left and right switch`
+  const { at, name } = rank()
+  $('points').textContent = `Level ${at} ${name}, ` + points + ' aura' + (streak > 1 ? ', ' + streak + ' streak' : '')
+  $('best').textContent = run.idle || atHome() ? '' : `Room ${run.at + 1}${run.mode === 'endless' ? '' : ' of ' + rooms}, ${level(run.level).name}`
 }
 
 function locker() {
@@ -636,18 +667,22 @@ function locker() {
     ...auras.map((x) => ({ ...x, kind: 'aura', name: auraName(x.id, hot), open: top >= x.need, shut: `${auraName(x.id, hot)} at ${x.need}` })),
   ]
   const heads = { hat: 'Hats', pet: 'Pets', suit: 'Suits', trail: 'Trails', door: 'Door effects', aura: hot ? 'Fire auras' : 'Water auras' }
-  $('locker').innerHTML = kinds
+  const { wallet } = life()
+  const helps = { duck: 'one free hint in every room', robot: 'pulls in gems', cat: 'one fall per room does not count', cow: '10% more aura', slime: 'gems count twice' }
+  const till = `<div><b>${wallet} gems</b><button class="secondary" id="box" ${wallet < boxCost ? 'disabled' : ''}>Open a box, ${boxCost} gems</button><span id="got" role="status"></span></div>`
+  $('locker').innerHTML = till + kinds
     .map(
       (kind) => `<div><b>${heads[kind]}</b>${all
         .filter((x) => x.kind === kind)
         .map((x) =>
           x.open
-            ? `<button class="secondary" data-item="${x.id}" aria-pressed="${mine[kind] === x.id}">${x.name}</button>`
+            ? `<button class="secondary" data-item="${x.id}" aria-pressed="${mine[kind] === x.id}">${x.name}${helps[x.id] ? `<span class="hint"> ${helps[x.id]}</span>` : ''}</button>`
             : `<button class="secondary" disabled>${x.shut}</button>`,
         )
         .join('')}</div>`,
     )
     .join('')
+  $('box').onclick = unbox
   for (const b of $('locker').querySelectorAll('[data-item]'))
     b.onclick = () => {
       const { kind, id } = all.find((x) => x.id === b.dataset.item)
@@ -660,16 +695,170 @@ function locker() {
 }
 addEventListener('pagehide', () => run && save())
 
+// Boxes
+const boxCost = 15
+function unbox() {
+  const mine = { have: [], ...recall('locker', {}) }
+  const won = mix(items.filter((x) => !mine.have.includes(x.id)))[0]
+  if (!pay(boxCost)) return
+  const names = items.map((x) => x.name)
+  let i = 0
+  $('box').disabled = true
+  const spin = setInterval(() => {
+    if (!$('got')) return clearInterval(spin)
+    $('got').textContent = mix(names)[0]
+    sound('button')
+    if (++i < 14) return
+    clearInterval(spin)
+    if (won) store('locker', { ...mine, have: [...mine.have, won.id], [won.kind]: won.id })
+    else addAura(100)
+    sound('unlock')
+    send({ t: 'look', look: dress() })
+    locker()
+    $('got').textContent = won ? `You got ${won.name} (${won.kind === 'door' ? 'door effect' : won.kind})!` : 'You own everything. +100 aura!'
+  }, 80)
+}
+
+// Progress
+function journal() {
+  if (!$('journal')) return
+  const { at, name, part, left } = rank()
+  const mine = life()
+  const got = goals.filter((x) => (mine[x[3]] || 0) >= x[4])
+  const rows = studied()
+  $('next').textContent = `${left} aura to level ${at + 1}`
+  $('journal').innerHTML = `<div><b>Level ${at}</b> ${name}<div class="bar"><i style="width:${part * 100}%"></i></div></div>
+    <h3>Today's quests</h3><ul class="quests">${quests()
+      .map((q) => `<li class="${q.done ? 'good' : ''}">${q.name} <span class="hint">${q.had} of ${q.need}, ${q.pay} gems</span></li>`)
+      .join('')}</ul>
+    <h3>Achievements, ${got.length} of ${goals.length}</h3><div class="goals">${goals
+      .map((x) => `<div class="${got.includes(x) ? 'got' : ''}"><b>${x[1]}</b><span>${x[2]}</span><span>${Math.min(x[4], mine[x[3]] || 0)} of ${x[4]}</span></div>`)
+      .join('')}</div>
+    <h3>Your topics, weakest first</h3>${
+      rows.length
+        ? `<div class="wide"><table><thead><tr><th>Topic</th><th class="num">Solved</th><th class="num">First try</th><th class="num">Average time</th></tr></thead><tbody>${rows
+            .map((x) => `<tr><td>${esc(x.name)}</td><td class="num">${x.n}</td><td class="num">${Math.round(x.clean * 100)}%</td><td class="num">${clock(x.ms)}</td></tr>`)
+            .join('')}</tbody></table></div>`
+        : '<p class="hint">Solve a terminal and it shows up here.</p>'
+    }`
+}
+function toast(now) {
+  const t = toasts[0]
+  if (!t) return
+  t.at ||= now
+  const k = (now - t.at) / 3200
+  if (k > 1) return toasts.shift()
+  const x = wide - 318 + Math.max(0, 1 - k * 9) * 340 + Math.max(0, k * 9 - 8) * 340
+  g.fillStyle = 'rgba(6, 10, 24, 0.92)'
+  g.beginPath()
+  g.roundRect(x, 60, 304, 56, 10)
+  g.fill()
+  g.fillStyle = '#ffd23f'
+  g.fillRect(x, 70, 4, 36)
+  text(g, t.title, x + 152, 77, 13, '#ffd23f')
+  text(g, t.name, x + 152, 98, t.name.length > 32 ? 12 : 16, '#ffffff')
+}
+
+// Clips
+function film() {
+  if (clip) return clip.rec.stop()
+  const high = recall('tall', true)
+  const view = Object.assign(document.createElement('canvas'), high ? { width: 720, height: 1280 } : { width: 1280, height: 640 })
+  const p = view.getContext('2d')
+  const stream = view.captureStream(30)
+  for (const x of tape()?.getAudioTracks() || []) stream.addTrack(x)
+  const type = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm'].find((x) => MediaRecorder.isTypeSupported(x))
+  const parts = []
+  const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 8e6 })
+  rec.ondataavailable = (e) => parts.push(e.data)
+  rec.onstop = () => {
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(new Blob(parts, { type }))
+    a.download = 'lab-escape.' + (type.includes('mp4') ? 'mp4' : 'webm')
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000)
+    clip = null
+    toasts.push({ title: 'Clip saved', name: a.download })
+  }
+  clip = { rec, view, p, high, from: performance.now() }
+  shoot()
+  rec.start()
+}
+function shoot() {
+  const { p, view, high, from, rec } = clip
+  const long = high ? (tall * 9) / 16 : wide
+  const x = high ? Math.max(0, Math.min(wide - long, me.x - cam - long / 2)) : 0
+  p.drawImage($('lab'), x * size, 0, long * size, tall * size, 0, 0, view.width, view.height)
+  g.fillStyle = '#ff3b4e'
+  g.beginPath()
+  g.arc(wide - 26, 24, 8 + Math.sin(performance.now() / 200) * 1.5, 0, 7)
+  g.fill()
+  if (performance.now() - from > 60000 && rec.state === 'recording') rec.stop()
+}
+
+// Home
+function visit() {
+  save()
+  shell('easy', [{ look: recall('homeLook', 0), parts: ['home'], jobs: [] }])
+  run.mode = 'home'
+  open = null
+  $('panel').hidden = true
+  shelf()
+  hud()
+}
+function shelf() {
+  const { wallet } = life()
+  $('shelf').hidden = false
+  $('shelf').innerHTML = `<b>${wallet} gems</b>${decor.map((x) => `<button class="secondary" data-put="${x.id}" ${wallet < x.cost ? 'disabled' : ''}>${x.name} ${x.cost}</button>`).join('')}
+    <button class="secondary" id="wall">Change theme</button><button class="secondary" id="sell">Sell nearest</button><button class="primary" id="away">Leave</button>`
+  for (const b of $('shelf').querySelectorAll('[data-put]'))
+    b.onclick = () => {
+      const x = decor.find((x) => x.id === b.dataset.put)
+      if (!pay(x.cost)) return
+      store('home', [...recall('home', []), { id: x.id, x: Math.round(me.x) }])
+      sound('place')
+      burst(me.x, 460, ['#ffd23f', '#ffffff'], 18)
+      shelf()
+    }
+  $('wall').onclick = () => {
+    store('homeLook', (run.rooms[0].look + 1) % themes.length)
+    visit()
+  }
+  $('sell').onclick = () => {
+    const list = recall('home', [])
+    const near = [...list].sort((a, b) => Math.abs(a.x - me.x) - Math.abs(b.x - me.x))[0]
+    if (!near) return
+    store('home', list.filter((x) => x !== near))
+    pay(-decor.find((x) => x.id === near.id).cost)
+    sound('toss')
+    shelf()
+  }
+  $('away').onclick = menu
+}
+
 // Aura
+function shout(list) {
+  if (!list.length) return
+  toasts.push(...list)
+  sound('unlock')
+  journal()
+}
 function gainAura(task, clean) {
+  shout(bump('solves'))
+  if (clean) shout(bump('first'))
+  if (task.kind === 'hack') shout(bump('hacks'))
+  if (jobsOf().find((j) => j.task === task.id)?.extra) shout(bump('secrets'))
+  study(task, performance.now() - (opened || performance.now()), !clean)
+  journal()
   const streak = clean ? (recall('aura', {}).streak || 0) + 1 : 0
-  const add = Math.round(((task.rating || 800) / 10) * (clean ? 2 + Math.min(streak - 1, 8) / 4 : 1))
+  const add = Math.round((looks.pet === 'cow' ? 1.1 : 1) * ((task.rating || 800) / 10) * (clean ? 2 + Math.min(streak - 1, 8) / 4 : 1))
   addAura(add, streak)
   pop('+' + add + ' aura', me.x, me.y - 90, '#ffd23f', 30)
   if (streak > 1) pop(streak + ' in a row!', me.x, me.y - 124, '#ff8b3d', 20)
   return add
 }
 function addAura(add, streak = recall('aura', {}).streak || 0) {
+  shout(bump('xp', add))
   const old = { points: 0, top: 0, ...recall('aura', {}) }
   const points = old.points + add
   const top = Math.max(old.top, points)
@@ -700,11 +889,18 @@ addEventListener('keydown', (e) => {
   if (open === 'menu') return e.code === 'KeyF' && !e.target.closest('input') && full()
   if (e.code === 'KeyM' && !open) return sayMute()
   if (e.key === 'Escape' && pad?.hasTextFocus()) return document.activeElement.blur()
+  if (e.code === 'KeyC' && !open && !e.ctrlKey && !e.metaKey) return film()
   if (e.key === 'Escape' && open === 'settings') return menu()
   if (e.key === 'Escape' && open) return shut()
   if (open || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input, textarea, select')) return
   if (e.code === 'KeyF') return full()
   if (run.end) return e.code === 'KeyR' && !team && start(run.level)
+  if (!e.repeat) secret(e.code)
+  if (watching()) {
+    if (/^(KeyA|ArrowLeft)$/.test(e.code)) eye--
+    if (/^(KeyD|ArrowRight)$/.test(e.code)) eye++
+    return hud()
+  }
   if (/^(Key[WASD]|Space|KeyQ|Shift(Left|Right)|Arrow(Up|Down|Left|Right))$/.test(e.code)) {
     e.preventDefault()
     keys.add(e.code)
@@ -778,6 +974,20 @@ const close = () => {
     .sort((a, b) => gap((a.x + 1) * T, (a.y + 1) * T) - gap((b.x + 1) * T, (b.y + 1) * T))[0]
   return j && gap((j.x + 1) * T, (j.y + 1) * T) < 62 ? j : null
 }
+const star = () => {
+  const all = [...peers.values()].filter((p) => p.x !== undefined)
+  return all[((eye % all.length) + all.length) % all.length]
+}
+const cheat = 'ArrowUp ArrowUp ArrowDown ArrowDown ArrowLeft ArrowRight ArrowLeft ArrowRight KeyB KeyA'
+function secret(key) {
+  typed = [...typed, key].slice(-10)
+  if (typed.join(' ') !== cheat) return
+  me.head = !me.head
+  store('head', me.head)
+  sound('unlock')
+  pop(me.head ? 'Big head mode' : 'Normal head mode', me.x, me.y - 120, '#ffd23f', 26)
+  if (!life().konami) shout(bump('konami'))
+}
 const thrown = () => !me.ground || down('KeyA', 'KeyD', 'ArrowLeft', 'ArrowRight')
 const racing = () => team?.mode === 'race'
 function use() {
@@ -787,12 +997,14 @@ function use() {
     const { path } = aim(w, me, { half: 13, high: tallest }, thrown()) || {}
     if (!path) return pop('No room here', me.x, me.y - 110, '#ffd23f')
     const fast = thrown()
+    if (fast) shout(bump('throws'))
     return send({ t: 'fling', id: buddy.id, x: path[0][0], y: path[0][1], vx: fast ? me.vx * 0.5 + me.face * 330 : 0, vy: fast ? (me.up ? 330 : -330) : 0 })
   }
   if (held) {
     const fast = thrown()
     if (!toss(w, me, held, fast)) return pop('No room here', me.x, me.y - 110, '#ffd23f')
     sound(fast ? 'toss' : 'place')
+    if (fast) shout(bump('throws'))
     const { x, y, vx, vy } = held
     send({ t: 'crate', i: w.crates.indexOf(held), x, y, vx, vy })
     return (held = null)
@@ -800,6 +1012,18 @@ function use() {
   const at = close()
   if (at && team?.mode === 'relay' && team.turn !== team.id) return pop(`It is ${team.players.find((p) => p.id === team.turn)?.name || 'someone'}'s turn to code`, me.x, me.y - 110, '#ffd23f', 18)
   if (at) return panel(at)
+  if (w.egg && gap(w.egg, 480) < 46 && !atHome()) {
+    const found = recall('eggs', [])
+    const at = skin()
+    const again = found.includes(at)
+    sound('emote')
+    burst(w.egg, 464, ['#ffd23f', '#ffffff', '#ff5fc8'], 24)
+    pop(again ? 'You already found ' + eggNames[at] : `You found ${eggNames[at]}! +50 aura`, me.x, me.y - 110, '#ffd23f', 20)
+    if (again) return
+    store('eggs', [...found, at])
+    shout(bump('eggs'))
+    return addAura(50)
+  }
   const lever = w.levers.find((l) => gap((l.x + 0.5) * T, (l.y + 1) * T) < 60)
   if (lever) {
     w.pulled[lever.x] = !w.pulled[lever.x]
@@ -860,6 +1084,7 @@ function say(what, why) {
     burst(me.x, me.y - 20, ['#ffb02e', '#ffffff', '#8a96b3'], 40, { speed: 420, up: 120 })
   }
   if (what === 'wall') burst(me.x + why * 13, me.y - 20, ['#c9d3e8'], 9, { speed: 150, up: 40, life: 0.35, size: 4, drop: 200 })
+  if (what === 'dash') shout(bump('dashes'))
   if (what === 'dash') burst(me.x, me.y - 26, tint(), 16, { speed: 170, up: 10, life: 0.45, size: 5, drop: 60 })
   if (what === 'warp') {
     burst(me.x, me.y - 26, ['#c45cff', '#f0d0ff', '#3dffb0'], 24, { speed: 260, up: 20 })
@@ -884,6 +1109,12 @@ function say(what, why) {
   burst(me.x, me.y - 24, pool || tint(), 46, { speed: 380, up: 200 })
   shake = 0.3
   flash = 0.25
+  shout(bump('falls'))
+  if (looks.pet === 'cat' && run.cat !== run.at) {
+    run.cat = run.at
+    pop('The cat saved you. This fall does not count', me.x, me.y - 100, '#c9d3e8', 17)
+    return letGo()
+  }
   run.falls++
   if (run.mode === 'clean') me.part = run.part = 0
   letGo()
@@ -898,7 +1129,7 @@ function follow(p, dt) {
 const down = (...all) => all.some((k) => keys.has(k))
 function tick(dt) {
   const near = racing() ? [] : [...peers.values()].filter((p) => p.x !== undefined && !p.gone)
-  step(w, dt, me.dead ? near : [me, ...near])
+  step(w, dt, me.dead || watching() ? near : [me, ...near])
   const holder = me.by && peers.get(me.by)
   if (holder) {
     Object.assign(me, { x: holder.x, y: holder.y - tallest, vx: 0, vy: 0, ground: false, up: holder.up })
@@ -909,7 +1140,7 @@ function tick(dt) {
       me.vy = -500
     }
     me.was = hop
-  } else if (!open && !run.end && !me.mask && !(hunt && seeker(team.id) && waiting() > 0))
+  } else if (!open && !run.end && !watching() && !me.mask && !(hunt && seeker(team.id) && waiting() > 0))
     move(
       w,
       me,
@@ -961,7 +1192,8 @@ function pace(dt) {
 }
 function collect() {
   w.gems.forEach((m, i) => {
-    if (w.got[i] || me.dead || Math.hypot((m.x + 0.5) * T - me.x, (m.y + 0.5) * T - me.y + tallest / 2) > 42) return
+    if (w.got[i] || me.dead || Math.hypot((m.x + 0.5) * T - me.x, (m.y + 0.5) * T - me.y + tallest / 2) > (looks.pet === 'robot' ? 130 : 42)) return
+    shout(bump('gems', (m.big ? 10 : 1) * (looks.pet === 'slime' ? 2 : 1)))
     w.got[i] = true
     run.gems++
     sound('gem')
@@ -996,20 +1228,29 @@ function frame(view) {
     const real = (now - run.zero) / 1000
     if (real - w.time > 0.5) w.time = real
   }
+  const lead = watching() && star()
+  if (lead && lead.id !== seen) {
+    seen = lead.id
+    hud()
+  }
+  if (lead) {
+    if (racing() && lead.room !== undefined && lead.room !== run.at) enter(lead.room)
+    Object.assign(me, { x: lead.x, y: lead.y, vx: 0, face: lead.face, safe: 9 })
+  }
   if (!open || run.zero) for (extra += dt; extra >= 1 / 120; extra -= 1 / 120) tick(1 / 120)
-  if (!run.end && !run.idle) collect()
+  if (!run.end && !run.idle && !watching()) collect()
   watch()
   song(run.idle || run.end ? -1 : run.at)
   hush(!!open)
   if (run.mode === 'endless' && !run.end && !run.idle && time() >= limit) finish()
   if (team?.mode === 'hide' && !run.end) seek(now)
-  if (!open && !run.end && team?.mode !== 'hide' && me.x > (w.parts.at(-1).x + 7) * T - 14) out()
+  if (!open && !run.end && team?.mode !== 'hide' && !watching() && !atHome() && me.x > (w.parts.at(-1).x + 7) * T - 14) out()
   me.squash = (me.squash || 0) * Math.exp(-dt * 12)
   for (const p of peers.values()) follow(p, dt)
   if (team) tellPush(now)
-  if (team && run.zero && now - (sent || 0) > 66) {
+  if (team && !watching() && run.zero && now - (sent || 0) > 66) {
     sent = now
-    send({ t: 'move', x: me.x, y: me.y, f: me.face, s: (me.moving && !open) + (open?.task ? 2 : 0) + (me.ground ? 0 : 4) + (me.dead ? 8 : 0) + (me.dash > 0 ? 16 : 0) + (me.up ? 32 : 0) + (me.small ? 64 : 0) + (me.low ? 128 : 0) + (me.tie || me.zip ? 256 : 0), n: me.part })
+    send({ t: 'move', x: me.x, y: me.y, f: me.face, s: (me.moving && !open) + (open?.task ? 2 : 0) + (me.ground ? 0 : 4) + (me.dead ? 8 : 0) + (me.dash > 0 ? 16 : 0) + (me.up ? 32 : 0) + (me.small ? 64 : 0) + (me.low || me.brake ? 128 : 0) + (me.tie || me.zip ? 256 : 0), n: me.part })
   }
   const face = clock(time())
   if (shown !== face) $('watch').textContent = shown = face
@@ -1058,6 +1299,8 @@ function show(now, dt) {
   }
   banner(now)
   veil(now)
+  toast(now)
+  if (clip) shoot()
 }
 function out() {
   if (needed(jobsOf(), run.done).length) {
@@ -1066,6 +1309,7 @@ function out() {
   }
   if (run.sent !== run.at && !run.falls) {
     addAura(50)
+    shout(bump('clean'))
     pop('No falls! +50 aura', me.x, me.y - 90, '#ffd23f', 26)
   }
   if (team) {
@@ -1096,6 +1340,11 @@ function finish(over, late, place) {
   hold()
   run.end = true
   run.place = place
+  if (watching()) return results()
+  if (!late) {
+    shout(bump('runs'))
+    if (place === 1 && ranks?.length > 1) shout(bump('wins'))
+  }
   const ms = time()
   const key = team ? team.mode + '.' + run.level : bestKey(run.level, run.mode)
   const all = recall('best3', {})
@@ -1123,7 +1372,7 @@ function results() {
   $('panel').hidden = false
   if (team?.mode === 'hide') return hunted()
   const many = run.mode === 'endless'
-  $('panel').innerHTML = `<h1>${many ? `${run.at} rooms in 20 minutes` : order ? (place === 1 ? 'You won!' : `You came ${nth(place)}`) : `Out in ${clock(ms)}`}</h1>
+  $('panel').innerHTML = `<h1>${watching() ? 'They got out' : many ? `${run.at} rooms in 20 minutes` : order ? (place === 1 ? 'You won!' : `You came ${nth(place)}`) : `Out in ${clock(ms)}`}</h1>
     <p>${order ? `Out in ${clock(ms)}. ` : ''}${many ? (!best ? 'First endless run.' : run.at > best ? `New best. The old one was ${best}.` : `Your best is ${best}.`) : !best ? 'First time out.' : ms < best ? `New best. The old one was ${clock(best)}.` : `Your best is ${clock(best)}.`}</p>
     <div class="wide"><table>${
       order
@@ -1157,7 +1406,9 @@ async function setup() {
     <div class="mixer"><label>Sound effects <input type="range" id="fx" min="0" max="100" value="${volume('fx') * 100}"></label>
     <label>Music <input type="range" id="tune" min="0" max="100" value="${volume('music') * 100}"></label></div>
     <p class="hint">${muted() ? 'Sound is off. Press M in the game to turn it on.' : 'Press M in the game to turn all sound off.'}</p>
+    <div class="mixer"><label><input type="checkbox" id="shape" ${recall('tall', true) ? 'checked' : ''}> Record clips tall, for TikTok</label></div>
     <div class="row"><button class="secondary" id="clear">Use the default code</button><button class="secondary" id="cancel">Cancel</button><button class="primary" id="keep">Save</button></div>`
+  $('shape').onchange = (e) => store('tall', e.target.checked)
   $('fx').oninput = (e) => setVolume('fx', e.target.value / 100)
   $('fx').onchange = () => sound('gem')
   $('tune').oninput = (e) => setVolume('music', e.target.value / 100)
@@ -1204,18 +1455,20 @@ function shut() {
 function panel(at) {
   keys.clear()
   open = at
+  opened = performance.now()
   const task = get(at.task)
   if (task.kind) return puzzle(at, task)
   const { bag } = run
   const hint = task.p?.hint
-  $('panel').className = 'task'
+  $('panel').className = task.plain ? 'task plain' : 'task'
   $('panel').hidden = false
   $('panel').innerHTML = `<div class="cap"><h2>${esc(task.name)}</h2>${task.rating ? `<span class="hint">${task.rating}</span>` : ''}<span class="tools">
       ${bag.hint && hint ? `<button class="secondary" id="hint">Use hint (${bag.hint})</button>` : ''}
+      ${looks.pet === 'duck' && hint && run.duck !== run.at ? '<button class="secondary" id="duck">Ask the duck</button>' : ''}
       ${bag.swap ? `<button class="secondary" id="swap">Swap task (${bag.swap})</button>` : ''}
       <button class="secondary" id="shut">Close (Esc)</button></span></div>
     <div class="desk${task.p ? ' real' : ''}">
-      <div>${task.p ? statement(task.p) : `${task.plain ? `<h3>${esc(task.goal)}</h3>` : ''}${task.plain ? '' : '<canvas id="view"></canvas>'}<div class="hint" id="data"></div>`}</div>
+      <div>${task.p ? statement(task.p) : `${task.plain ? `<p class="goal">${esc(task.goal).replace(/`(.+?)`/g, '<code>$1</code>')}</p>` : ''}${task.plain ? '' : '<canvas id="view"></canvas>'}<div id="data" ${task.plain ? '' : 'class="hint"'}></div>`}</div>
       <div><div id="tip" class="warn" hidden></div>${task.p || task.plain ? '' : `<p>${esc(task.goal)}</p>${task.given ? `<code>${esc(task.given)}</code>` : ''}`}
         <div id="hand">Loading the editor…</div>
         <div class="row"><button class="primary" id="go">Run (Ctrl+Enter)</button><p id="said" role="status"></p></div>
@@ -1223,12 +1476,22 @@ function panel(at) {
     </div>`
   if (!task.p) {
     const first = run.cases[task.id][0]
-    if (task.plain) $('data').innerHTML = `Example<pre>${esc(task.show(first.data))}</pre>Should return<pre>${esc(String(task.solve(first.data)))}</pre>`
+    if (task.plain)
+      $('data').innerHTML = `<div class="pair"><div><b>Your function gets</b><pre>${esc(task.show(first.data))}</pre></div><div><b>It should ${task.id.startsWith('pillars') ? 'sort them to' : 'return'}</b><pre>${esc(String(task.solve(first.data)))}</pre></div></div>${task.why ? `<p>${esc(task.why)}</p>` : ''}
+        <p class="hint">Write only this function. The game reads the input, calls it and checks the answer.</p>`
     else {
       scene(task, [[first.data]], 0)
       $('data').textContent = task.show(first.data)
     }
   }
+  if ($('duck'))
+    $('duck').onclick = () => {
+      run.duck = run.at
+      $('duck').remove()
+      $('tip').textContent = 'Quack. ' + hint
+      $('tip').hidden = false
+      save()
+    }
   if ($('hint'))
     $('hint').onclick = () => {
       bag.hint--
@@ -1417,7 +1680,7 @@ async function wrong(task, miss) {
     $('said').innerHTML = `<b>${miss.i ? 'Edge case: ' + note : 'Not yet'}.</b> ${miss.why}`
     $('log').innerHTML = `<div class="three">${[
       ['Input', task.show(data)],
-      ['Your code', miss.why ? '' : miss.got],
+      ['Your code gave', miss.why ? '' : miss.got],
       ['Should be', String(task.solve(data))],
     ]
       .map(([name, s]) => `<div><b>${name}</b><pre>${esc(s)}</pre></div>`)
@@ -1507,6 +1770,7 @@ function shorter(task) {
   const count = (s) => s.replace(/\/\/.*|#.*|using namespace std;|\s/g, '').length
   if (!model || count(run.code[task.id]) >= count(model)) return
   addAura(40)
+  shout(bump('short'))
   return '<li><b>+40</b> aura, shorter than the model solution</li>'
 }
 function puzzle(at, task) {
@@ -1573,13 +1837,13 @@ function draw(now, dt, calm) {
   const near = !open && !run.end && close()
   const crew = team?.players || []
   Object.assign(me, { ...worn(look), hot: run.hot, holding: !!held || !!buddy, hang: !!(me.tie || me.zip), tag: team && title(), color: team ? crew.find((p) => p.id === team.id)?.color : 0 })
-  const all = [...[...peers.values()].filter((p) => p.x !== undefined && !p.gone && !p.apart), ...(me.dead || run.idle ? [] : [me])]
+  const all = [...[...peers.values()].filter((p) => p.x !== undefined && !p.gone && !p.apart), ...(me.dead || run.idle || watching() ? [] : [me])]
   for (const p of all) {
     if (p !== me) Object.assign(p, { ...worn(p.look), tag: team.mode === 'hide' && !seeker(p.id) ? '' : p.name, ghost: racing(), holding: w.crates.some((c) => c.held === p.id) })
     tail(p, dt)
   }
   const pets = all.map((p) => [p, p === me ? look.pet : p.look.pet]).filter((x) => x[1]).map(([p, id]) => ({ id, face: p.face, ...trail(p, now) }))
-  paint(g, w, { cam, now, dt, calm, scale: size, at: run.at % themes.length, dark: w.rule === 'dark', people: all, pets, near, me: run.idle ? null : me, aim: target, title: (id) => get(id).name + (get(id).rating ? '  ' + get(id).rating : '') })
+  paint(g, w, { cam, now, dt, calm, scale: size, at: skin(), home: atHome() && recall('home', []), egg: !atHome() && !run.idle && w.egg, dark: w.rule === 'dark', people: all, pets, near, me: run.idle ? null : me, aim: target, title: (id) => get(id).name + (get(id).rating ? '  ' + get(id).rating : '') })
 }
 function trail(who, now) {
   const pet = (who.pet ||= { x: who.x, y: who.y })
