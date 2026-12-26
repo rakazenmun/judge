@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { open } from './judge.js'
-import { ends, inside, tally } from './public/race.js'
+import { ends, inside, tally, total } from './public/race.js'
 
 const refuse = (status, text) => Object.assign(Error(text), { status, text })
 const boss = (id) => ({ owner: '', admin: true, id })
@@ -48,8 +48,7 @@ export function contests(rpc, find) {
     const rows = []
     for (const { id, code } of items) {
       const p = code ? await find(code) : await rpc('get', { owner: req.owner, id: Number(id) })
-      if (!p || (code && hidden(code) && !mine.includes(code)))
-        throw refuse(400, 'One of the problems does not exist.')
+      if (!p || (code && hidden(code) && !mine.includes(code))) throw refuse(400, 'One of the problems does not exist.')
       if (code) {
         rows.push({ code, name: p.live.name, full: full(p.live) })
         continue
@@ -93,7 +92,14 @@ export function contests(rpc, find) {
           : await rpc('history', { owner: id })
         const mine = all.filter((r) => inside(c, r))
         wait ||= mine.some((r) => ['Queued', 'Running'].includes(r.verdict))
-        return { id, name, done: tally(c, mine.map((r) => ({ ...r, score: (100 * r.score) / c.full[r.problem] }))) }
+        return {
+          id,
+          name,
+          done: tally(
+            c,
+            mine.map((r) => ({ ...r, score: (100 * r.score) / c.full[r.problem] })),
+          ),
+        }
       }),
     )
     boards.set(c.id, { at: Date.now(), rows })
@@ -104,6 +110,7 @@ export function contests(rpc, find) {
     return rows
   }
   const brief = (c, owner) => ({
+    mode: c.mode || 'private',
     id: c.id,
     name: c.name,
     start: c.start,
@@ -140,9 +147,15 @@ export function contests(rpc, find) {
     if (!(start > Date.now() - 60000 && start < Date.now() + 366 * 86400000))
       throw refuse(400, 'Choose a start time in the next year.')
     if (!(hours >= 0.5 && hours <= 72)) throw refuse(400, 'Choose a length from 0.5 to 72 hours.')
+    const mode = body.mode || c.mode || 'private'
+    if (!['private', 'public', 'rated', 'duel'].includes(mode) || (mode === 'rated' && !req.admin))
+      throw refuse(403, 'Only admins can host rated contests.')
+    if (mode === 'duel' && (body.problems?.length !== 1 || c.players.length > 2))
+      throw refuse(400, 'A duel needs one problem and at most two players.')
+    if (c.players.length && mode !== (c.mode || 'private')) throw refuse(409, 'Players have already joined.')
     const rows = await choose(body.problems, req, auto)
     const codes = rows.map((p) => p.code)
-    const next = { ...c, name, start, hours, codes: [], names: {}, full: {} }
+    const next = { ...c, mode, name, start, hours, codes: [], names: {}, full: {} }
     next.fresh = c.fresh.filter((code) => codes.includes(code))
     list = [...list.filter((x) => x.id !== c.id), next]
     try {
@@ -158,6 +171,40 @@ export function contests(rpc, find) {
     hidden,
     held,
     opens,
+    async league(owner) {
+      const rounds = list.filter((c) => ['public', 'rated'].includes(c.mode))
+      const players = new Map(),
+        changes = []
+      for (const c of rounds
+        .filter((c) => c.mode === 'rated' && Date.now() >= ends(c))
+        .sort((a, b) => ends(a) - ends(b) || a.id.localeCompare(b.id))) {
+        const rows = (await board(c)).filter((r) => Object.values(r.done).some((d) => d.tries))
+        if (!c.board || rows.length < 2) continue
+        const field = rows.map((r) => ({
+          ...r,
+          score: total({ ...c, done: r.done }),
+          time: Math.max(0, ...Object.values(r.done).map((d) => d.time || 0)),
+          rating: players.get(r.id)?.rating ?? 1200,
+        }))
+        for (const p of field) {
+          let delta = 0
+          for (const q of field)
+            if (q !== p) {
+              const diff = p.score - q.score || q.time - p.time
+              delta += (diff > 0 ? 1 : diff < 0 ? 0 : 0.5) - 1 / (1 + 10 ** ((q.rating - p.rating) / 400))
+            }
+          delta = Math.round((delta * 64) / (field.length - 1))
+          const rating = p.rating + delta
+          players.set(p.id, { name: p.name, rating, me: p.id === owner })
+          if (p.id === owner) changes.push({ name: c.name, rating, delta, id: c.id })
+        }
+      }
+      return {
+        changes,
+        players: [...players.values()].sort((a, b) => b.rating - a.rating),
+        rounds: rounds.map((c) => brief(c, owner)).sort((a, b) => b.start - a.start),
+      }
+    },
     mine: (owner) =>
       list
         .filter((c) => c.owner === owner || c.players.some((p) => p.id === owner))
@@ -175,16 +222,22 @@ export function contests(rpc, find) {
       return write(c, body, req, auto)
     },
     async remove(id, req) {
-      own(id, req)
+      const c = own(id, req)
+      if (c.mode === 'rated' && Date.now() >= c.start) throw refuse(409, 'Rated rounds are locked after the start.')
       list = list.filter((c) => c.id !== id)
       await save(id)
     },
     async join(id, name, req) {
       const c = get(id)
-      const text = String(name || '').trim().slice(0, 40)
+      const text = String(name || '')
+        .trim()
+        .slice(0, 40)
       if (!text) throw refuse(400, 'Add your name.')
       if (Date.now() >= ends(c)) throw refuse(409, 'This contest is over.')
       const me = c.players.find((p) => p.id === req.owner)
+      if (!me && ['rated', 'duel'].includes(c.mode) && Date.now() >= c.start)
+        throw refuse(409, 'Registration closed at the start.')
+      if (!me && c.mode === 'duel' && c.players.length >= 2) throw refuse(409, 'This duel is full.')
       if (!me && c.players.length >= 100) throw refuse(409, 'This contest is full.')
       if (me) me.name = text
       else c.players.push({ id: req.owner, name: text })

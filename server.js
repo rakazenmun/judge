@@ -1,3 +1,4 @@
+import { community } from './community.js'
 import express from 'express'
 import helmet from 'helmet'
 import { rateLimit } from 'express-rate-limit'
@@ -46,11 +47,7 @@ const maps = levels(rpc)
 async function catalog() {
   if (list && Date.now() < fresh) return list
   const seen = [meet.seen(), ring.seen(), maps.seen()]
-  wait ??= Promise.all([
-    rpc('catalog'),
-    rpc('version').catch(() => 0),
-    rpc('settings').catch(() => null),
-  ])
+  wait ??= Promise.all([rpc('catalog'), rpc('version').catch(() => 0), rpc('settings').catch(() => null)])
     .then(([rows, version, settings]) => {
       if (!settings && version >= 3) throw Error('Settings did not load')
       const have = new Set(rows.map((p) => p.code))
@@ -105,9 +102,7 @@ async function seed(rows) {
 }
 const shown = async () => (await catalog()).filter((p) => !meet.hidden(p.code))
 const find = async (code) => (await shown()).find((p) => p.code === code)
-const tests = async (code) =>
-  (await rpc('tests', { problem: code }).catch(() => null)) ||
-  loadSeed(code).tests
+const tests = async (code) => (await rpc('tests', { problem: code }).catch(() => null)) || loadSeed(code).tests
 
 const app = express()
 app.set('trust proxy', 1)
@@ -151,7 +146,12 @@ app.get('/api/config', async (req, res) => {
 })
 app.get('/api/problems', async (req, res) => {
   const secret = { hint: '', editorial: '', held: true }
-  const rows = (await shown()).map(({ code, live, solved }) => ({ code, solved, ...live, ...(meet.held(code) && secret) }))
+  const rows = (await shown()).map(({ code, live, solved }) => ({
+    code,
+    solved,
+    ...live,
+    ...(meet.held(code) && secret),
+  }))
   res.json({ problems: rows, guide })
 })
 app.get('/api/tests/:code', async (req, res) => {
@@ -167,9 +167,7 @@ app.get('/api/levels/:code', async (req, res) => {
 })
 
 // Accounts
-const clerk = auth
-  ? clerkMiddleware({ authorizedParties: [origin], jwtKey: env.CLERK_JWT_KEY })
-  : null
+const clerk = auth ? clerkMiddleware({ authorizedParties: [origin], jwtKey: env.CLERK_JWT_KEY }) : null
 app.use('/api', async (req, res, next) => {
   res.set('Cache-Control', 'no-store')
   if (!auth) return res.status(503).json({ error: 'Sign-in is not configured here.' })
@@ -210,8 +208,7 @@ app.get('/api/me', async (req, res) =>
 )
 app.put('/api/marks/:code', small, async (req, res) => {
   const color = req.body?.color ?? null
-  if (!(await find(req.params.code)) && !guide.some((p) => p.code === req.params.code))
-    return res.sendStatus(404)
+  if (!(await find(req.params.code)) && !guide.some((p) => p.code === req.params.code)) return res.sendStatus(404)
   if (![null, 'green', 'yellow', 'orange', 'red'].includes(color)) return res.sendStatus(400)
   await rpc('mark', { owner: req.owner, problem: req.params.code, color })
   res.json(true)
@@ -219,7 +216,8 @@ app.put('/api/marks/:code', small, async (req, res) => {
 app.put('/api/notes/:code', small, async (req, res) => {
   const text = req.body?.text
   if (typeof text !== 'string' || text.length > 20000) return res.sendStatus(400)
-  if (['contest', 'redo'].includes(req.params.code) || (await find(req.params.code))) await rpc('note', { owner: req.owner, problem: req.params.code, text })
+  if (['contest', 'redo', 'practicePrefs'].includes(req.params.code) || (await find(req.params.code)))
+    await rpc('note', { owner: req.owner, problem: req.params.code, text })
   res.json(true)
 })
 for (const op of ['status', 'history'])
@@ -235,22 +233,17 @@ app.get('/api/submissions/:id', async (req, res) => {
   if (p) row.tests = row.tests?.map((t, i) => (i < p.live.samples.length ? t : { v: t.v, ms: t.ms, kb: t.kb }))
   res.json(row)
 })
-app.post(
-  '/api/submissions',
-  limit(20, 'Submission limit reached. Try again later.'),
-  small,
-  async (req, res) => {
-    if (!run) return res.status(503).json({ error: 'Judge not configured.' })
-    const { problem, source } = req.body || {}
-    if (typeof source !== 'string' || !source.trim() || Buffer.byteLength(source) > 65536)
-      return res.status(400).json({ error: 'Add C++ code up to 64 KB.' })
-    if (!(await find(problem))) return res.status(400).json({ error: 'Choose a problem.' })
-    const row = await rpc('submit', { owner: req.owner, problem, source })
-    if (!row) return res.status(429).json({ error: 'Wait for a pending submission to finish.' })
-    res.status(202).json(row)
-    work()
-  },
-)
+app.post('/api/submissions', limit(20, 'Submission limit reached. Try again later.'), small, async (req, res) => {
+  if (!run) return res.status(503).json({ error: 'Judge not configured.' })
+  const { problem, source } = req.body || {}
+  if (typeof source !== 'string' || !source.trim() || Buffer.byteLength(source) > 65536)
+    return res.status(400).json({ error: 'Add C++ code up to 64 KB.' })
+  if (!(await find(problem))) return res.status(400).json({ error: 'Choose a problem.' })
+  const row = await rpc('submit', { owner: req.owner, problem, source })
+  if (!row) return res.status(429).json({ error: 'Wait for a pending submission to finish.' })
+  res.status(202).json(row)
+  work()
+})
 async function recipe({ code, live }) {
   if (seedLive.some((p) => p.code === code && p.live.v === live.v)) return loadSeed(code).draft
   const boss = { owner: '', admin: true }
@@ -277,8 +270,7 @@ app.post('/api/submissions/:id/small', limit(20, 'Search limit reached. Try agai
 
 // Polygon
 const desk = (req, extra) => ({ owner: req.owner, admin: req.admin, id: number(req.params.id), ...extra })
-const reply = (res, row) =>
-  !row ? res.sendStatus(404) : row.error ? res.status(409).json(row) : res.json(row)
+const reply = (res, row) => (!row ? res.sendStatus(404) : row.error ? res.status(409).json(row) : res.json(row))
 app.get('/api/polygon', async (req, res) => {
   const rows = await rpc('desk', desk(req))
   res.json(rows.map((p) => ({ ...p, opens: meet.opens(p.code) })))
@@ -353,7 +345,9 @@ app.use('/api/keys', async (req, res, next) => {
 })
 app.get('/api/keys', (req, res) => res.json(ring.mine(req.owner)))
 app.post('/api/keys', limit(20, 'Too many new keys. Try again later.'), small, async (req, res) => {
-  const name = String(req.body?.name || '').trim().slice(0, 40)
+  const name = String(req.body?.name || '')
+    .trim()
+    .slice(0, 40)
   if (!name) return res.status(400).json({ error: 'Add a name.' })
   if (ring.mine(req.owner).length >= 5) return res.status(409).json({ error: 'You can have 5 keys. Delete one first.' })
   res.status(201).json({ key: await ring.create(req.owner, name) })
@@ -378,6 +372,16 @@ app.delete('/api/levels/:code', async (req, res) => {
 })
 
 // Contests
+const clubs = community(rpc, meet, find)
+app.get('/api/league', async (req, res) => {
+  await catalog()
+  res.json(await meet.league(req.owner))
+})
+app.get('/api/clubs', async (req, res) => res.json(await clubs(req.owner)))
+app.post('/api/clubs', limit(30, 'Try again later.'), small, async (req, res) => {
+  await catalog()
+  res.json(await clubs(req.owner, req.body))
+})
 app.use('/api/contests', async (req, res, next) => {
   await catalog()
   next()

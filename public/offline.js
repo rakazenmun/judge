@@ -3,7 +3,7 @@ import { db } from './store.js'
 const kept = 'wnbase-offline-1'
 const shell = [
   '/',
-  '/app.js',
+  '/app.js','/hub.js',
   '/aura.js',
   '/blocks.js',
   '/code.js',
@@ -174,7 +174,14 @@ function ask(op, data = {}) {
     builder.postMessage({ id: count, op, ...data })
   })
 }
-function exec(job, ms) {
+// A stress test and a pending offline submission can share the worker.
+let running=Promise.resolve()
+function exec(job,ms){
+  const result=running.then(()=>execute(job,ms))
+  running=result.catch(()=>{})
+  return result
+}
+function execute(job, ms) {
   runner ??= new Worker('/run.js', { type: 'module' })
   return new Promise((done) => {
     const late = setTimeout(() => {

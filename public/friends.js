@@ -24,16 +24,17 @@ const phase = (c) => (Date.now() < c.start ? 'Upcoming' : Date.now() < ends(c) ?
 export async function friends() {
   const rows = await api('contests')
   if (!$('friends')) return
-  $('friends').innerHTML = `<div class="box"><div class="cap"><h2>Contests with friends</h2><a class="secondary" href="/contest/new">New contest</a></div>${
-    rows.length
-      ? `<div class="wide"><table><thead><tr><th>Name</th><th>Starts</th><th>Length</th><th>State</th><th class="num">Players</th></tr></thead><tbody>${rows
-          .map(
-            (c) =>
-              `<tr><td><a href="/contest/${c.id}">${esc(c.name)}</a></td><td>${when(c.start)}</td><td>${long(c.hours)}</td><td>${phase(c)}</td><td class="num">${c.players}</td></tr>`,
-          )
-          .join('')}</tbody></table></div>`
-      : '<div class="empty">None yet. Make one, or open a link from a friend.</div>'
-  }</div>`
+  $('friends').innerHTML =
+    `<div class="box"><div class="cap"><h2>Contests with friends</h2><a class="secondary" href="/contest/new">New contest</a></div>${
+      rows.length
+        ? `<div class="wide"><table><thead><tr><th>Name</th><th>Starts</th><th>Length</th><th>State</th><th class="num">Players</th></tr></thead><tbody>${rows
+            .map(
+              (c) =>
+                `<tr><td><a href="/contest/${c.id}">${esc(c.name)}</a></td><td>${when(c.start)}</td><td>${long(c.hours)}</td><td>${phase(c)}</td><td class="num">${c.players}</td></tr>`,
+            )
+            .join('')}</tbody></table></div>`
+        : '<div class="empty">None yet. Make one, or open a link from a friend.</div>'
+    }</div>`
 }
 
 // Form
@@ -57,6 +58,7 @@ export async function plan(id) {
     title: old ? 'Edit contest' : 'New contest',
     html: `<form class="box" id="form"><div class="cap"><h2>${old ? 'Edit contest' : 'New contest'}</h2></div><div class="in fields">
       <label for="name">Name</label><input id="name" maxlength="80" required value="${esc(old?.name || '')}">
+      <label for="mode">Format</label><select id="mode">${[['private', 'Invite link'], ['public', 'Public'], ['duel', '1v1 duel · one problem'], ...(state.me.admin ? [['rated', 'Public rated']] : [])].map(([v, t]) => `<option value="${v}" ${v === (old?.mode || new URLSearchParams(location.search).get('mode')) ? 'selected' : ''}>${t}</option>`).join('')}</select>
       <label for="start">Starts</label><input type="datetime-local" id="start" required value="${local(old?.start || next)}">
       <label for="hours">Hours</label><input type="number" id="hours" min="0.5" max="72" step="0.5" required value="${old?.hours || 2}">
       <label for="add">Problems</label><div><ol id="chosen"></ol><select id="add"><option value="">Add a problem</option>${
@@ -92,6 +94,7 @@ export async function plan(id) {
         $('save').disabled = true
         await ask(async () => {
           const body = {
+            mode: $('mode').value,
             name: $('name').value,
             start: new Date($('start').value).getTime(),
             hours: Number($('hours').value),
@@ -146,7 +149,7 @@ function page(c) {
   const until = soon ? c.start : ends(c)
   const timer = `<b class="clock">${soon ? 'Starts in ' : ''}<span id="clock" data-until="${until}">${clock(until - Date.now())}</span></b>`
   return `<div class="box"><div class="cap"><h2>${esc(c.name)}</h2>${over ? '<b>Over</b>' : timer}</div>
-    <div class="in"><p>${soon ? 'Starts' : 'Started'} ${when(c.start)}. ${long(c.hours)}, ${count(c.problems)}, 1000 points in total. Your best submission counts.</p>
+    <div class="in"><p>${esc(c.mode)} · ${soon ? 'Starts' : 'Started'} ${when(c.start)}. ${long(c.hours)}, ${count(c.problems)}, 1000 points in total. Your best submission counts.</p>
     ${over ? '' : `<p class="row">Link for your friends: <span id="link">${location.origin}/contest/${c.id}</span><button type="button" class="secondary" data-copy="link">Copy</button></p>`}
     ${
       me

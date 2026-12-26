@@ -1,3 +1,4 @@
+import {badges,prefs} from "./hub.js"
 import { $, recall, store } from './ui.js'
 import { esc } from './text.js'
 import * as offline from './offline.js'
@@ -85,12 +86,14 @@ export async function profile() {
   return {
     title: 'Profile',
     html: `<div class="box"><div class="in bio"><div><strong id="rank"></strong><h1 id="handle"></h1><div id="score"></div>
-      <div>${done} solved here · ${state.me.total} submissions</div></div>
+      <div>${done} solved here · ${state.me.total} submissions</div><div>${esc(prefs().motto)} ${badges().includes(prefs().badge) ? esc(prefs().badge) : ""}</div><p><a href="/practice">Achievements and analytics</a> · <a href="/practice?tab=league">WNBase rating</a></p></div>
       <div><b>Codeforces</b><div id="note"></div>${offline.on() ? '' : '<form id="lookup" class="row"><input id="who" aria-label="Codeforces handle" required pattern="[A-Za-z0-9_.\\-]{3,24}" placeholder="Codeforces handle"><button class="secondary">View</button></form>'}</div></div></div>
       <div class="box"><div class="cap"><h2>Rating changes</h2></div><div class="in"><div id="chart"></div><p id="hover" class="hint"></p></div></div>
       <div class="box"><div class="cap"><h2>Rated contests</h2></div><div class="wide"><table><thead><tr><th>Contest</th><th>Date</th><th class="num">Rank</th><th class="num">Change</th><th class="num">Rating</th></tr></thead><tbody id="rounds"></tbody></table></div></div>`,
     ready() {
-      draw(kept, 'rakazen', false)
+      const cached=recall('cfRatings',null)
+      if(cached?.who===recall('handle','rakazen'))draw(cached.result,cached.who,false)
+      else draw(kept, 'rakazen', false)
       if (offline.on()) return
       const look = async (who) => {
         try {
@@ -102,6 +105,7 @@ export async function profile() {
           if (!$('chart')) return
           draw(result, who, true)
           store('handle', who)
+          store('cfRatings',{who,result})
         } catch {
           if ($('note')) $('note').textContent = `Could not load ${who} from Codeforces.`
         }
