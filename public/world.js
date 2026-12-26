@@ -253,7 +253,7 @@ export function build(room) {
         const wire = n * 3 + letters[c]
         if ('123'.includes(c)) w.pads.push({ ...at, wire, down: 0 })
         if ('uvw'.includes(c)) w.levers.push({ ...at, wire })
-        if (c === 'C') w.crates.push({ x: (at.x + 0.5) * T, y: (y + 1) * T, vx: 0, vy: 0, home: [(at.x + 0.5) * T, (y + 1) * T], part: n })
+        if (c === 'C') w.crates.push({ x: (at.x + 0.5) * T, y: (y + 1) * T, vx: 0, vy: 0, half: 20, high: 42, home: [(at.x + 0.5) * T, (y + 1) * T], part: n })
         if (c === 'o') w.gems.push(at)
         if (c === 's') w.springs.push({ ...at, hit: -9 })
         if ('!^'.includes(c)) w.beams.push({ ...at, late: c === '^' ? 1.3 : 0 })
@@ -266,14 +266,18 @@ export function build(room) {
     left += wide
   })
   w.wide = left
-  for (const b of w.beams) for (b.end = b.y + 1; !hard(w, b.x, b.end); ) b.end++
+  w.locks = w.parts.filter((p) => p.name === 'lock').map((p) => p.id)
+  for (const b of w.beams) for (b.end = b.y + 1; !hard(w, b.x, b.end) && !liquid(w, b.x, b.end); ) b.end++
   for (const f of w.fans) for (f.top = f.y; f.top > f.y - 9 && !hard(w, f.x, f.top - 1); ) f.top--
   for (const l of w.lifts) spot(w, l)
   return w
 }
 
 // Tiles
-const pool = '~-%'
+export const liquid = (w, x, y) => {
+  const c = w.grid[y]?.[x]
+  return typeof c === 'string' && '~-%'.includes(c) ? c : ''
+}
 export function hard(w, x, y) {
   if (y < 0 || x < 0 || x >= w.wide) return true
   const c = w.grid[y]?.[x]
@@ -281,7 +285,7 @@ export function hard(w, x, y) {
   if (c.c === 'U') return !w.on[c.wire]
   if (c.c === 'X') return !!w.on[c.wire]
   if (c.c === 'D') return !w.open[c.wire]
-  return '#i<>!^f~-%'.includes(c)
+  return '#i<>!^f'.includes(c)
 }
 const cell = (v) => Math.floor(v / T)
 export const wave = (w, s) => (1 - Math.cos((w.time / s.t) * Math.PI * 2)) / 2
@@ -291,6 +295,77 @@ function spot(w, l) {
   const k = l.wire === undefined ? wave(w, l) : l.at * l.at * (3 - 2 * l.at)
   l.px = (l.x + l.dx * k) * T
   l.py = (l.y + l.dy * k) * T
+}
+
+// Collide
+const tiny = 0.001
+const boxes = (w, b) => w.crates.filter((c) => c !== b && c !== b.box && !c.held)
+const across = (b, c) => b.x + b.half > c.x - c.half + tiny && b.x - b.half < c.x + c.half - tiny
+const level = (b, c) => b.y > c.y - c.high + tiny && b.y - b.high < c.y - tiny
+export const touch = (b, c) => across(b, c) && level(b, c)
+function shiftX(w, b, dx) {
+  if (!dx) return
+  const way = Math.sign(dx)
+  const from = b.x + way * b.half
+  let to = from + dx
+  let hit
+  const [high, low] = [cell(b.y - b.high + tiny), cell(b.y - tiny)]
+  for (let x = cell(from - way * tiny) + way; way > 0 ? x * T < to : (x + 1) * T > to; x += way) {
+    for (let y = high; y <= low; y++) if (hard(w, x, y)) hit = 'wall'
+    if (!hit) continue
+    to = (way > 0 ? x : x + 1) * T
+    break
+  }
+  for (const c of boxes(w, b)) {
+    const edge = c.x - way * c.half
+    if (!level(b, c) || (from - edge) * way > tiny || (to - edge) * way <= 0) continue
+    to = edge
+    hit = c
+  }
+  b.x = to - way * b.half
+  return hit
+}
+function shiftY(w, b, dy, thin) {
+  const way = Math.sign(dy)
+  const from = way > 0 ? b.y : b.y - b.high
+  let to = from + dy
+  let hit
+  const [left, right] = [cell(b.x - b.half + tiny), cell(b.x + b.half - tiny)]
+  for (let y = cell(from - way * tiny) + way; way > 0 ? y * T < to : (y + 1) * T > to; y += way) {
+    for (const x of [left, right, cell(b.x)]) {
+      const c = w.grid[y]?.[x]
+      if (hard(w, x, y)) hit = c?.c || c || '#'
+      else if (way > 0 && c === '=' && !thin) hit ||= c
+    }
+    if (!hit) continue
+    to = (way > 0 ? y : y + 1) * T
+    break
+  }
+  for (const c of boxes(w, b)) {
+    const edge = way > 0 ? c.y - c.high : c.y
+    if (!across(b, c) || (from - edge) * way > tiny || (to - edge) * way <= 0) continue
+    to = edge
+    hit = c
+  }
+  if (way > 0 && !thin)
+    for (const l of w.lifts) {
+      if (b.x + b.half <= l.px || b.x - b.half >= l.px + l.w * T || from > l.py - (l.my || 0) + 1 || to < l.py) continue
+      to = l.py
+      hit = l
+    }
+  b.y = way > 0 ? to : to + b.high
+  return hit
+}
+export function free(w, b) {
+  for (let y = cell(b.y - b.high + tiny); y <= cell(b.y - tiny); y++)
+    for (let x = cell(b.x - b.half + tiny); x <= cell(b.x + b.half - tiny); x++) if (hard(w, x, y)) return false
+  return !boxes(w, b).some((c) => touch(b, c))
+}
+function ride(w, b, thin) {
+  const l = b.on
+  if (!l?.w || thin) return
+  if (l.mx) shiftX(w, b, l.mx)
+  if (l.my) shiftY(w, b, l.my)
 }
 
 // Step
@@ -303,7 +378,7 @@ export function step(w, dt, bodies) {
     l.mx = l.px - x
     l.my = l.py - y
   }
-  for (const c of w.crates) if (!c.held && !c.far) fall(w, c, dt)
+  for (const c of w.crates) if (!c.held) fall(w, c, dt)
   for (const p of w.pads) {
     const on = (b) => Math.abs(b.x - (p.x + 0.5) * T) < 32 && Math.abs(b.y - (p.y + 1) * T) < 12
     const now = bodies.some(on) || w.crates.some((c) => !c.held && on(c))
@@ -312,59 +387,22 @@ export function step(w, dt, bodies) {
   w.on = []
   for (const p of w.pads) w.on[p.wire] ||= p.down > 0
   for (const l of w.levers) w.on[l.wire] ||= !!w.pulled[l.x]
-  w.open = w.parts.filter((p) => p.name === 'lock').map((p) => w.jobs.every((j) => j.hall !== p.id || w.done[j.task] !== undefined))
+  w.open = w.locks.map((id) => w.jobs.every((j) => j.hall !== id || w.done[j.task] !== undefined))
 }
-function top(w, b, from, to, thin) {
-  let best
-  const test = (y, on) => {
-    if (y >= from - 1 && y <= to && !(y >= best?.y)) best = { y, on }
-  }
-  for (const x of [cell(b.x - b.half + 1), cell(b.x + b.half - 1)])
-    for (let y = cell(from); y <= cell(to); y++) {
-      const c = w.grid[y]?.[x]
-      if (pool.includes(c) && typeof c === 'string') test(y * T + 12, c)
-      else if (hard(w, x, y)) test(y * T, c)
-      else if (c === '=' && !thin) test(y * T, c)
-    }
-  if (!thin) {
-    for (const l of w.lifts) if (b.x + b.half > l.px && b.x - b.half < l.px + l.w * T) test(l.py, l)
-    for (const c of w.crates) if (c !== b && !c.held && b.half < 20 && Math.abs(c.x - b.x) < b.half + 21) test(c.y - 42, c)
-  }
-  return best
-}
-function side(w, b, dx, step) {
-  const x = b.x + dx
-  const edge = cell(x + Math.sign(dx) * b.half)
-  for (let y = cell(b.y - b.high + 1); y <= cell(b.y - step - 1); y++) if (hard(w, edge, y)) return edge
-}
-function slide(w, b, dx, step) {
-  if (!dx) return
-  const edge = side(w, b, dx, step)
-  if (edge === undefined) return void (b.x += dx)
-  b.x = dx > 0 ? edge * T - b.half - 0.01 : (edge + 1) * T + b.half + 0.01
-  return true
-}
-const cap = (w, b) => [cell(b.x - b.half + 1), cell(b.x + b.half - 1)].some((x) => hard(w, x, cell(b.y - b.high)))
 export function reset(c) {
-  Object.assign(c, { x: c.home[0], y: c.home[1], vx: 0, vy: 0, held: 0, far: false, born: 0 })
+  Object.assign(c, { x: c.home[0], y: c.home[1], vx: 0, vy: 0, held: 0, on: null })
 }
 function fall(w, c, dt) {
-  Object.assign(c, { half: 20, high: 40 })
-  c.vy = Math.min(900, c.vy + 1900 * dt)
-  if (slide(w, c, c.vx * dt, 14)) c.vx *= -0.3
-  const from = c.y
-  c.y += c.vy * dt
-  const land = c.vy >= 0 && top(w, c, from, c.y)
-  c.rest = !!land
-  if (land) {
-    if (pool.includes(land.on) && typeof land.on === 'string') return reset(c)
-    c.y = land.y
-    c.vy = 0
-    c.vx *= 0.7
-    if (Math.abs(c.vx) < 8) c.vx = 0
-    if (land.on?.mx) c.x += land.on.mx
-    if (land.on?.my > 0) c.y += land.on.my
-  } else if (c.vy < 0 && cap(w, c)) c.vy = 0
+  const wet = liquid(w, cell(c.x), cell(c.y - 12))
+  ride(w, c)
+  c.vy = Math.min(wet ? 130 : 900, c.vy + 1900 * dt)
+  if (shiftX(w, c, c.vx * dt)) c.vx *= -0.25
+  const hit = shiftY(w, c, c.vy * dt)
+  c.on = c.vy > 0 ? hit : null
+  if (hit) c.vy = 0
+  if (c.on || wet) c.vx *= 1 - dt * 14
+  if (Math.abs(c.vx) < 6) c.vx = 0
+  if (c.on === '<' || c.on === '>') shiftX(w, c, (c.on === '<' ? -140 : 140) * dt)
   if (c.y > H * T + 60) reset(c)
 }
 
@@ -374,7 +412,7 @@ export function body(w, x, y, hot) {
 }
 export function check(w, p) {
   const at = w.parts[p.part]
-  Object.assign(p, { x: (at.x + 1) * T, y: 10 * T, vx: 0, vy: 0, dead: 0, safe: 0.8, ground: true, born: w.time })
+  Object.assign(p, { x: (at.x + 1) * T, y: 10 * T, vx: 0, vy: 0, dead: 0, safe: 0.8, ground: true, on: '#', wet: false, half: 13, high: 44, box: null })
 }
 export function move(w, p, keys, dt, say = () => {}) {
   if (p.dead) {
@@ -386,15 +424,15 @@ export function move(w, p, keys, dt, say = () => {}) {
   p.safe -= dt
   const dx = !!keys.right - !!keys.left
   if (dx) p.face = dx
-  const on = p.on
-  const slick = p.ground && on === 'i'
-  const belt = p.ground ? (on === '<' ? -140 : on === '>' ? 140 : 0) : 0
+  ride(w, p, keys.down)
+  const slick = p.ground && p.on === 'i'
+  const belt = p.ground ? (p.on === '<' ? -140 : p.on === '>' ? 140 : 0) : 0
   const pull = (slick ? 420 : p.ground ? 3200 : 2100) * dt
-  const goal = dx * 290
+  const goal = dx * (p.wet ? 215 : 290)
   p.vx += Math.max(-pull, Math.min(pull, goal - p.vx))
   p.want = keys.jump && !p.was ? 0 : p.want + dt
   p.was = keys.jump
-  p.air = p.ground ? 0 : p.air + dt
+  p.air = p.ground || p.wet ? 0 : p.air + dt
   if (p.want < 0.11 && p.air < 0.09) {
     p.vy = -715
     p.air = p.want = 9
@@ -406,39 +444,49 @@ export function move(w, p, keys, dt, say = () => {}) {
   if (p.vy >= 0) p.rise = false
   const fan = w.fans.find((f) => Math.abs(p.x - (f.x + 0.5) * T) < 30 && p.y > f.top * T + 30 && p.y <= f.y * T + 2)
   if (fan) p.vy = Math.max(-430, p.vy - 3300 * dt)
-  p.vy = Math.min(860, p.vy + 1900 * dt)
-  if (p.ground && on?.mx !== undefined && p.vy > 0) {
-    slide(w, p, on.mx, 14)
-    p.y += on.my
-  }
-  if (slide(w, p, (p.vx + belt) * dt, p.ground ? 14 : 0)) p.vx = 0
-  const from = p.ground ? p.y - 15 : p.y
-  p.y += p.vy * dt
-  const was = p.ground
-  const land = p.vy >= 0 && top(w, p, from, p.y + (p.ground ? 4 : 0), keys.down)
-  p.ground = !!land
-  p.on = land?.on
-  if (land) {
-    if (!was && p.vy > 200) say('land', p.vy)
-    p.y = land.y
-    p.vy = 0
-    if (typeof land.on === 'string' && pool.includes(land.on)) {
-      if (land.on !== (p.hot ? '~' : '-')) return die(w, p, say, land.on)
-      if (Math.abs(p.vx) > 60) say('wade')
+  p.vy = Math.min(p.wet ? 170 : 860, p.vy + 1900 * dt)
+
+  const go = (p.vx + belt) * dt
+  const at = p.x
+  const wall = shiftX(w, p, go)
+  if (wall?.home && p.ground && dx) {
+    const rest = Math.sign(go) * Math.min(Math.abs(at + go - p.x), 150 * dt)
+    const was = wall.x
+    shiftX(w, wall, rest)
+    if (wall.x !== was) {
+      wall.vx = 0
+      shiftX(w, p, wall.x - was)
+      say('push', wall)
     }
+    p.vx = Math.sign(p.vx) * Math.min(Math.abs(p.vx), 150)
+  } else if (wall) p.vx = 0
+
+  const was = p.ground
+  const speed = p.vy
+  const hit = shiftY(w, p, p.vy * dt, keys.down)
+  p.ground = speed > 0 && !!hit
+  p.on = p.ground ? hit : null
+  if (hit) p.vy = 0
+  if (p.ground) {
+    const under = w.grid[cell(p.y + 1)]?.[cell(p.x)]
+    if (typeof hit === 'string' && hard(w, cell(p.x), cell(p.y + 1))) p.on = under.c || under
+    if (!was && speed > 200) say('land', speed)
     const now = w.parts.findIndex((a) => p.x < (a.x + a.w) * T)
     if (now > p.part) {
       p.part = now
       say('part')
     }
-  } else if (p.vy < 0 && cap(w, p)) {
-    p.y = (cell(p.y - p.high) + 1) * T + p.high
-    p.vy = 0
   }
-  const s = p.vy >= 0 && w.springs.find((s) => Math.abs(p.x - (s.x + 0.5) * T) < 30 && Math.abs(p.y - (s.y + 1) * T) < 14)
+  const pool = liquid(w, cell(p.x), cell(p.y - 14))
+  if (pool && !p.wet) say('splash', pool)
+  p.wet = !!pool
+  if (pool && pool !== (p.hot ? '~' : '-')) return die(w, p, say, pool)
+  if (pool && Math.abs(p.vx) > 60) say('wade')
+  const s = speed > 0 && w.springs.find((s) => Math.abs(p.x - (s.x + 0.5) * T) < 30 && Math.abs(p.y - (s.y + 1) * T) < 14)
   if (s) {
     p.vy = -1060
     p.ground = p.rise = false
+    p.on = null
     p.air = 9
     s.hit = w.time
     say('spring')
@@ -458,18 +506,32 @@ function die(w, p, say, why) {
   p.dead = 0.6
   say('die', why)
 }
+
+// Carry
 export function grab(w, p) {
-  const c = w.crates.filter((c) => !c.held && Math.hypot(c.x - p.x, c.y - p.y) < 62).sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x))[0]
-  if (c) Object.assign(c, { held: 1, far: false })
-  return c
+  const all = w.crates.filter((c) => !c.held && Math.hypot(c.x - p.x, c.y - p.y) < 66).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))
+  for (const c of all)
+    for (const dx of [0, 7, -7]) {
+      const big = { ...p, x: p.x + dx, half: 20, high: 88, box: c }
+      if (!free(w, big)) continue
+      c.held = 1
+      return Object.assign(p, { x: big.x, half: 20, high: 88, box: c }).box
+    }
 }
 export function carry(p, c) {
-  Object.assign(c, { x: p.x, y: p.y - p.high - 4, vx: 0, vy: 0 })
+  Object.assign(c, { x: p.x, y: p.y - 46, vx: 0, vy: 0, on: null })
 }
 export function toss(w, p, c) {
   const fast = Math.abs(p.vx) > 90 || !p.ground
-  Object.assign(c, { held: 0, half: 20, high: 40 })
-  if (fast) return Object.assign(c, { vx: p.vx * 0.5 + p.face * 330, vy: -330 })
-  c.y = p.y - 2
-  slide(w, c, p.face * 36, 0)
+  const drop = () => {
+    Object.assign(p, { half: 13, high: 44, box: null })
+    c.held = 0
+    return true
+  }
+  carry(p, c)
+  if (fast) return drop() && Object.assign(c, { vx: p.vx * 0.5 + p.face * 330, vy: -330 })
+  for (const way of [p.face, -p.face]) {
+    const spot = { ...c, x: p.x + way * 34, y: p.y - 1 }
+    if (free(w, spot)) return drop() && Object.assign(c, { x: spot.x, y: spot.y })
+  }
 }

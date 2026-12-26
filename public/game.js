@@ -9,7 +9,7 @@ import { minis, box, text, mix } from './tasks.js'
 import { cards, items } from './loot.js'
 import { auras } from './aura.js'
 import { body, build as world, carry, check as home, grab, move, names, reset, step, toss, T } from './world.js'
-import { burst, coats, paint, person, tail, tall, themes, tones, wide } from './scene.js'
+import { burst, coats, paint, person, poolTone, tail, tall, themes, tones, wide } from './scene.js'
 import { connect, drop, send } from './team.js'
 
 const keys = new Set()
@@ -17,6 +17,11 @@ let run, g, last, loaded, open, shot, saving, prize, pad, typing, checking
 let jobs = 0
 let w, me, held, cam, extra
 let flash = 0
+let pushed, told, looks, drawn, shown
+let slow = 0
+let grade = recall('grade', 0)
+const widths = [1536, 1152, 864]
+const still = matchMedia('(prefers-reduced-motion: reduce)')
 let size = 1
 let veiled = -9999
 let pops = []
@@ -66,22 +71,25 @@ const theme = () => themes[run.at]
 function plan(id, many = 1) {
   const ids = []
   const pick = mix(names)
+  const each = Math.min(3, Math.ceil(many / 3))
   return themes.map((x, tier) => {
-    const two = many > 2
-    const mine = Array.from({ length: two ? 2 : 1 }, (_, hall) =>
-      Array.from({ length: Math.min(3, Math.ceil(many / (two ? 4 : 2))) }, () => {
-        ids.push(deal(id, tier, ids))
-        return { task: ids.at(-1), tier, hall }
-      }),
-    ).flat()
-    const five = Array.from({ length: 5 }, () => pick.pop())
-    const [a, b, c, d, e] = five
-    const parts = two
-      ? ['start', 'hall', a, b, 'lock', c, 'hall', d, 'lock', e, 'exit']
-      : many === 2
-        ? ['start', a, b, 'hall', c, 'lock', d, e, 'exit']
-        : ['start', a, b, 'hall', 'lock', c, d, e, 'exit']
-    return { parts, jobs: mine }
+    const halls = tier < 2 ? 2 : 3
+    const jobs = Array.from({ length: halls * each }, (_, i) => {
+      ids.push(deal(id, tier, ids))
+      return { task: ids.at(-1), tier, hall: Math.floor(i / each) }
+    })
+    if (pick.length < 5) pick.push(...mix(names))
+    const five = pick.splice(-5)
+    const parts = ['start']
+    five.forEach((name, i) => {
+      const hall = halls === 3 ? i < 4 && i !== 2 : i === 1 || i === 3
+      const lock = halls === 3 ? i > 0 && i !== 3 : i === 2 || i === 4
+      parts.push(name)
+      if (many > 1 && lock) parts.push('lock')
+      if (hall) parts.push('hall')
+      if (many === 1 && hall) parts.push('lock')
+    })
+    return { parts: [...parts, 'exit'], jobs }
   })
 }
 function shell(id, list, idle) {
@@ -164,12 +172,13 @@ export function game() {
       <button class="secondary" id="stop">Menu</button><button class="secondary" id="full">Fullscreen (F)</button></div>
       <div id="stage"><canvas id="lab"></canvas><div id="panel" hidden></div></div>
     </section>
-    <div class="row"><p class="hint">A and D move, W jumps, S drops through thin floors. E uses terminals and levers, and grabs, drops or throws crates. R goes back to the last door.</p>
+    <div class="row"><p class="hint">A and D move, W jumps, S drops through thin floors. E uses terminals and levers, and grabs, drops or throws crates. Walk into a crate to push it. R goes back to the last door.</p>
     <span class="hint" id="load"></span></div>
     <section class="box"><div class="cap"><h2>Locker</h2><span class="hint">Click to wear. Every escape unlocks a hat or a pet. Aura points unlock auras.</span></div><div class="in" id="locker"></div></section>`,
     ready() {
       const view = $('lab')
-      g = view.getContext('2d')
+      g = view.getContext('2d', { alpha: false })
+      shown = null
       fit()
       $('stop').onclick = menu
       $('full').onclick = full
@@ -184,8 +193,8 @@ export function game() {
         },
         (e) => $('load') && ($('load').textContent = 'The compiler did not load. ' + e.message),
       )
-      hud()
       locker()
+      hud()
       const code = query('room')
       if (!team && code && recall('team', '') === code) join(code)
       if (open === 'menu') menu()
@@ -202,7 +211,7 @@ export function game() {
 function fit() {
   const view = $('lab')
   if (!view) return
-  view.width = Math.min(2304, Math.round(view.clientWidth * (devicePixelRatio || 1)))
+  view.width = Math.min(widths[grade], Math.round(view.clientWidth * (devicePixelRatio || 1)))
   view.height = view.width / 2
   size = view.width / wide
 }
@@ -288,10 +297,10 @@ function jump(part) {
 function put(i, m) {
   const c = w.crates[i]
   if (m.by) {
-    if (held === c && m.by !== team.id) held = null
+    if (held === c && m.by !== team.id) hands()
     return (c.held = m.by)
   }
-  if (held === c) held = null
+  if (held === c) hands()
   reset(c)
   if (m.x !== undefined) Object.assign(c, { x: m.x, y: m.y, vx: m.vx, vy: m.vy })
 }
@@ -440,16 +449,14 @@ function start(id) {
 function hud() {
   $('todo').hidden = !!run.idle
   $('stop').hidden = open === 'menu'
-  $('todo').innerHTML = jobsOf()
-    .map((t) => `<span class="${run.done[t.task] === undefined ? '' : 'good'}">${esc(get(t.task).name)}</span>`)
-    .join('')
+  $('todo').textContent = `${jobsOf().filter((t) => run.done[t.task] !== undefined).length} of ${jobsOf().length} problems solved`
   const { points = 0, streak = 0 } = recall('aura', {})
   $('points').textContent = points + ' aura' + (streak > 1 ? ', ' + streak + ' streak' : '')
   $('best').textContent = run.idle ? '' : `Room ${run.at + 1} of ${rooms}, ${level(run.level).name}`
 }
 
 function locker() {
-  const mine = { have: [], ...recall('locker', {}) }
+  const mine = (looks = { have: [], ...recall('locker', {}) })
   const { top = 0 } = recall('aura', {})
   const all = [
     ...items.map((x) => ({ ...x, open: mine.have.includes(x.id), shut: '?' })),
@@ -541,7 +548,7 @@ const close = () => {
 }
 function use() {
   if (held) {
-    toss(w, me, held)
+    if (!toss(w, me, held)) return pop('No room here', me.x, me.y - 110, '#ffd23f')
     const { x, y, vx, vy } = held
     send({ t: 'crate', i: w.crates.indexOf(held), x, y, vx, vy })
     return (held = null)
@@ -557,11 +564,15 @@ function use() {
   held = grab(w, me)
   if (held) send({ t: 'hold', i: w.crates.indexOf(held) })
 }
+function hands() {
+  Object.assign(me, { half: 13, high: 44, box: null })
+  held = null
+}
 function letGo() {
   if (!held) return
   reset(held)
   send({ t: 'crate', i: w.crates.indexOf(held) })
-  held = null
+  hands()
 }
 function retry() {
   letGo()
@@ -580,6 +591,8 @@ function say(what, why) {
     me.squash = Math.min(0.28, why / 3000)
     burst(me.x, me.y, ['#c9d3e8'], 8, { speed: 130, up: 20, life: 0.4, size: 4, drop: 200, spread: 24 })
   }
+  if (what === 'splash') burst(me.x, me.y - 14, poolTone[why], 22, { speed: 170, up: 230, life: 0.6, size: 5, spread: 26 })
+  if (what === 'push') pushed = { crate: why, at: performance.now() }
   if (what === 'spring') burst(me.x, me.y, ['#ff5fc8', '#ffffff'], 18, { speed: 220, up: 160 })
   if (what === 'wade' && Math.random() < 0.3) burst(me.x, me.y, tint(), 1, { speed: 90, up: 150, life: 0.5, size: 4 })
   if (what === 'born') burst(me.x, me.y - 24, tint(), 26)
@@ -588,7 +601,7 @@ function say(what, why) {
     save()
   }
   if (what !== 'die') return
-  const pool = { '~': tones.hot, '-': tones.cold, '%': tones.goo }[why]
+  const pool = poolTone[why]
   burst(me.x, me.y - 24, pool || tint(), 46, { speed: 380, up: 200 })
   shake = 0.3
   flash = 0.25
@@ -611,6 +624,20 @@ function tick(dt) {
     const p = c.held && c !== held && peers.get(c.held)
     if (p && p.x !== undefined) carry(p, c)
   }
+}
+function tellPush(now) {
+  if (!pushed || now - (told || 0) < 60) return
+  const { x, y, vx, vy } = pushed.crate
+  told = now
+  send({ t: 'crate', i: w.crates.indexOf(pushed.crate), x, y, vx, vy })
+  if (now - pushed.at > 150) pushed = null
+}
+function pace(dt) {
+  slow = open || run.idle ? 0 : dt > 0.023 ? slow + 1 : Math.max(0, slow - 2)
+  if (slow < 80 || grade === 2) return
+  slow = 0
+  store('grade', ++grade)
+  fit()
 }
 function collect() {
   w.gems.forEach((m, i) => {
@@ -648,12 +675,21 @@ function frame(view) {
   if (!open && !run.end && me.x > (w.parts.at(-1).x + 7) * T - 14) out()
   me.squash = (me.squash || 0) * Math.exp(-dt * 12)
   for (const p of peers.values()) follow(p, dt)
+  if (team) tellPush(now)
   if (team && run.zero && now - (sent || 0) > 66) {
     sent = now
     send({ t: 'move', x: me.x, y: me.y, f: me.face, s: (me.moving && !open) + (open?.task ? 2 : 0) + (me.ground ? 0 : 4) + (me.dead ? 8 : 0), n: me.part })
   }
-  $('watch').textContent = clock(time())
-  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const face = clock(time())
+  if (shown !== face) $('watch').textContent = shown = face
+  pace(dt)
+  requestAnimationFrame(() => frame(view))
+  if (now - (drawn || 0) < (!open || run.end ? 0 : open === 'menu' ? 30 : run.zero ? 60 : 200)) return
+  show(now, Math.min(0.1, (now - (drawn || now)) / 1000))
+  drawn = now
+}
+function show(now, dt) {
+  const calm = still.matches
   const goal = run.idle ? ((now / 22) % (w.wide * T - wide)) : me.x - wide / 2 + me.face * 70 + me.vx * 0.22
   cam += (Math.max(0, Math.min(w.wide * T - wide, goal)) - cam) * (1 - Math.exp(-dt * 5))
   shake = Math.max(0, shake - dt)
@@ -674,7 +710,6 @@ function frame(view) {
   g.restore()
   banner(now)
   veil(now)
-  requestAnimationFrame(() => frame(view))
 }
 function out() {
   if (run.sent !== run.at && !run.falls) {
@@ -1027,7 +1062,7 @@ function party(x, y) {
 
 // Draw
 function draw(now, dt, calm) {
-  const look = recall('locker', {})
+  const look = looks
   const near = !open && !run.end && close()
   const crew = team?.players || []
   Object.assign(me, { hat: look.hat, aura: look.aura, holding: !!held, tag: team && title(), color: team ? crew.find((p) => p.id === team.id)?.color : 0 })

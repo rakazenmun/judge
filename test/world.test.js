@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { T, body, build, carry, grab, hard, move, names, parts, step, toss } from '../public/world.js'
+import { T, body, build, carry, check, grab, hard, liquid, move, names, parts, step, toss, touch } from '../public/world.js'
 
 const make = (name) => Object.assign(build({ parts: ['start', name, 'exit'], jobs: [] }), { done: {} })
 const floor = (w, x, y) => (hard(w, x, y) && !'~-%'.includes(w.grid[y][x])) || w.grid[y][x] === '='
@@ -23,7 +23,7 @@ test('a crate on every button opens the way', () => {
     const pad = w.pads.at(-1)
     const p = body(w, w.crates[0].x, w.crates[0].y, true)
     const c = grab(w, p)
-    Object.assign(p, { x: (pad.x + 0.5) * T - 36, y: (pad.y + 1) * T, ground: true })
+    Object.assign(p, { x: (pad.x + 0.5) * T - 34, y: (pad.y + 1) * T, ground: true })
     carry(p, c)
     toss(w, p, c)
     for (let i = 0; i < 120; i++) step(w, 1 / 120, [])
@@ -45,4 +45,68 @@ test('liquid is only safe in your own color', () => {
     }
     assert.deepEqual(seen, [dies])
   }
+})
+
+const random = (seed) => () => (seed = (seed * 16807) % 2147483647) / 2147483647
+test('random play never ends up inside a block or a crate', () => {
+  for (const name of names)
+    for (let seed = 1; seed <= 6; seed++) {
+      const roll = random(seed * 977 + name.length)
+      const w = make(name)
+      const p = body(w, 0, 0, seed % 2 === 0)
+      p.part = 1
+      check(w, p)
+      let held
+      let keys = {}
+      for (let i = 0; i < 120 * 60; i++) {
+        if (i % 14 === 0) keys = { left: roll() < 0.3, right: roll() < 0.55, jump: roll() < 0.5, down: roll() < 0.08 }
+        if (i % 40 === 0 && !p.dead) {
+          if (held) held = toss(w, p, held) ? null : held
+          else if (roll() < 0.5) held = grab(w, p)
+          for (const l of w.levers) if (Math.hypot((l.x + 0.5) * T - p.x, (l.y + 1) * T - p.y) < 60) w.pulled[l.x] = true
+        }
+        const old = { x: p.x, y: p.y, on: [...w.on] }
+        step(w, 1 / 120, [p])
+        let fresh = false
+        move(w, p, keys, 1 / 120, (what) => {
+          if (what === 'born') fresh = true
+          if (what === 'die' && held) held = void (held.held = 0)
+        })
+        if (held) carry(p, held)
+        if (fresh || p.dead) continue
+        const where = `${name} seed ${seed} step ${i} at ${p.x},${p.y}`
+        assert.ok(Math.abs(p.x - old.x) < 12 && Math.abs(p.y - old.y) < 12, 'jumped ' + where)
+        for (let y = Math.floor((p.y - p.high + 0.5) / T); y <= Math.floor((p.y - 0.5) / T); y++)
+          for (let x = Math.floor((p.x - p.half + 0.5) / T); x <= Math.floor((p.x + p.half - 0.5) / T); x++) if (typeof w.grid[y]?.[x] === 'string') assert.ok(!hard(w, x, y), 'inside a block ' + where)
+        for (const c of w.crates) {
+          if (c === held) continue
+          for (let y = Math.floor((c.y - c.high + 0.5) / T); y <= Math.floor((c.y - 0.5) / T); y++)
+            for (let x = Math.floor((c.x - c.half + 0.5) / T); x <= Math.floor((c.x + c.half - 0.5) / T); x++) if (typeof w.grid[y]?.[x] === 'string') assert.ok(!hard(w, x, y), 'crate in a block ' + where)
+          if (!c.vx && c.on && i % 40 > 30) assert.ok(!touch({ ...p, half: p.half - 1, high: p.high - 1 }, c), 'inside a crate ' + where)
+        }
+      }
+    }
+})
+
+test('a crate stops you from the side and moves when pushed', () => {
+  const w = make('boost')
+  const c = w.crates[0]
+  const p = body(w, c.x - 60, c.y, true)
+  const x = c.x
+  for (let i = 0; i < 60; i++) {
+    step(w, 1 / 120, [p])
+    move(w, p, { right: true }, 1 / 120)
+    assert.ok(!touch(p, c))
+  }
+  assert.ok(c.x > x + 20)
+})
+
+test('you sink into liquid and can jump out', () => {
+  const w = make('pools')
+  const p = body(w, (w.grid[10].indexOf('~') + 1.5) * T, 9 * T, true)
+  for (let i = 0; i < 90; i++) move(w, p, {}, 1 / 120)
+  assert.equal(p.y, 11 * T)
+  assert.ok(liquid(w, Math.floor(p.x / T), 10) && p.wet)
+  for (let i = 0; i < 60; i++) move(w, p, { jump: true }, 1 / 120)
+  assert.ok(p.y < 10 * T)
 })

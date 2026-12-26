@@ -11,7 +11,7 @@ export const themes = [
   { name: 'Reactor', neon: '#ff8b3d', dark: '#1c0a16', deep: '#5a1c2a', base: '#3b2430', edge: '#b0705c', light: '#c99484', far: '#3a1424', mid: '#280e1b' },
 ]
 export const tones = { hot: ['#ff6a2b', '#ffd98a', '#b3230f'], cold: ['#2fb4ff', '#d3f6ff', '#0f4fb8'], goo: ['#a6ff3d', '#efffb8', '#3f8a10'] }
-const poolTone = { '~': tones.hot, '-': tones.cold, '%': tones.goo }
+export const poolTone = { '~': tones.hot, '-': tones.cold, '%': tones.goo }
 const wires = ['#ffd23f', '#ff5fc8', '#8f7bff']
 export const coats = ['#f4f7ff', '#ffe08a', '#a9f0c0', '#d9b8ff', '#ffb3c7', '#9fe8e4', '#ffc79a', '#c9d3e6']
 
@@ -36,6 +36,17 @@ function lamp(g, color, x, y, r, a = 1) {
   g.globalAlpha = a
   g.drawImage(glow(color), x - r, y - r, r * 2, r * 2)
   g.globalAlpha = 1
+}
+let beam
+function cone() {
+  if (beam) return beam
+  beam = canvas(130, 165)
+  const p = beam.getContext('2d')
+  const ray = p.createLinearGradient(0, 0, 0, 165)
+  ray.addColorStop(0, 'rgba(255, 244, 216, 0.2)')
+  ray.addColorStop(1, 'rgba(255, 244, 216, 0)')
+  shape(p, ray, [55, 0], [75, 0], [130, 165], [0, 165])
+  return beam
 }
 function shape(g, fill, ...dots) {
   g.fillStyle = fill
@@ -273,7 +284,7 @@ function drawPart(w, part, at, scale) {
         g.fillStyle = ice
         g.fillRect(a, b, T + 0.5, T)
         line(g, 'rgba(255, 255, 255, 0.75)', 2, [a + 8, b + 30], [a + 22, b + 12])
-        line(g, 'rgba(255, 255, 255, 0.4)', 2, [a + 20, b + 36], [a + 38, b + 14])
+        line(g, 'rgba(255, 255, 255, 0.4)', 2, [a + 20, b + 38], [a + 38, b + 14])
       }
       if (c === 'f') {
         box(g, a + 3, b, T - 6, 16, 3, t.dark)
@@ -295,10 +306,19 @@ function drawPart(w, part, at, scale) {
   return c
 }
 let kept
+let backs = {}
 export function prepare(w, at, scale) {
   if (kept?.w === w && kept.scale === scale) return kept
   for (const p of w.parts) p.lamps = []
-  kept = { w, scale, far: farLayer(at, scale), mid: midLayer(at, scale), parts: w.parts.map((p) => drawPart(w, p, at, scale)) }
+  const edge = canvas(192, 96)
+  const e = edge.getContext('2d')
+  e.scale(1 / 6, 1 / 6)
+  const ring = e.createRadialGradient(wide / 2, tall / 2, 330, wide / 2, tall / 2, 760)
+  ring.addColorStop(0, 'rgba(2, 4, 14, 0)')
+  ring.addColorStop(1, 'rgba(2, 4, 14, 0.7)')
+  e.fillStyle = ring
+  e.fillRect(0, 0, wide, tall)
+  kept = { w, at, scale, edge, far: (backs[at + ' ' + scale] ||= [farLayer(at, Math.min(1, scale)), midLayer(at, Math.min(1, scale))])[0], mid: backs[at + ' ' + scale][1], parts: [] }
   return kept
 }
 
@@ -331,7 +351,7 @@ function sparks(g, dt) {
 }
 
 // Props
-function pools(g, w, cam, now) {
+function pools(g, w, cam, now, people) {
   for (let y = 0; y < H; y++)
     for (let x = Math.max(0, Math.floor(cam / T) - 1); x < Math.min(w.wide, cam / T + 25); x++) {
       const c = w.grid[y][x]
@@ -339,23 +359,28 @@ function pools(g, w, cam, now) {
       let n = 1
       while (w.grid[y][x + n] === c) n++
       const [main, bright, deep] = poolTone[c]
-      const [a, b, long] = [x * T + 3, y * T + 12, n * T - 6]
+      const [a, b, long] = [x * T + 3, y * T + 10, n * T - 6]
+      if (people && !people.some((p) => p.x > a - 30 && p.x < a + long + 30 && p.y > b && p.y < b + 60)) continue
       const high = (i) => Math.sin(i / 17 + now / 420) * 2.4 + Math.sin(i / 7 - now / 260) * 1.3
-      const fade = g.createLinearGradient(0, b - 4, 0, b + 36)
+      const fade = g.createLinearGradient(0, b - 4, 0, b + 38)
       fade.addColorStop(0, bright)
       fade.addColorStop(0.16, main)
       fade.addColorStop(1, deep)
       g.fillStyle = fade
+      g.globalAlpha = people ? 0.55 : 1
       g.beginPath()
-      g.moveTo(a, b + 36)
+      g.moveTo(a, b + 38)
       for (let i = 0; i <= long; i += 6) g.lineTo(a + i, b + high(i + a))
-      g.lineTo(a + long, b + 36)
+      g.lineTo(a + long, b + 38)
       g.fill()
       g.strokeStyle = '#ffffffcc'
       g.lineWidth = 2
       g.beginPath()
       for (let i = 0; i <= long; i += 6) g.lineTo(a + i, b + high(i + a))
       g.stroke()
+      g.globalAlpha = 1
+      if (people) continue
+      lamp(g, main, a + long / 2, b + 6, long * 0.5 + 40, 0.25)
       for (let i = 0; i < n * 3; i++) {
         const t = (now / (1300 + noise(i + x) * 1500) + noise(i * 7 + x)) % 1
         const px = a + noise(i * 3 + x * 5) * long
@@ -640,7 +665,7 @@ export function person(g, p, now) {
 }
 
 // Paint
-let dim, small, tiny
+let dim
 export function paint(g, w, o) {
   const { cam, now, at, scale, dt, calm } = o
   const t = themes[at]
@@ -665,7 +690,10 @@ export function paint(g, w, o) {
   }
   g.save()
   g.translate(-cam, 0)
-  const seen = w.parts.map((p, i) => [p, art.parts[i]]).filter(([p]) => (p.x + p.w + 1) * T > cam && (p.x - 1) * T < cam + wide)
+  const inView = (p, more = 0) => (p.x + p.w + 1) * T > cam - more && (p.x - 1) * T < cam + wide + more
+  const next = w.parts.findIndex((p, i) => !art.parts[i] && inView(p, 1400))
+  w.parts.forEach((p, i) => (i === next || inView(p)) && (art.parts[i] ||= drawPart(w, p, at, scale)))
+  const seen = w.parts.map((p, i) => [p, art.parts[i]]).filter(([p]) => inView(p))
   const lamps = seen.flatMap(([p]) => p.lamps)
   for (const l of w.lifts) if (nearby(cam, l.px)) lift(g, l, t, now)
   const out = w.parts.at(-1)
@@ -673,7 +701,7 @@ export function paint(g, w, o) {
   for (const [p, img] of seen) g.drawImage(img, (p.x - 1) * T, 0, (p.w + 2) * T, tall)
   g.restore()
 
-  dim ||= canvas(wide / 4, tall / 4)
+  dim ||= canvas(wide / 8, tall / 8)
   const d = dim.getContext('2d')
   d.setTransform(1, 0, 0, 1, 0, 0)
   d.globalCompositeOperation = 'source-over'
@@ -681,7 +709,7 @@ export function paint(g, w, o) {
   d.globalAlpha = 1
   d.fillRect(0, 0, dim.width, dim.height)
   d.globalCompositeOperation = 'lighter'
-  d.setTransform(0.25, 0, 0, 0.25, -cam / 4, 0)
+  d.setTransform(0.125, 0, 0, 0.125, -cam / 8, 0)
   for (const [x, y] of lamps) lamp(d, '#fff4d8', x, y + 60, 300, 0.42)
   for (const p of o.people) lamp(d, (p.hot ? tones.hot : tones.cold)[1], p.x, p.y - 30, 190, 0.45)
   for (const j of w.jobs) if (nearby(cam, j.x * T)) lamp(d, t.neon, (j.x + 1) * T, 370, 260, 0.6)
@@ -698,10 +726,7 @@ export function paint(g, w, o) {
   g.translate(-cam, 0)
   g.globalCompositeOperation = 'lighter'
   for (const [x, y] of lamps) {
-    const ray = g.createLinearGradient(0, y, 0, y + 330)
-    ray.addColorStop(0, 'rgba(255, 244, 216, 0.17)')
-    ray.addColorStop(1, 'rgba(255, 244, 216, 0)')
-    shape(g, ray, [x - 20, y], [x + 20, y], [x + 130, y + 330], [x - 130, y + 330])
+    g.drawImage(cone(), x - 130, y, 260, 330)
     lamp(g, '#fff4d8', x, y, 46, 0.6)
   }
   for (const f of w.fans)
@@ -756,6 +781,7 @@ export function paint(g, w, o) {
   for (const p of o.pets) wear(g, p.id, p.x, p.y - 12, p.face)
   for (const p of o.people) person(g, p, now)
   for (const c of w.crates) crate(g, c, now)
+  pools(g, w, cam, now, [...o.people, ...w.crates.map((c) => ({ x: c.x, y: c.y }))])
   for (const b of w.beams) {
     if (!nearby(cam, b.x * T)) continue
     const k = lit(w, b)
@@ -782,27 +808,5 @@ export function paint(g, w, o) {
   g.globalCompositeOperation = 'source-over'
   g.restore()
 
-  small ||= canvas(wide / 4, tall / 4)
-  tiny ||= canvas(wide / 16, tall / 16)
-  const a = small.getContext('2d')
-  const b = tiny.getContext('2d')
-  a.globalCompositeOperation = b.globalCompositeOperation = 'copy'
-  a.drawImage(g.canvas, 0, 0, small.width, small.height)
-  a.globalCompositeOperation = 'multiply'
-  a.drawImage(small, 0, 0)
-  a.drawImage(small, 0, 0)
-  b.drawImage(small, 0, 0, tiny.width, tiny.height)
-  g.globalCompositeOperation = 'lighter'
-  g.imageSmoothingQuality = 'high'
-  g.globalAlpha = 0.28
-  g.drawImage(small, 0, 0, wide, tall)
-  g.globalAlpha = 0.5
-  g.drawImage(tiny, 0, 0, wide, tall)
-  g.globalAlpha = 1
-  g.globalCompositeOperation = 'source-over'
-  const edge = g.createRadialGradient(wide / 2, tall / 2, 330, wide / 2, tall / 2, 760)
-  edge.addColorStop(0, 'rgba(2, 4, 14, 0)')
-  edge.addColorStop(1, 'rgba(2, 4, 14, 0.7)')
-  g.fillStyle = edge
-  g.fillRect(0, 0, wide, tall)
+  g.drawImage(art.edge, 0, 0, wide, tall)
 }
