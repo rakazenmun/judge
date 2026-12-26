@@ -3,19 +3,17 @@ const get = {
   string: 'void take(string& s) {\n\tint n;\n\tcin >> n;\n\tcin.get();\n\ts.resize(n);\n\tcin.read(s.data(), n);\n}\n',
   char: 'void take(char& c) {\n\tcin.get();\n\tcin.get(c);\n}\n',
   bool: 'void take(bool& b) {\n\tcin >> b;\n}\n',
-  int: 'void take(int& x) {\n\tcin >> x;\n}\n',
-  'long long': 'void take(long long& x) {\n\tcin >> x;\n}\n',
+  int: 'template <class T> void take(T& x) {\n\tcin >> x;\n}\n',
   vector: 'template <class T> void take(vector<T>& a) {\n\tint n;\n\tcin >> n;\n\ta.resize(n);\n\tfor (auto& x : a) take(x);\n}\n',
 }
 const put = {
   string: 'void give(const string& s) {\n\tcout << \'"\' << s << \'"\';\n}\n',
   char: "void give(char c) {\n\tcout << '\\'' << c << '\\'';\n}\n",
   bool: 'void give(bool b) {\n\tcout << (b ? "true" : "false");\n}\n',
-  int: 'void give(int x) {\n\tcout << x;\n}\n',
-  'long long': 'void give(long long x) {\n\tcout << x;\n}\n',
+  int: 'template <class T> void give(const T& x) {\n\tcout << x;\n}\n',
   vector: 'template <class T> void give(const vector<T>& a) {\n\tcout << \'{\';\n\tfor (int i = 0; i < (int)a.size(); i++) {\n\t\tif (i) cout << ", ";\n\t\tgive(a[i]);\n\t}\n\tcout << \'}\';\n}\n',
 }
-const inner = (t) => t.replaceAll('vector<', '').replaceAll('>', '')
+const inner = (t) => t.replaceAll('vector<', '').replaceAll('>', '').replace('long long', 'int')
 const tools = (table, types) => {
   const need = [...new Set(types.map(inner)), ...(types.some((t) => t.startsWith('vector')) ? ['vector'] : [])]
   return need.map((t) => table[t]).join('')

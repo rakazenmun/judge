@@ -11,6 +11,7 @@ import { decor, eggNames } from './home.js'
 import * as studio from './editor.js'
 import { bump, goals, life, pay, quests, rank, studied, study } from './progress.js'
 import { mover } from './quick.js'
+import { above } from './template.js'
 import { puzzle as ask } from './puzzle.js'
 import { auraName, auras } from './aura.js'
 import { hush, muted, setVolume, song, sound, tape, toggle, volume, wake } from './sound.js'
@@ -73,9 +74,8 @@ const level = (id) => levels.find((x) => x.id === id)
 let bank
 const blankCode = '#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n\t\n}'
 function get(id) {
-  const mini = minis.find((t) => t.id === id)
-  if (mini) return mini
-  const own = bank.get(id)
+  const own = minis.find((t) => t.id === id) || bank.get(id)
+  if (own?.main) return { ...own, start: above(recall('template', ''), own.start) }
   if (own) return own
   const p = find(id)
   return p && { id, name: p.name, rating: p.rating, start: recall('template', '') || blankCode, p }
@@ -1567,7 +1567,7 @@ async function setup() {
   open = 'settings'
   $('panel').className = 'over settings'
   $('panel').innerHTML = `<h1>Settings</h1>
-    <div class="cap"><b>Code template</b><span class="hint">Every problem in the game opens with this code.</span></div>
+    <div class="cap"><b>Code template</b><span class="hint">Every coding problem opens with this code. Function problems skip main and solve.</span></div>
     <div id="hand">Loading the editor…</div>
     <p id="said" role="status"></p>
     <div class="mixer"><label>Sound effects <input type="range" id="fx" min="0" max="100" value="${volume('fx') * 100}"></label>
@@ -1605,9 +1605,9 @@ async function setup() {
         return
       }
     }
-    const old = recall('template', '') || blankCode
+    const same = Object.keys(run.code).filter((id) => run.code[id] === get(id).start)
     store('template', text === blankCode ? '' : text)
-    for (const id in run.code) if (run.code[id] === old) run.code[id] = get(id).start
+    for (const id of same) run.code[id] = get(id).start
     save()
     menu()
   }
@@ -1768,7 +1768,7 @@ ${task.given}
 #line 1 "code"
 ${run.code[task.id]}
 #line 1 "game"
-${task.main}`
+${task.main.replace('int main(', 'signed main(')}`
 
 async function test(task, made, here) {
   const module = await WebAssembly.compile(made.wasm)

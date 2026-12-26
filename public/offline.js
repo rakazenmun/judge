@@ -57,6 +57,7 @@ const shell = [
   '/bank/write-make3.js',
   '/bank/write.js',
   '/puzzle.js',
+  '/template.js',
   '/sections.js',
   '/sound.js',
   '/world.js',
