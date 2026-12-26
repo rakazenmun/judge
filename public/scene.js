@@ -998,7 +998,7 @@ export function person(g, p, now) {
     }
   g.save()
   g.translate(x, p.up ? y - (p.high || tallest) : y)
-  const big = p.small ? 0.42 : 0.84
+  const big = p.small || p.high === 26 ? 0.42 : 0.84
   g.scale(face * (1 + tall) * big * (p.low ? 1.15 : 1), (1 - tall) * (p.up ? -big : big) * (p.low ? 0.6 : 1))
   g.rotate(p.dash > 0 ? 0.4 : p.mood ? Math.sin(now / 110) * 0.16 : p.moving ? 0.1 : 0)
   if (p.mood) g.translate(0, -Math.abs(Math.sin(now / 130)) * 7)
@@ -1101,13 +1101,13 @@ export function paint(g, w, o) {
   const d = dim.getContext('2d')
   d.setTransform(1, 0, 0, 1, 0, 0)
   d.globalCompositeOperation = 'source-over'
-  d.fillStyle = t.light
+  d.fillStyle = o.dark ? '#0d1226' : t.light
   d.globalAlpha = 1
   d.fillRect(0, 0, dim.width, dim.height)
   d.globalCompositeOperation = 'lighter'
   d.setTransform(0.125, 0, 0, 0.125, -cam / 8, 0)
-  for (const [x, y] of lamps) lamp(d, '#fff4d8', x, y + 60, 300, 0.42)
-  for (const p of o.people) lamp(d, (p.hot ? tones.hot : tones.cold)[1], p.x, p.y - 30, 190, 0.45)
+  if (!o.dark) for (const [x, y] of lamps) lamp(d, '#fff4d8', x, y + 60, 300, 0.42)
+  for (const p of o.people) p.mask || lamp(d, (p.hot ? tones.hot : tones.cold)[1], p.x, p.y - 30, o.dark ? 260 : 190, o.dark ? 0.9 : 0.45)
   for (const j of w.jobs) if (nearby(cam, j.x * T)) lamp(d, t.neon, (j.x + 1) * T, 370, 260, 0.6)
   for (let x = Math.max(0, Math.floor(cam / T) - 2); x < Math.min(w.wide, cam / T + 26); x++)
     for (const y of [6, 10, 11]) {
@@ -1121,7 +1121,7 @@ export function paint(g, w, o) {
   g.save()
   g.translate(-cam, 0)
   g.globalCompositeOperation = 'lighter'
-  for (const [x, y] of lamps) {
+  for (const [x, y] of o.dark ? [] : lamps) {
     g.drawImage(cone(), x - 130, y, 260, 330)
     lamp(g, '#fff4d8', x, y, 46, 0.6)
   }
@@ -1189,7 +1189,7 @@ export function paint(g, w, o) {
     saw(g, x, y, now)
   }
   for (const p of o.pets) wear(g, p.id, p.x, p.y - 12, p.face)
-  for (const p of o.people) person(g, p, now)
+  for (const p of o.people) p.mask ? crate(g, p, now) : person(g, p, now)
   for (const c of w.crates) crate(g, c, now)
   pools(g, w, cam, now, [...o.people, ...w.crates.map((c) => ({ x: c.x, y: c.y }))])
   for (const b of w.beams) {

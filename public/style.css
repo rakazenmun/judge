@@ -1169,13 +1169,13 @@ button.block {
 .modes {
   display: flex;
   justify-content: center;
-  gap: 12px;
+  gap: 8px;
   margin-top: 14px;
 }
 .modes label {
   display: grid;
-  min-width: 190px;
-  padding: 9px 14px;
+  flex: 1;
+  padding: 8px 8px;
   border: 2px solid #33426d;
   border-radius: 8px;
   background: #141d3d;
@@ -1270,7 +1270,11 @@ button.block {
   width: 100px;
 }
 #panel.menu {
-  width: 760px;
+  width: min(880px, 96%);
+  padding: 14px 20px;
+}
+#panel.menu .levels {
+  margin: 12px 0;
 }
 #panel .row {
   justify-content: center;

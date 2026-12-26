@@ -52,8 +52,21 @@ const scene = (team, p) => ({
   pulled: team.pulled,
   got: team.got,
   crates: team.crates,
-  part: team.mode === 'race' ? 0 : Math.max(0, ...[...team.players.values()].map((x) => x.at?.[4] || 0)),
+  turn: team.turn,
+  part: team.mode === 'race' || team.mode === 'hide' ? 0 : Math.max(0, ...[...team.players.values()].map((x) => x.at?.[4] || 0)),
 })
+const rotate = (team) => {
+  const ids = [...team.players.keys()]
+  team.turn = ids[(ids.indexOf(team.turn) + 1) % ids.length]
+  tell(team, { t: 'turn', id: team.turn })
+}
+const hunt = (team) => tell(team, { t: 'hunt', seekers: team.seekers, ready: team.ready - Date.now(), end: team.stop - Date.now() })
+function finish(team) {
+  clearTimeout(team.clock)
+  if (!team.run || team.over) return
+  team.over = Date.now() - team.start
+  tell(team, { t: 'end', ms: team.over })
+}
 const fresh = () => ({ at: 0, done: {}, over: 0, place: 0 })
 const standing = (team) =>
   tell(team, {
@@ -92,6 +105,10 @@ function enter(socket, team, m) {
   list(team)
   if (team.run) send(p, scene(team, p))
   if (team.run && team.mode === 'race') standing(team)
+  if (team.run && team.mode === 'hide') {
+    team.seekers.push(p.id)
+    hunt(team)
+  }
   return p
 }
 function create(level) {
@@ -110,6 +127,12 @@ function leave(team, p) {
   if (team.host === p.id) team.host = [...team.players.keys()][0] || 0
   if (team.players.size) {
     list(team)
+    if (team.run && team.mode === 'relay' && team.turn === p.id) rotate(team)
+    if (team.run && team.mode === 'hide') {
+      team.seekers = team.seekers.filter((id) => id !== p.id)
+      if (!team.seekers.length || team.seekers.length === team.players.size) finish(team)
+      else hunt(team)
+    }
     return team.run && team.mode === 'race' && standing(team)
   }
   team.timer = setTimeout(() => teams.delete(team.code), 120000)
@@ -125,7 +148,7 @@ const acts = {
   },
   mode(team, p, m) {
     if (p.id !== team.host || team.run) return
-    team.mode = m.mode === 'race' ? 'race' : 'coop'
+    team.mode = ['race', 'relay', 'hide'].includes(m.mode) ? m.mode : 'coop'
     list(team)
   },
   hot(team, p, m) {
@@ -158,6 +181,31 @@ const acts = {
     for (const p of team.players.values()) Object.assign(p, { at: null, by: 0, race: fresh() })
     for (const p of team.players.values()) send(p, scene(team, p))
     if (team.mode === 'race') standing(team)
+    if (team.mode === 'relay') {
+      team.turn = p.id
+      tell(team, { t: 'turn', id: p.id })
+    }
+    if (team.mode === 'hide') {
+      const ids = [...team.players.keys()]
+      Object.assign(team, { seekers: [ids[randomInt(ids.length)]], ready: Date.now() + 25000, stop: Date.now() + 205000 })
+      clearTimeout(team.clock)
+      team.clock = setTimeout(finish, 205000, team)
+      team.clock.unref()
+      hunt(team)
+    }
+  },
+  mask(team, p, m) {
+    if (team.mode !== 'hide' || !team.run || team.seekers.includes(p.id)) return
+    tell(team, { t: 'mask', id: p.id, on: !!m.on })
+  },
+  found(team, p, m) {
+    const x = team.players.get(m.id)
+    if (team.mode !== 'hide' || !team.run || team.over || !x?.at || !p.at || Date.now() < team.ready) return
+    if (!team.seekers.includes(p.id) || team.seekers.includes(x.id) || Math.hypot(x.at[0] - p.at[0], x.at[1] - p.at[1]) > 130) return
+    team.seekers.push(x.id)
+    tell(team, { t: 'mask', id: x.id, on: false })
+    hunt(team)
+    if ([...team.players.keys()].every((id) => team.seekers.includes(id))) finish(team)
   },
   move(team, p, m) {
     p.at = [whole(m.x, 20000), whole(m.y, 900), m.f < 0 ? -1 : 1, whole(m.s, 1023), whole(m.n, 14), team.mode === 'race' ? p.race.at : team.at || 0]
@@ -195,9 +243,11 @@ const acts = {
       return standing(team)
     }
     if (!team.run || team.over || !jobs(team).includes(m.task) || m.task in team.done) return
+    if (team.mode === 'relay' && p.id !== team.turn) return
     team.done[m.task] = Date.now() - team.start
     team.by[m.task] = p.name
     tell(team, { t: 'done', task: m.task, ms: team.done[m.task], id: p.id, name: p.name })
+    if (team.mode === 'relay') rotate(team)
   },
   exit(team, p, m) {
     if (team.run && team.mode === 'race') {

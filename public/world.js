@@ -47,6 +47,7 @@ export function build(room) {
     rays: [],
     tips: [],
     jobs: room.jobs,
+    rule: room.rule,
     on: [],
     pulled: {},
     got: {},
@@ -207,7 +208,7 @@ function shiftY(w, b, dy, thin) {
   b.y = way > 0 ? to : to + b.high
   return hit
 }
-const heavy = (w, x) => (w.lows.some(([a, b]) => x > a && x < b) ? 0.36 : 1)
+const heavy = (w, x) => (w.rule === 'moon' ? 0.6 : 1) * (w.lows.some(([a, b]) => x > a && x < b) ? 0.36 : 1)
 const upside = (w, x) => w.flips.some(([a, b]) => x > a && x < b)
 function warp(w, b, dx) {
   if (!dx || b.warp > w.time) return
@@ -491,12 +492,12 @@ export function move(w, p, keys, dt, say = () => {}) {
   }
   p.skid -= dt
   if (p.box) p.low = false
-  else if (p.small) p.low = !fit(w, p, 7, 26)
+  else if (p.small || w.rule === 'tiny') p.low = !fit(w, p, 7, 26)
   else p.low = sink ? !!fit(w, p, 13, 30) : !fit(w, p, 13, tallest)
   const dx = !!keys.right - !!keys.left
   if (dx && p.lock <= 0) p.face = dx
   ride(w, p, keys.down)
-  const slick = p.ground && p.on === 'i'
+  const slick = p.ground && (p.on === 'i' || w.rule === 'ice')
   const belt = p.ground ? (p.on === '<' ? -140 : p.on === '>' ? 140 : 0) : 0
   const pull = (slick ? 420 : p.ground ? 3200 : 2100) * (p.lock > 0 || p.skid > 0 ? 0.12 : 1) * dt
   const goal = dx * (p.wet ? 215 : p.low && !p.small ? 130 : 290)

@@ -142,19 +142,19 @@ export function hush(on) {
 }
 function plan() {
   if (room < 0 || mute || !level.music || document.hidden) return (next = ctx.currentTime + 0.1)
-  const step = 60 / (104 + room * 12) / 4
+  const step = 60 / (104 + (room % 3) * 12) / 4
   if (next < ctx.currentTime) next = ctx.currentTime + 0.05
   for (; next < ctx.currentTime + 0.18; next += step) play(beat++, next - ctx.currentTime, step)
 }
 function play(i, at, step) {
   const bar = Math.floor(i / 16)
-  const root = keys[room][bar % 4]
+  const root = keys[room % 3][bar % 4]
   const third = [45, 40, 38, 50].includes(root) ? 3 : 4
   const s = i % 16
   const o = { at, into: music }
   if (s === 0) for (const n of [12, 12 + third, 19]) tone(hum(root + n), hum(root + n), step * 15, { ...o, type: 'triangle', gain: 0.09, start: 0.4 })
   if ([0, 3, 6, 8, 11, 14].includes(s)) tone(hum(root - (s === 14 ? 0 : 12)), hum(root - (s === 14 ? 0 : 12)), step * 2, { ...o, type: 'sawtooth', gain: 0.13 })
-  const build = Math.min(3, room + Math.floor(bar / 8))
+  const build = Math.min(3, (room % 3) + Math.floor(bar / 8))
   if (build > 0 && s % 4 === 0) tone(130, 42, 0.16, { ...o, gain: 0.55 })
   if (build > 0 && s % 8 === 4) noise(1800, 900, 0.14, { ...o, gain: 0.24 })
   if (s % 2 && (build > 1 || s % 4 === 3)) noise(8000, 9000, 0.04, { ...o, gain: 0.1, type: 'highpass' })

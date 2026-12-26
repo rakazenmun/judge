@@ -20,6 +20,7 @@ let jobs = 0
 let w, me, held, cam, extra
 let flash = 0
 let release = false
+let hunt
 let buddy, ranks, spans, wasOpen, wasDown, target
 let pushed, told, looks, drawn, shown
 let slow = 0
@@ -41,6 +42,22 @@ const levels = [
   { id: 'hard', name: 'Hard', from: 1201, to: 9999, note: 'rated 1300 and up' },
   { id: 'mixed', name: 'Mixed', from: 0, to: 9999, note: 'easy room, medium room, hard room' },
 ]
+const modes = [
+  { id: 'escape', name: 'Escape', note: '3 rooms, code and platforming' },
+  { id: 'endless', name: 'Endless', note: 'most rooms in 20 minutes' },
+  { id: 'jump', name: 'Platforming', note: 'no code at all' },
+  { id: 'code', name: 'Code only', note: 'no platforming at all' },
+  { id: 'clean', name: 'No falls', note: 'fall and you restart the room' },
+  { id: 'weird', name: 'Weird rules', note: 'every room breaks one rule' },
+]
+const crews = [
+  { id: 'coop', name: 'Co-op', note: 'escape together' },
+  { id: 'race', name: 'Race', note: 'player vs player' },
+  { id: 'relay', name: 'Relay', note: 'take turns coding' },
+  { id: 'hide', name: 'Hide and seek', note: 'turn into a crate' },
+]
+const rules = { ice: 'Every floor is ice', tiny: 'You are tiny', flip: 'The room is upside down', moon: 'Low gravity', dark: 'Lights out' }
+const limit = 1200000
 const level = (id) => levels.find((x) => x.id === id)
 
 // Tasks
@@ -66,14 +83,27 @@ function pool(id) {
 }
 function deal(id, tier, not) {
   const beaten = recall('beaten', [])
-  const all = pool(id)[tier].filter((id) => !not.includes(id))
+  const all = pool(id)[tier % 3].filter((id) => !not.includes(id))
   const left = all.filter((id) => !beaten.includes(id) && !state.me.solved[id])
   return mix(left.length ? left : all)[0]
 }
 
 // Room
 const rooms = 3
-const theme = () => themes[run.at]
+const theme = () => themes[run.at % themes.length]
+const bestKey = (id, mode = recall('mode', 'escape')) => (mode === 'escape' ? '' : mode + '.') + id
+function short(id, mode) {
+  const ids = []
+  const bag = mix(names)
+  return themes.map((x, tier) => {
+    if (mode === 'jump') return { parts: ['start', ...bag.splice(-6), 'exit'], jobs: [] }
+    const jobs = [0, 1, 2].map((hall) => {
+      ids.push(hall === 1 ? pick(ids) : deal(id, tier, ids))
+      return { task: ids.at(-1), tier, hall }
+    })
+    return { parts: ['start', 'hall', 'lock', 'hall', 'lock', 'hall', 'lock', 'exit'], jobs }
+  })
+}
 function plan(id, many = 1) {
   const ids = []
   const bag = mix(names)
@@ -163,7 +193,14 @@ function act(job, got) {
   if (s) Object.assign(s, get(job.task).act(String(got)))
 }
 function fresh(id, idle) {
-  shell(id, plan(id), idle)
+  const mode = idle ? 'escape' : recall('mode', 'escape')
+  const list = ['jump', 'code'].includes(mode) ? short(id, mode) : plan(id)
+  if (mode === 'weird') {
+    const all = mix(Object.keys(rules))
+    for (const x of list) x.rule = all.pop()
+  }
+  shell(id, list, idle)
+  run.mode = mode
   save()
 }
 function ready(id) {
@@ -285,11 +322,17 @@ function pickSuit() {
       save()
     }
 }
+const picker = (list, name, on, off) =>
+  `<div class="modes">${list.map((x) => `<label><input type="radio" name="${name}" value="${x.id}" ${x.id === on ? 'checked' : ''} ${off ? 'disabled' : ''}><b>${x.name}</b><span>${x.note}</span></label>`).join('')}</div>`
+const record = (id) => {
+  const best = recall('best3', {})[bestKey(id)]
+  return !best ? 'No run yet' : recall('mode', 'escape') === 'endless' ? `Best ${best} rooms` : 'Best ' + clock(best)
+}
 const choice = (id) =>
   levels
     .map(
       (x) => `<label><input type="radio" name="level" value="${x.id}" ${x.id === id ? 'checked' : ''}>
-      <b>${x.name}</b><span>${x.note}</span><span>${recall('best3', {})[x.id] ? 'Best ' + clock(recall('best3', {})[x.id]) : 'No time yet'}</span></label>`,
+      <b>${x.name}</b><span>${x.note}</span><span>${team ? '' : record(x.id)}</span></label>`,
     )
     .join('')
 function menu() {
@@ -307,10 +350,10 @@ function menu() {
   if (team) return lobby()
   const going = !run.idle && !run.end
   $('panel').innerHTML = `<h1>Lab escape</h1>
-    <p>3 rooms. Jump, pull levers and carry crates. Solve problems to open the locked doors. Get out as fast as you can.</p>
+    <p>Jump, dash and carry crates. Solve problems to open the locked doors. Get out as fast as you can.</p>
     ${suits()}
-    <form><div class="levels">${choice(recall('level', 'easy'))}</div>
-    <div class="row">${going ? `<button type="button" class="secondary" id="resume">Continue ${level(run.level).name}, room ${run.at + 1} (${clock(time())})</button>` : ''}
+    <form>${picker(modes, 'mode', recall('mode', 'escape'))}<div class="levels">${choice(recall('level', 'easy'))}</div>
+    <div class="row">${going ? `<button type="button" class="secondary" id="resume">Continue ${modes.find((x) => x.id === run.mode)?.name || 'Escape'}, ${level(run.level).name}, room ${run.at + 1} (${clock(time())})</button>` : ''}
     <button type="button" class="secondary" id="setup">Settings</button>
     <button class="primary">${going ? 'Start new' : 'Start'}</button></div></form>
     <form id="group"><b>Play with friends</b>
@@ -323,6 +366,10 @@ function menu() {
   pickSuit()
   $('setup').onclick = setup
   const form = $('panel').querySelector('form')
+  form.onchange = (e) => {
+    store(e.target.name, e.target.value)
+    menu()
+  }
   form.onsubmit = (e) => {
     e.preventDefault()
     start(new FormData(form).get('level'))
@@ -374,8 +421,7 @@ function lobby() {
       .map((p) => `<li><i style="background:${coats[p.color]}"></i>${esc(p.name)}${p.id === team.id ? ' (you)' : ''}${p.id === team.host ? ', host' : ''} <span class="${p.hot ? 'fire' : 'water'}">${p.hot ? 'Fire' : 'Water'}</span></li>`)
       .join('')}</ul>
     ${suits()}
-    <form>${playing ? '' : `<div class="modes"><label><input type="radio" name="mode" value="coop" ${team.mode !== 'race' ? 'checked' : ''} ${boss ? '' : 'disabled'}><b>Co-op</b><span>escape together</span></label>
-      <label><input type="radio" name="mode" value="race" ${team.mode === 'race' ? 'checked' : ''} ${boss ? '' : 'disabled'}><b>Race</b><span>player vs player, first one out wins</span></label></div>`}
+    <form>${playing ? '' : picker(crews, 'mode', team.mode, !boss)}
     ${playing ? '' : boss ? `<div class="levels">${choice(team.level)}</div>` : `<p>Difficulty: <b>${level(team.level)?.name || ''}</b>. Waiting for the host to start.</p>`}
     <div class="row"><button type="button" class="secondary" id="quit">Leave the team</button>
     <button type="button" class="secondary" id="setup">Settings</button>
@@ -397,7 +443,7 @@ function lobby() {
       $('panel').hidden = true
       return hud()
     }
-    send({ t: 'start', run: { level: team.level, rooms: plan(team.level, team.mode === 'race' ? 1 : team.players.length) } })
+    send({ t: 'start', run: { level: team.level, rooms: team.mode === 'hide' ? short(team.level, 'jump') : plan(team.level, team.mode === 'race' ? 1 : team.players.length) } })
   }
 }
 function quit(text) {
@@ -427,7 +473,10 @@ const talk = {
   },
   run(m) {
     jobs++
-    ranks = null
+    ranks = hunt = null
+    me.mask = false
+    for (const p of peers.values()) p.mask = false
+    team.turn = m.turn
     team.mode = m.mode
     shell(m.run.level, m.run.rooms)
     spans = m.mode === 'race' && m.run.rooms.map((x) => world(x).wide * T)
@@ -464,6 +513,25 @@ const talk = {
   race(m) {
     ranks = m.list
     if (run.end) results()
+  },
+  turn(m) {
+    team.turn = m.id
+    if (m.id === team.id) pop('Your turn to code', me.x, me.y - 120, '#5dff8f', 24)
+    hud()
+  },
+  hunt(m) {
+    const fresh = hunt?.seekers.length !== m.seekers.length
+    hunt = { ...m, at: performance.now() }
+    if (fresh && m.seekers.includes(team.id) && m.ready <= 0) {
+      me.mask = false
+      pop('You got found. Now you seek!', me.x, me.y - 110, '#ff8b3d', 22)
+      sound('miss')
+    }
+  },
+  mask(m) {
+    const p = m.id === team.id ? me : peers.get(m.id)
+    if (p) p.mask = m.on
+    burst(p.x, p.y - 20, ['#d9a05b', '#ffe0a0'], 16)
   },
   emote(m) {
     if (m.id !== team.id && peers.has(m.id)) feel(peers.get(m.id), m.n)
@@ -547,10 +615,11 @@ function hud() {
   $('todo').hidden = !!run.idle
   $('stop').hidden = open === 'menu'
   const more = needed(jobsOf(), run.done).length
-  $('todo').textContent = more ? `${more} ${more === 1 ? 'terminal' : 'terminals'} left in this room` : 'The exit is open'
+  const turn = team?.mode === 'relay' && team.players?.find((p) => p.id === team.turn)?.name
+  $('todo').textContent = team?.mode === 'hide' ? 'Hide and seek' : turn ? `${turn} codes next. ${more} left` : more ? `${more} ${more === 1 ? 'terminal' : 'terminals'} left in this room` : 'The exit is open'
   const { points = 0, streak = 0 } = recall('aura', {})
   $('points').textContent = points + ' aura' + (streak > 1 ? ', ' + streak + ' streak' : '')
-  $('best').textContent = run.idle ? '' : `Room ${run.at + 1} of ${rooms}, ${level(run.level).name}`
+  $('best').textContent = run.idle ? '' : `Room ${run.at + 1}${run.mode === 'endless' ? '' : ' of ' + rooms}, ${level(run.level).name}`
 }
 
 function locker() {
@@ -657,6 +726,43 @@ function sayMute() {
   const off = toggle()
   pop(off ? 'Sound off (M)' : 'Sound on', me.x, me.y - 100, '#ffffff', 18)
 }
+const seeker = (id) => !!hunt?.seekers.includes(id)
+const waiting = () => (hunt ? hunt.ready - (performance.now() - hunt.at) : 0)
+function mask() {
+  if (seeker(team.id)) return
+  send({ t: 'mask', on: !me.mask })
+}
+function seek(now) {
+  if (!hunt || !seeker(team.id) || waiting() > 0) return
+  for (const p of peers.values()) {
+    if (seeker(p.id) || p.x === undefined || Math.hypot(p.x - me.x, p.y - me.y) > 44 || now - (p.asked || 0) < 500) continue
+    p.asked = now
+    send({ t: 'found', id: p.id })
+  }
+}
+function hunted() {
+  const left = team.players.filter((p) => !seeker(p.id))
+  $('panel').innerHTML = `<h1>${left.length ? 'The hiders win' : 'Everyone was found'}</h1>
+    <p>${left.length ? 'Never found: ' + esc(left.map((p) => p.name).join(', ')) : 'The seekers win.'}</p>
+    <div class="row">${team.host === team.id ? '<button class="primary" id="redo">Back to the lobby</button>' : '<p class="hint">Waiting for the host.</p>'}</div>`
+  if ($('redo')) $('redo').onclick = () => send({ t: 'lobby' })
+}
+function hunting() {
+  const wait = waiting()
+  const mine = seeker(team.id)
+  const left = Math.max(0, hunt.end - (performance.now() - hunt.at))
+  const s = wait > 0 ? `${mine ? 'They are hiding' : 'Hide! E turns you into a crate'}: ${Math.ceil(wait / 1000)}` : `${mine ? 'Find them' : 'Stay hidden'}: ${clock(left).slice(0, -2)}`
+  g.font = 'bold 20px Arial, sans-serif'
+  const long = g.measureText(s).width + 36
+  g.fillStyle = 'rgba(6, 10, 24, 0.85)'
+  g.fillRect(wide / 2 - long / 2, 8, long, 36)
+  text(g, s, wide / 2, 27, 20, mine ? '#ff9a5c' : '#5dff8f')
+  if (!mine || wait <= 0) return
+  g.fillStyle = '#070a18'
+  g.fillRect(0, 48, wide, tall)
+  text(g, 'You are the seeker', wide / 2, tall / 2 - 10, 46, '#ff9a5c')
+  text(g, 'No peeking', wide / 2, tall / 2 + 40, 22, '#ffffff')
+}
 function feel(p, n, mine) {
   p.mood = { n, at: performance.now() }
   sound('emote')
@@ -692,6 +798,7 @@ function use() {
     return (held = null)
   }
   const at = close()
+  if (at && team?.mode === 'relay' && team.turn !== team.id) return pop(`It is ${team.players.find((p) => p.id === team.turn)?.name || 'someone'}'s turn to code`, me.x, me.y - 110, '#ffd23f', 18)
   if (at) return panel(at)
   const lever = w.levers.find((l) => gap((l.x + 0.5) * T, (l.y + 1) * T) < 60)
   if (lever) {
@@ -712,6 +819,7 @@ function use() {
     return send({ t: 'hold', i: w.crates.indexOf(held) })
   }
   if (hook(w, me)) return sound('catch')
+  if (team?.mode === 'hide') return mask()
   if (!team || racing()) return
   const pal = [...peers.values()].filter((p) => p.x !== undefined && !p.gone && !p.busy && !p.apart && gap(p.x, p.y) < 70)[0]
   if (pal && fits(w, { ...me, high: tallest * 2 })) send({ t: 'lift', id: pal.id })
@@ -777,6 +885,7 @@ function say(what, why) {
   shake = 0.3
   flash = 0.25
   run.falls++
+  if (run.mode === 'clean') me.part = run.part = 0
   letGo()
 }
 function follow(p, dt) {
@@ -800,7 +909,7 @@ function tick(dt) {
       me.vy = -500
     }
     me.was = hop
-  } else if (!open && !run.end)
+  } else if (!open && !run.end && !me.mask && !(hunt && seeker(team.id) && waiting() > 0))
     move(
       w,
       me,
@@ -892,7 +1001,9 @@ function frame(view) {
   watch()
   song(run.idle || run.end ? -1 : run.at)
   hush(!!open)
-  if (!open && !run.end && me.x > (w.parts.at(-1).x + 7) * T - 14) out()
+  if (run.mode === 'endless' && !run.end && !run.idle && time() >= limit) finish()
+  if (team?.mode === 'hide' && !run.end) seek(now)
+  if (!open && !run.end && team?.mode !== 'hide' && me.x > (w.parts.at(-1).x + 7) * T - 14) out()
   me.squash = (me.squash || 0) * Math.exp(-dt * 12)
   for (const p of peers.values()) follow(p, dt)
   if (team) tellPush(now)
@@ -915,6 +1026,10 @@ function show(now, dt) {
   shake = Math.max(0, shake - dt)
   g.setTransform(size, 0, 0, size, 0, 0)
   if (shake && !calm) g.translate((Math.random() - 0.5) * shake * 34, (Math.random() - 0.5) * shake * 34)
+  if (w.rule === 'flip') {
+    g.translate(0, tall)
+    g.scale(1, -1)
+  }
   draw(now, dt, calm)
   g.setTransform(size, 0, 0, size, 0, 0)
   if (flash > 0 && !calm) {
@@ -929,6 +1044,7 @@ function show(now, dt) {
   float(dt)
   g.restore()
   if (!run.idle) badge(g, run.hot, 5)
+  if (team?.mode === 'hide' && hunt && !run.end) hunting()
   if (racing() && ranks && !run.end) {
     const far = (at, x, i) => (ranks[i].place ? 1 : Math.min(0.995, (at + (x || 0) / spans[at]) / 3))
     standings(
@@ -957,7 +1073,17 @@ function out() {
     run.sent = run.at
     return
   }
-  if (run.at === rooms - 1) return finish()
+  if (run.mode === 'endless') {
+    if (run.at === run.rooms.length - 1) {
+      const more = plan(run.level)
+      run.rooms.push(...more)
+      for (const j of more.flatMap((x) => x.jobs)) {
+        ready(j.task)
+        delete run.done[j.task]
+        delete run.miss[j.task]
+      }
+    }
+  } else if (run.at === rooms - 1) return finish()
   enter(run.at + 1)
   save()
   hud()
@@ -971,10 +1097,12 @@ function finish(over, late, place) {
   run.end = true
   run.place = place
   const ms = time()
-  const key = (racing() ? 'race.' : team ? 'team.' : '') + run.level
+  const key = team ? team.mode + '.' + run.level : bestKey(run.level, run.mode)
   const all = recall('best3', {})
   run.best = all[key]
-  if (!run.best || ms < run.best) store('best3', { ...all, [key]: ms })
+  if (run.mode === 'endless') {
+    if (!(run.best >= run.at)) store('best3', { ...all, [key]: run.at })
+  } else if (!run.best || ms < run.best) store('best3', { ...all, [key]: ms })
   const mine = { have: [], ...recall('locker', {}) }
   run.won = !late && mix(items.filter((x) => !mine.have.includes(x.id)))[0]
   if (run.won) store('locker', { ...mine, have: [...mine.have, run.won.id], [run.won.kind]: run.won.id })
@@ -993,8 +1121,10 @@ function results() {
   const order = racing() && ranks && [...ranks].sort((a, b) => (a.place || 99) - (b.place || 99) || b.n - a.n)
   $('panel').className = 'over'
   $('panel').hidden = false
-  $('panel').innerHTML = `<h1>${order ? (place === 1 ? 'You won!' : `You came ${nth(place)}`) : `Out in ${clock(ms)}`}</h1>
-    <p>${order ? `Out in ${clock(ms)}. ` : ''}${!best ? 'First time out.' : ms < best ? `New best. The old one was ${clock(best)}.` : `Your best is ${clock(best)}.`}</p>
+  if (team?.mode === 'hide') return hunted()
+  const many = run.mode === 'endless'
+  $('panel').innerHTML = `<h1>${many ? `${run.at} rooms in 20 minutes` : order ? (place === 1 ? 'You won!' : `You came ${nth(place)}`) : `Out in ${clock(ms)}`}</h1>
+    <p>${order ? `Out in ${clock(ms)}. ` : ''}${many ? (!best ? 'First endless run.' : run.at > best ? `New best. The old one was ${best}.` : `Your best is ${best}.`) : !best ? 'First time out.' : ms < best ? `New best. The old one was ${clock(best)}.` : `Your best is ${clock(best)}.`}</p>
     <div class="wide"><table>${
       order
         ? order.map((p) => `<tr><td>${p.place ? nth(p.place) : ''}</td><td>${esc(p.name)}</td><td class="num">${p.place ? clock(p.over) : `room ${p.at + 1}, ${p.n} solved`}</td></tr>`).join('')
@@ -1445,11 +1575,11 @@ function draw(now, dt, calm) {
   Object.assign(me, { ...worn(look), hot: run.hot, holding: !!held || !!buddy, hang: !!(me.tie || me.zip), tag: team && title(), color: team ? crew.find((p) => p.id === team.id)?.color : 0 })
   const all = [...[...peers.values()].filter((p) => p.x !== undefined && !p.gone && !p.apart), ...(me.dead || run.idle ? [] : [me])]
   for (const p of all) {
-    if (p !== me) Object.assign(p, { ...worn(p.look), tag: p.name, ghost: racing(), holding: w.crates.some((c) => c.held === p.id) })
+    if (p !== me) Object.assign(p, { ...worn(p.look), tag: team.mode === 'hide' && !seeker(p.id) ? '' : p.name, ghost: racing(), holding: w.crates.some((c) => c.held === p.id) })
     tail(p, dt)
   }
   const pets = all.map((p) => [p, p === me ? look.pet : p.look.pet]).filter((x) => x[1]).map(([p, id]) => ({ id, face: p.face, ...trail(p, now) }))
-  paint(g, w, { cam, now, dt, calm, scale: size, at: run.at, people: all, pets, near, me: run.idle ? null : me, aim: target, title: (id) => get(id).name + (get(id).rating ? '  ' + get(id).rating : '') })
+  paint(g, w, { cam, now, dt, calm, scale: size, at: run.at % themes.length, dark: w.rule === 'dark', people: all, pets, near, me: run.idle ? null : me, aim: target, title: (id) => get(id).name + (get(id).rating ? '  ' + get(id).rating : '') })
 }
 function trail(who, now) {
   const pet = (who.pet ||= { x: who.x, y: who.y })
@@ -1524,6 +1654,7 @@ function veil(now) {
   g.fillRect(wide - cover + 9, -10, 5, tall + 20)
   g.globalAlpha = Math.max(0, 1 - k * 2.2)
   text(g, theme().name, wide / 2, tall / 2 - 14, 62, theme().neon)
-  text(g, `Room ${run.at + 1} of ${rooms}`, wide / 2, tall / 2 + 38, 22, '#ffffff')
+  text(g, team?.mode === 'hide' ? 'Hide and seek' : `Room ${run.at + 1}${run.mode === 'endless' ? '' : ' of ' + rooms}`, wide / 2, tall / 2 + 38, 22, '#ffffff')
+  if (w.rule) text(g, rules[w.rule], wide / 2, tall / 2 + 80, 28, '#ffd23f')
   g.globalAlpha = 1
 }
