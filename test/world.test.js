@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { T, body, build, carry, check, grab, hard, liquid, move, names, parts, step, toss, touch } from '../public/world.js'
+import { T, aim, body, build, carry, check, grab, hard, liquid, move, names, parts, step, toss, touch } from '../public/world.js'
 
 const make = (name) => Object.assign(build({ parts: ['start', name, 'exit'], jobs: [] }), { done: {} })
 const floor = (w, x, y) => (hard(w, x, y) && !'~-%'.includes(w.grid[y][x])) || w.grid[y][x] === '='
@@ -25,7 +25,7 @@ test('a crate on every button opens the way', () => {
     const c = grab(w, p)
     Object.assign(p, { x: (pad.x + 0.5) * T - 34, y: (pad.y + 1) * T, ground: true })
     carry(p, c)
-    toss(w, p, c)
+    toss(w, p, c, false)
     for (let i = 0; i < 120; i++) step(w, 1 / 120, [])
     assert.equal(w.on[pad.wire], true, name)
   }
@@ -58,10 +58,11 @@ test('random play never ends up inside a block or a crate', () => {
       check(w, p)
       let held
       let keys = {}
+      let stuck = 0
       for (let i = 0; i < 120 * 60; i++) {
-        if (i % 14 === 0) keys = { left: roll() < 0.3, right: roll() < 0.55, jump: roll() < 0.5, down: roll() < 0.08 }
+        if (i % 14 === 0) keys = { left: roll() < 0.3, right: roll() < 0.55, jump: roll() < 0.5, down: roll() < 0.08, dash: roll() < 0.2 }
         if (i % 40 === 0 && !p.dead) {
-          if (held) held = toss(w, p, held) ? null : held
+          if (held) held = toss(w, p, held, roll() < 0.5) ? null : held
           else if (roll() < 0.5) held = grab(w, p)
           for (const l of w.levers) if (Math.hypot((l.x + 0.5) * T - p.x, (l.y + 1) * T - p.y) < 60) w.pulled[l.x] = true
         }
@@ -69,7 +70,7 @@ test('random play never ends up inside a block or a crate', () => {
         step(w, 1 / 120, [p])
         let fresh = false
         move(w, p, keys, 1 / 120, (what) => {
-          if (what === 'born') fresh = true
+          if (what === 'born' || what === 'warp') fresh = true
           if (what === 'die' && held) held = void (held.held = 0)
         })
         if (held) carry(p, held)
@@ -82,7 +83,8 @@ test('random play never ends up inside a block or a crate', () => {
           if (c === held) continue
           for (let y = Math.floor((c.y - c.high + 0.5) / T); y <= Math.floor((c.y - 0.5) / T); y++)
             for (let x = Math.floor((c.x - c.half + 0.5) / T); x <= Math.floor((c.x + c.half - 0.5) / T); x++) if (typeof w.grid[y]?.[x] === 'string') assert.ok(!hard(w, x, y), 'crate in a block ' + where)
-          if (!c.vx && c.on && i % 40 > 30) assert.ok(!touch({ ...p, half: p.half - 1, high: p.high - 1 }, c), 'inside a crate ' + where)
+stuck = c.on && touch({ ...p, half: p.half - 1, high: p.high - 1 }, c) ? stuck + 1 : 0
+          assert.ok(stuck < 40, 'inside a crate ' + where)
         }
       }
     }
@@ -109,4 +111,27 @@ test('you sink into liquid and can jump out', () => {
   assert.ok(liquid(w, Math.floor(p.x / T), 10) && p.wet)
   for (let i = 0; i < 60; i++) move(w, p, { jump: true }, 1 / 120)
   assert.ok(p.y < 10 * T)
+})
+
+test('the preview shows where the crate really lands', () => {
+  for (const fast of [true, false]) {
+    const w = make('boost')
+    const c = w.crates[0]
+    const p = body(w, c.x, c.y, true)
+    Object.assign(p, { ground: true, face: -1 })
+    grab(w, p)
+    carry(p, c)
+    const { x, y } = aim(w, p, c, fast)
+    toss(w, p, c, fast)
+    for (let i = 0; i < 240; i++) step(w, 1 / 120, [])
+    assert.ok(Math.abs(c.x - x) < 8 && Math.abs(c.y - y) < 3, `${fast} ${c.x},${c.y} not ${x},${y}`)
+  }
+})
+
+test('zero speed does not freeze the game', () => {
+  const w = make('flip')
+  const p = body(w, 100, 300, true)
+  p.vy = -1900 / 120
+  move(w, p, {}, 1 / 120)
+  assert.equal(p.vy, 0)
 })

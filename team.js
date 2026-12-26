@@ -8,7 +8,7 @@ const teams = new Map()
 // Checks
 const word = (x, size) => String(x ?? '').replace(/[^\w-]/g, '').slice(0, size)
 const whole = (x, top) => Math.max(0, Math.min(top, Math.floor(Number(x) || 0)))
-const look = (x) => ({ hat: word(x?.hat, 20), pet: word(x?.pet, 20), aura: word(x?.aura, 20) })
+const look = (x) => Object.fromEntries(['hat', 'pet', 'aura', 'suit', 'trail', 'door'].map((k) => [k, word(x?.[k], 20)]))
 const title = (x) =>
   String(x ?? '')
     .replace(/[^\p{L}\p{N} ._-]/gu, '')
@@ -34,25 +34,38 @@ const list = (team) =>
     t: 'team',
     host: team.host,
     level: team.level,
-    players: [...team.players.values()].map(({ id, name, look, color }) => ({ id, name, look, color })),
+    mode: team.mode,
+    players: [...team.players.values()].map(({ id, name, look, color, hot }) => ({ id, name, look, color, hot })),
   })
-const scene = (team) => ({
+const scene = (team, p) => ({
   t: 'run',
+  mode: team.mode,
   run: team.run,
-  at: team.at,
-  ms: team.over || Date.now() - team.start,
-  done: team.done,
+  at: team.mode === 'race' ? p.race.at : team.at,
+  ms: team.over || p.race.over || Date.now() - team.start,
+  done: team.mode === 'race' ? p.race.done : team.done,
   by: team.by,
-  over: !!team.over,
+  over: !!(team.over || p.race.over),
+  place: p.race.place,
   pulled: team.pulled,
   got: team.got,
   crates: team.crates,
-  part: Math.max(0, ...[...team.players.values()].map((p) => p.at?.[4] || 0)),
+  part: team.mode === 'race' ? 0 : Math.max(0, ...[...team.players.values()].map((x) => x.at?.[4] || 0)),
 })
+const fresh = () => ({ at: 0, done: {}, over: 0, place: 0 })
+const standing = (team) =>
+  tell(team, {
+    t: 'race',
+    list: [...team.players.values()].map(({ id, name, race }) => ({ id, name, at: race.at, n: Object.keys(race.done).length, over: race.over, place: race.place })),
+  })
 
 function crate(team, i, c) {
   team.crates[i] = c
   tell(team, { t: 'crate', i: Number(i), ...c })
+}
+
+function release(team, p) {
+  for (const x of team.players.values()) if (x.by === p.id || x === p) x.by = 0
 }
 
 // Join
@@ -65,28 +78,38 @@ function enter(socket, team, m) {
     look: look(m.look),
     color: [0, 1, 2, 3, 4, 5, 6, 7].find((c) => !used.includes(c)),
     at: null,
+    by: 0,
+    race: team.past[title(m.name)] || fresh(),
   }
+  delete team.past[p.name]
+  p.hot = 'hot' in m ? !!m.hot : p.color % 2 === 0
   clearTimeout(team.timer)
   team.players.set(p.id, p)
   team.host ||= p.id
   send(p, { t: 'in', code: team.code, id: p.id })
   list(team)
-  if (team.run) send(p, scene(team))
+  if (team.run) send(p, scene(team, p))
+  if (team.run && team.mode === 'race') standing(team)
   return p
 }
 function create(level) {
   let code
   do code = Array.from({ length: 4 }, () => letters[randomInt(letters.length)]).join('')
   while (teams.has(code))
-  const team = { code, level: word(level, 10), players: new Map(), count: 0, host: 0, run: null, crates: {} }
+  const team = { code, level: word(level, 10), players: new Map(), count: 0, host: 0, mode: 'coop', placed: 0, past: {}, run: null, crates: {} }
   teams.set(code, team)
   return team
 }
 function leave(team, p) {
   team.players.delete(p.id)
+  team.past[p.name] = p.race
+  release(team, p)
   for (const i in team.crates) if (team.crates[i].by === p.id) crate(team, i, {})
   if (team.host === p.id) team.host = [...team.players.keys()][0] || 0
-  if (team.players.size) return list(team)
+  if (team.players.size) {
+    list(team)
+    return team.run && team.mode === 'race' && standing(team)
+  }
   team.timer = setTimeout(() => teams.delete(team.code), 120000)
   team.timer.unref()
 }
@@ -98,6 +121,30 @@ const acts = {
     team.level = word(m.level, 10)
     list(team)
   },
+  mode(team, p, m) {
+    if (p.id !== team.host || team.run) return
+    team.mode = m.mode === 'race' ? 'race' : 'coop'
+    list(team)
+  },
+  hot(team, p, m) {
+    p.hot = !!m.hot
+    list(team)
+  },
+  emote(team, p, m) {
+    tell(team, { t: 'emote', id: p.id, n: whole(m.n, 5) })
+  },
+  lift(team, p, m) {
+    const x = team.players.get(m.id)
+    if (!team.run || team.mode === 'race' || !x || x === p || x.by || p.by || [...team.players.values()].some((y) => y.by === p.id || y.by === x.id)) return
+    x.by = p.id
+    tell(team, { t: 'lift', id: x.id, by: p.id })
+  },
+  fling(team, p, m) {
+    const x = team.players.get(m.id)
+    if (!x?.by || (x.by !== p.id && x !== p)) return
+    x.by = 0
+    tell(team, { t: 'fling', id: x.id, x: whole(m.x, 20000), y: whole(m.y, 900), vx: speed(m.vx), vy: speed(m.vy) })
+  },
   look(team, p, m) {
     p.look = look(m.look)
     list(team)
@@ -105,48 +152,68 @@ const acts = {
   start(team, p, m) {
     if (p.id !== team.host || !Array.isArray(m.run?.rooms) || m.run.rooms.length !== 3) return
     team.run = { level: word(m.run.level, 10), rooms: m.run.rooms.map(place) }
-    Object.assign(clean(team), { at: 0, start: Date.now(), done: {}, by: {}, over: 0 })
-    for (const p of team.players.values()) p.at = null
-    tell(team, scene(team))
+    Object.assign(clean(team), { at: 0, start: Date.now(), done: {}, by: {}, over: 0, placed: 0, past: {} })
+    for (const p of team.players.values()) Object.assign(p, { at: null, by: 0, race: fresh() })
+    for (const p of team.players.values()) send(p, scene(team, p))
+    if (team.mode === 'race') standing(team)
   },
   move(team, p, m) {
-    p.at = [whole(m.x, 20000), whole(m.y, 900), m.f < 0 ? -1 : 1, whole(m.s, 15), whole(m.n, 14)]
+    p.at = [whole(m.x, 20000), whole(m.y, 900), m.f < 0 ? -1 : 1, whole(m.s, 127), whole(m.n, 14), team.mode === 'race' ? p.race.at : team.at || 0]
     team.moved = true
   },
   pull(team, p, m) {
-    if (!team.run) return
+    if (!team.run || team.mode === 'race') return
     const x = whole(m.x, 400)
     team.pulled[x] = !!m.on
     tell(team, { t: 'pull', x, on: !!m.on })
   },
   gem(team, p, m) {
-    if (!team.run) return
+    if (!team.run || team.mode === 'race') return
     const i = whole(m.i, 200)
     team.got[i] = true
     tell(team, { t: 'gem', i })
   },
   hold(team, p, m) {
-    if (!team.run) return
+    if (!team.run || team.mode === 'race') return
     const i = whole(m.i, 20)
     if (team.crates[i]?.by) return send(p, { t: 'crate', i, by: team.crates[i].by })
     crate(team, i, { by: p.id })
   },
   crate(team, p, m) {
     const i = whole(m.i, 20)
-    if (!team.run || (team.crates[i]?.by || p.id) !== p.id) return
+    if (!team.run || team.mode === 'race' || (team.crates[i]?.by || p.id) !== p.id) return
     crate(team, i, 'x' in m ? { x: whole(m.x, 20000), y: whole(m.y, 900), vx: speed(m.vx), vy: speed(m.vy) } : {})
   },
   done(team, p, m) {
+    if (team.run && team.mode === 'race') {
+      const { race } = p
+      if (race.over || m.task in race.done || !team.run.rooms[race.at].jobs.some((j) => j.task === m.task)) return
+      race.done[m.task] = Date.now() - team.start
+      send(p, { t: 'done', task: m.task, ms: race.done[m.task], id: p.id, name: p.name })
+      return standing(team)
+    }
     if (!team.run || team.over || !jobs(team).includes(m.task) || m.task in team.done) return
     team.done[m.task] = Date.now() - team.start
     team.by[m.task] = p.name
     tell(team, { t: 'done', task: m.task, ms: team.done[m.task], id: p.id, name: p.name })
   },
   exit(team, p, m) {
+    if (team.run && team.mode === 'race') {
+      const { race } = p
+      if (race.over || m.at !== race.at || team.run.rooms[race.at].jobs.some((j) => !(j.task in race.done))) return
+      p.at = null
+      if (race.at < 2) send(p, { t: 'room', at: ++race.at })
+      else {
+        race.over = Date.now() - team.start
+        race.place = ++team.placed
+        send(p, { t: 'end', ms: race.over, place: race.place })
+      }
+      return standing(team)
+    }
     if (!team.run || team.over || m.at !== team.at || jobs(team).some((x) => !(x in team.done))) return
     if (team.at < 2) {
       clean(team)
-      for (const x of team.players.values()) x.at = null
+      for (const x of team.players.values()) Object.assign(x, { at: null, by: 0 })
       return tell(team, { t: 'room', at: ++team.at, name: p.name })
     }
     team.over = Date.now() - team.start

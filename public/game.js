@@ -7,9 +7,10 @@ import { build, check, judge, play, pull, warm } from './offline.js'
 import { edit, load, mark } from './code.js'
 import { minis, box, text, mix } from './tasks.js'
 import { cards, items } from './loot.js'
-import { auras } from './aura.js'
-import { body, build as world, carry, check as home, grab, move, names, reset, step, toss, T } from './world.js'
-import { burst, coats, paint, person, poolTone, tail, tall, themes, tones, wide } from './scene.js'
+import { auraName, auras } from './aura.js'
+import { hush, muted, setVolume, song, sound, toggle, volume, wake } from './sound.js'
+import { aim, body, build as world, carry, check as home, free as fits, grab, move, names, reset, step, tallest, toss, T } from './world.js'
+import { badge, burst, celebrate, coats, paint, person, poolTone, standings, tail, tall, themes, tones, wide } from './scene.js'
 import { connect, drop, send } from './team.js'
 
 const keys = new Set()
@@ -17,6 +18,7 @@ let run, g, last, loaded, open, shot, saving, prize, pad, typing, checking
 let jobs = 0
 let w, me, held, cam, extra
 let flash = 0
+let buddy, ranks, spans, wasOpen, wasDown, target
 let pushed, told, looks, drawn, shown
 let slow = 0
 let grade = recall('grade', 0)
@@ -45,7 +47,7 @@ function get(id) {
   const mini = minis.find((t) => t.id === id)
   if (mini) return mini
   const p = find(id)
-  return p && { id, name: p.name, rating: p.rating, start: blankCode, p }
+  return p && { id, name: p.name, rating: p.rating, start: recall('template', '') || blankCode, p }
 }
 function pool(id) {
   if (id === 'mixed') return levels.slice(0, 3).map((x) => pool(x.id).flat())
@@ -97,7 +99,7 @@ function shell(id, list, idle) {
     level: id,
     idle,
     rooms: list,
-    hot: team ? !((team.players?.find((p) => p.id === team.id)?.color || 0) % 2) : Math.random() < 0.5,
+    hot: recall('hot', true),
     gems: 0,
     base: 0,
     cut: 0,
@@ -123,7 +125,8 @@ function raise() {
   me = body(w, 0, 0, run.hot)
   me.part = run.part
   home(w, me)
-  held = null
+  held = buddy = null
+  wasOpen = wasDown = null
   extra = 0
   cam = Math.max(0, me.x - wide / 2)
 }
@@ -172,9 +175,9 @@ export function game() {
       <button class="secondary" id="stop">Menu</button><button class="secondary" id="full">Fullscreen (F)</button></div>
       <div id="stage"><canvas id="lab"></canvas><div id="panel" hidden></div></div>
     </section>
-    <div class="row"><p class="hint">Move with WASD or the arrow keys. Up jumps, down drops through thin floors. E uses terminals and levers, and grabs, drops or throws crates. Walk into a crate to push it. R goes back to the last door.</p>
+    <div class="row"><p class="hint">Move with WASD or the arrow keys. Jump off walls too. Shift or Q dashes. E uses terminals and levers and picks up crates and friends. With a crate, E places it when you stand still and throws it when you move. 1 to 6 are emotes. R goes back to the last door. M turns sound off.</p>
     <span class="hint" id="load"></span></div>
-    <section class="box"><div class="cap"><h2>Locker</h2><span class="hint">Click to wear. Every escape unlocks a hat or a pet. Aura points unlock auras.</span></div><div class="in" id="locker"></div></section>`,
+    <section class="box"><div class="cap"><h2>Locker</h2><span class="hint">Click to wear. Every escape unlocks something new. Aura points unlock auras, each with a Fire and a Water version.</span></div><div class="in" id="locker"></div></section>`,
     ready() {
       const view = $('lab')
       g = view.getContext('2d', { alpha: false })
@@ -229,9 +232,26 @@ document.addEventListener('fullscreenchange', () => {
 
 // Menu
 const title = () => recall('name', '') || state.user?.name || ''
+const kinds = ['hat', 'pet', 'suit', 'trail', 'door', 'aura']
 const dress = () => {
-  const { hat, pet, aura } = recall('locker', {})
-  return { hat, pet, aura }
+  const mine = recall('locker', {})
+  return Object.fromEntries(kinds.map((k) => [k, mine[k]]))
+}
+const suits = () => `<div class="suits" role="radiogroup" aria-label="Your suit"><b>Your suit</b>
+  <button type="button" data-hot="1" role="radio" aria-checked="${recall('hot', true)}">Fire<span>lava is safe</span></button>
+  <button type="button" data-hot="" role="radio" aria-checked="${!recall('hot', true)}">Water<span>water is safe</span></button></div>`
+function pickSuit() {
+  for (const b of $('panel').querySelectorAll('[data-hot]'))
+    b.onclick = () => {
+      const hot = !!b.dataset.hot
+      store('hot', hot)
+      run.hot = me.hot = hot
+      for (const x of $('panel').querySelectorAll('[data-hot]')) x.setAttribute('aria-checked', x === b)
+      send({ t: 'hot', hot })
+      sound('button')
+      locker()
+      save()
+    }
 }
 const choice = (id) =>
   levels
@@ -256,9 +276,10 @@ function menu() {
   const going = !run.idle && !run.end
   $('panel').innerHTML = `<h1>Lab escape</h1>
     <p>3 rooms. Jump, pull levers and carry crates. Solve problems to open the locked doors. Get out as fast as you can.</p>
-    <p class="hint">You wear a hot or a cold suit. Liquid of your own color is safe. The rest sends you back to the last door.</p>
+    ${suits()}
     <form><div class="levels">${choice(recall('level', 'easy'))}</div>
     <div class="row">${going ? `<button type="button" class="secondary" id="resume">Continue ${level(run.level).name}, room ${run.at + 1} (${clock(time())})</button>` : ''}
+    <button type="button" class="secondary" id="setup">Settings</button>
     <button class="primary">${going ? 'Start new' : 'Start'}</button></div></form>
     <form id="group"><b>Play with friends</b>
       <input id="name" placeholder="Your name" aria-label="Your name" maxlength="16" value="${esc(title())}">
@@ -267,6 +288,8 @@ function menu() {
       <button class="secondary">Join</button></form>
     <p id="sorry" class="bad" role="status">${lost || ''}</p>`
   lost = ''
+  pickSuit()
+  $('setup').onclick = setup
   const form = $('panel').querySelector('form')
   form.onsubmit = (e) => {
     e.preventDefault()
@@ -307,7 +330,7 @@ function put(i, m) {
 function link(first) {
   if ($('name')) store('name', $('name').value.trim())
   if ($('sorry')) $('sorry').textContent = 'Connecting…'
-  connect({ ...first, name: title(), look: dress() }, heard)
+  connect({ ...first, name: title(), look: dress(), hot: recall('hot', true) }, heard)
 }
 const join = (code) => link({ t: 'join', code })
 function lobby() {
@@ -316,19 +339,25 @@ function lobby() {
   $('panel').innerHTML = `<h1>Room code <span class="code">${team.code}</span></h1>
     <p>Friends open the Game page and type this code. <button type="button" class="link" id="share">Copy link</button></p>
     <ul class="crew">${(team.players || [])
-      .map((p) => `<li><i style="background:${coats[p.color]}"></i>${esc(p.name)}${p.id === team.id ? ' (you)' : ''}${p.id === team.host ? ', host' : ''}</li>`)
+      .map((p) => `<li><i style="background:${coats[p.color]}"></i>${esc(p.name)}${p.id === team.id ? ' (you)' : ''}${p.id === team.host ? ', host' : ''} <span class="${p.hot ? 'fire' : 'water'}">${p.hot ? 'Fire' : 'Water'}</span></li>`)
       .join('')}</ul>
-    <form>${playing ? '' : boss ? `<div class="levels">${choice(team.level)}</div>` : `<p>Difficulty: <b>${level(team.level)?.name || ''}</b>. Waiting for the host to start.</p>`}
+    ${suits()}
+    <form>${playing ? '' : `<div class="modes"><label><input type="radio" name="mode" value="coop" ${team.mode !== 'race' ? 'checked' : ''} ${boss ? '' : 'disabled'}><b>Co-op</b><span>escape together</span></label>
+      <label><input type="radio" name="mode" value="race" ${team.mode === 'race' ? 'checked' : ''} ${boss ? '' : 'disabled'}><b>Race</b><span>player vs player, first one out wins</span></label></div>`}
+    ${playing ? '' : boss ? `<div class="levels">${choice(team.level)}</div>` : `<p>Difficulty: <b>${level(team.level)?.name || ''}</b>. Waiting for the host to start.</p>`}
     <div class="row"><button type="button" class="secondary" id="quit">Leave the team</button>
+    <button type="button" class="secondary" id="setup">Settings</button>
     ${playing ? '<button class="primary">Back to the game</button>' : boss ? `<button class="primary">Start with ${team.players?.length || 1}</button>` : ''}</div>
-    <p class="hint">${team.players?.length || 1} of 8 players. The clock does not stop in a team game.</p></form>`
+    <p class="hint">${team.players?.length || 1} of 8 players. The clock does not stop while you code.</p></form>`
   $('share').onclick = async () => {
     await navigator.clipboard.writeText(location.origin + '/game?room=' + team.code)
     $('share').textContent = 'Copied'
   }
   $('quit').onclick = quit
+  $('setup').onclick = setup
+  pickSuit()
   const form = $('panel').querySelector('form')
-  form.onchange = (e) => e.target.name === 'level' && send({ t: 'level', level: e.target.value })
+  form.onchange = (e) => send({ t: e.target.name, [e.target.name]: e.target.value })
   form.onsubmit = (e) => {
     e.preventDefault()
     if (playing) {
@@ -336,7 +365,7 @@ function lobby() {
       $('panel').hidden = true
       return hud()
     }
-    send({ t: 'start', run: { level: team.level, rooms: plan(team.level, team.players.length) } })
+    send({ t: 'start', run: { level: team.level, rooms: plan(team.level, team.mode === 'race' ? 1 : team.players.length) } })
   }
 }
 function quit(text) {
@@ -357,34 +386,37 @@ const talk = {
     history.replaceState(null, '', '/game?room=' + m.code)
   },
   team(m) {
-    Object.assign(team, { host: m.host, level: m.level, players: m.players })
+    Object.assign(team, { host: m.host, level: m.level, mode: m.mode, players: m.players })
     for (const id of peers.keys()) if (!m.players.some((p) => p.id === id)) peers.delete(id)
     for (const p of m.players)
-      if (p.id !== team.id) peers.set(p.id, Object.assign(peers.get(p.id) || body(w, undefined, 0), p, { hot: !(p.color % 2) }))
+      if (p.id !== team.id) peers.set(p.id, Object.assign(peers.get(p.id) || body(w, undefined, 0), p))
     if (open === 'menu') menu()
     else hud()
   },
   run(m) {
     jobs++
+    ranks = null
+    team.mode = m.mode
     shell(m.run.level, m.run.rooms)
+    spans = m.mode === 'race' && m.run.rooms.map((x) => world(x).wide * T)
     run.zero = performance.now() - m.ms
     run.done = m.done
     run.by = m.by
     const old = recall('draft', {})
     if (old.team === team.code) for (const id in run.code) run.code[id] = old.code[id] ?? run.code[id]
     enter(m.at, m.pulled, m.got)
-    if (m.at || m.ms > 4000) jump(m.part)
+    if (m.mode !== 'race' && (m.at || m.ms > 4000)) jump(m.part)
     for (const [i, c] of Object.entries(m.crates)) put(i, c)
     for (const p of peers.values()) p.x = undefined
     leave()
-    if (m.over) finish(m.ms, true)
+    if (m.over) finish(m.ms, true, m.place)
   },
   pos(m) {
-    for (const [id, [x, y, face, state, part]] of Object.entries(m.p)) {
+    for (const [id, [x, y, face, state, part, room]] of Object.entries(m.p)) {
       const p = peers.get(Number(id))
       if (!p) continue
       if (p.x === undefined || Math.hypot(p.x - x, p.y - y) > 260) Object.assign(p, { x, y })
-      Object.assign(p, { tx: x, ty: y, face, part, moving: !!(state & 1), busy: !!(state & 2), ground: !(state & 4), gone: !!(state & 8) })
+      Object.assign(p, { tx: x, ty: y, face, part, moving: !!(state & 1), busy: !!(state & 2), ground: !(state & 4), gone: !!(state & 8), dash: !!(state & 16), up: !!(state & 32), room, apart: room !== run.at })
     }
   },
   pull(m) {
@@ -397,12 +429,44 @@ const talk = {
     burst((at.x + 0.5) * T, (at.y + 0.5) * T, ['#ff66f0', '#ffd0fb'], 14)
   },
   crate: (m) => put(m.i, m),
+  race(m) {
+    ranks = m.list
+    if (run.end) results()
+  },
+  emote(m) {
+    if (m.id !== team.id && peers.has(m.id)) feel(peers.get(m.id), m.n)
+  },
+  lift(m) {
+    if (m.by === team.id) {
+      buddy = peers.get(m.id)
+      Object.assign(me, { high: tallest * 2 })
+    }
+    if (m.id !== team.id) return
+    letGo()
+    me.by = m.by
+    sound('grab')
+    pop('Jump to get free', me.x, me.y - 120, '#ffffff', 16)
+  },
+  fling(m) {
+    if (buddy?.id === m.id) {
+      buddy = null
+      hands()
+    }
+    if (m.id !== team.id) return
+    const spot = { ...me, x: m.x, y: m.y }
+    if (fits(w, spot)) Object.assign(me, { x: m.x, y: m.y })
+    Object.assign(me, { by: null, vx: m.vx, vy: m.vy, lock: 0.45, ground: false, on: null, dashes: 1 })
+    sound('toss')
+  },
   done(m) {
     run.done[m.task] = m.ms
     run.by[m.task] = m.name
     const at = jobsOf().find((t) => t.task === m.task)
     if (at) party(...middle(at))
+    const by = m.id === team.id ? looks : peers.get(m.id)?.look
+    run.opener = by?.door
     if (m.id !== team.id) {
+      sound('solve')
       pop(get(m.task).name + ' solved by ' + m.name, me.x, me.y - 110, '#5dff8f', 20)
       if (open?.task === m.task) shut()
     }
@@ -413,7 +477,7 @@ const talk = {
     for (const p of peers.values()) p.x = undefined
     leave()
   },
-  end: (m) => finish(m.ms),
+  end: (m) => finish(m.ms, false, m.place),
   lobby() {
     run = null
     back()
@@ -424,7 +488,7 @@ const talk = {
     if (!team || team.tries >= 6) return quit(team ? 'The connection was lost.' : 'Could not connect. Try again.')
     const { code } = team
     team.tries++
-    setTimeout(() => team?.code === code && $('lab') && connect({ t: 'join', code, name: title(), look: dress() }, heard), 1500)
+    setTimeout(() => team?.code === code && $('lab') && connect({ t: 'join', code, name: title(), look: dress(), hot: recall('hot', true) }, heard), 1500)
   },
 }
 function heard(m) {
@@ -457,16 +521,28 @@ function hud() {
 
 function locker() {
   const mine = (looks = { have: [], ...recall('locker', {}) })
+  const old = ['spark', 'flame', 'storm', 'void', 'galaxy', 'golden'].indexOf(mine.aura)
+  if (old >= 0) {
+    mine.aura = old + 1 + ''
+    store('locker', mine)
+  }
   const { top = 0 } = recall('aura', {})
+  const hot = recall('hot', true)
   const all = [
     ...items.map((x) => ({ ...x, open: mine.have.includes(x.id), shut: '?' })),
-    ...auras.map((x) => ({ ...x, kind: 'aura', open: top >= x.need, shut: `${x.name} aura at ${x.need}` })),
+    ...auras.map((x) => ({ ...x, kind: 'aura', name: auraName(x.id, hot), open: top >= x.need, shut: `${auraName(x.id, hot)} at ${x.need}` })),
   ]
-  $('locker').innerHTML = all
-    .map((x) =>
-      x.open
-        ? `<button class="secondary" data-item="${x.id}" aria-pressed="${mine[x.kind] === x.id}">${x.name}${x.kind === 'aura' ? ' aura' : ''}</button>`
-        : `<button class="secondary" disabled>${x.shut}</button>`,
+  const heads = { hat: 'Hats', pet: 'Pets', suit: 'Suits', trail: 'Trails', door: 'Door effects', aura: hot ? 'Fire auras' : 'Water auras' }
+  $('locker').innerHTML = kinds
+    .map(
+      (kind) => `<div><b>${heads[kind]}</b>${all
+        .filter((x) => x.kind === kind)
+        .map((x) =>
+          x.open
+            ? `<button class="secondary" data-item="${x.id}" aria-pressed="${mine[kind] === x.id}">${x.name}</button>`
+            : `<button class="secondary" disabled>${x.shut}</button>`,
+        )
+        .join('')}</div>`,
     )
     .join('')
   for (const b of $('locker').querySelectorAll('[data-item]'))
@@ -474,6 +550,7 @@ function locker() {
       const { kind, id } = all.find((x) => x.id === b.dataset.item)
       store('locker', { ...mine, [kind]: mine[kind] === id ? null : id })
       send({ t: 'look', look: dress() })
+      sound('button')
       b.blur()
       locker()
     }
@@ -498,7 +575,8 @@ function addAura(add, streak = recall('aura', {}).streak || 0) {
   if (won) {
     store('locker', { have: [], ...recall('locker', {}), aura: won.id })
     send({ t: 'look', look: dress() })
-    news = { ...won, wait: true }
+    news = { name: auraName(won.id, me.hot), wait: true }
+    sound('unlock')
     locker()
   }
   hud()
@@ -517,17 +595,20 @@ addEventListener('keydown', (e) => {
   if (!$('lab') || e.defaultPrevented) return
   if (open === 'cards') return $('panel').querySelectorAll('.card')[e.key - 1]?.click()
   if (open === 'menu') return e.code === 'KeyF' && !e.target.closest('input') && full()
+  if (e.code === 'KeyM' && !open) return sayMute()
   if (e.key === 'Escape' && pad?.hasTextFocus()) return document.activeElement.blur()
+  if (e.key === 'Escape' && open === 'settings') return menu()
   if (e.key === 'Escape' && open) return shut()
   if (open || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input, textarea, select')) return
   if (e.code === 'KeyF') return full()
   if (run.end) return e.code === 'KeyR' && !team && start(run.level)
-  if (/^(Key[WASD]|Space|Arrow(Up|Down|Left|Right))$/.test(e.code)) {
+  if (/^(Key[WASD]|Space|KeyQ|Shift(Left|Right)|Arrow(Up|Down|Left|Right))$/.test(e.code)) {
     e.preventDefault()
     keys.add(e.code)
     free()
   }
   if (e.repeat || me.dead) return
+  if (/^Digit[1-6]$/.test(e.code)) return feel(me, e.code.at(-1) - 1, true)
   if (e.code === 'KeyR') retry()
   if (e.code === 'KeyE') {
     e.preventDefault()
@@ -538,6 +619,17 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => keys.delete(e.code))
 addEventListener('blur', () => keys.clear())
 
+function sayMute() {
+  const off = toggle()
+  pop(off ? 'Sound off (M)' : 'Sound on', me.x, me.y - 100, '#ffffff', 18)
+}
+function feel(p, n, mine) {
+  p.mood = { n, at: performance.now() }
+  sound('emote')
+  if (mine) send({ t: 'emote', n })
+}
+for (const kind of ['pointerdown', 'keydown']) addEventListener(kind, () => $('lab') && wake())
+
 const middle = (t) => [(t.x + 1) * T, (t.y + 1) * T - 60]
 const gap = (x, y) => Math.hypot(x - me.x, y - me.y)
 const close = () => {
@@ -546,9 +638,20 @@ const close = () => {
     .sort((a, b) => gap((a.x + 1) * T, (a.y + 1) * T) - gap((b.x + 1) * T, (b.y + 1) * T))[0]
   return j && gap((j.x + 1) * T, (j.y + 1) * T) < 62 ? j : null
 }
+const thrown = () => !me.ground || down('KeyA', 'KeyD', 'ArrowLeft', 'ArrowRight')
+const racing = () => team?.mode === 'race'
 function use() {
+  if (me.by) return
+  if (buddy) {
+    const { path } = aim(w, me, { half: 13, high: tallest }, thrown()) || {}
+    if (!path) return pop('No room here', me.x, me.y - 110, '#ffd23f')
+    const fast = thrown()
+    return send({ t: 'fling', id: buddy.id, x: path[0][0], y: path[0][1], vx: fast ? me.vx * 0.5 + me.face * 330 : 0, vy: fast ? (me.up ? 330 : -330) : 0 })
+  }
   if (held) {
-    if (!toss(w, me, held)) return pop('No room here', me.x, me.y - 110, '#ffd23f')
+    const fast = thrown()
+    if (!toss(w, me, held, fast)) return pop('No room here', me.x, me.y - 110, '#ffd23f')
+    sound(fast ? 'toss' : 'place')
     const { x, y, vx, vy } = held
     send({ t: 'crate', i: w.crates.indexOf(held), x, y, vx, vy })
     return (held = null)
@@ -559,22 +662,31 @@ function use() {
   if (lever) {
     w.pulled[lever.x] = !w.pulled[lever.x]
     burst((lever.x + 0.5) * T, lever.y * T, ['#ffd23f', '#ffffff'], 12)
+    sound('lever')
     return send({ t: 'pull', x: lever.x, on: w.pulled[lever.x] })
   }
   held = grab(w, me)
-  if (held) send({ t: 'hold', i: w.crates.indexOf(held) })
+  if (held) {
+    sound('grab')
+    return send({ t: 'hold', i: w.crates.indexOf(held) })
+  }
+  if (!team || racing()) return
+  const pal = [...peers.values()].filter((p) => p.x !== undefined && !p.gone && !p.busy && !p.apart && gap(p.x, p.y) < 70)[0]
+  if (pal && fits(w, { ...me, high: tallest * 2 })) send({ t: 'lift', id: pal.id })
 }
 function hands() {
-  Object.assign(me, { half: 13, high: 44, box: null })
+  Object.assign(me, { half: 13, high: tallest, box: null })
   held = null
 }
 function letGo() {
+  if (buddy) send({ t: 'fling', id: buddy.id, x: me.x, y: me.y, vx: 0, vy: 0 })
   if (!held) return
   reset(held)
   send({ t: 'crate', i: w.crates.indexOf(held) })
   hands()
 }
 function retry() {
+  if (me.by) return
   letGo()
   w.crates.forEach((c, i) => {
     if (c.part !== me.part || c.held) return
@@ -584,8 +696,17 @@ function retry() {
   home(w, me)
   burst(me.x, me.y - 24, tint(), 24)
 }
+const noisy = ['jump', 'wall', 'dash', 'splash', 'spring', 'die', 'born', 'warp', 'flip']
 const tint = () => (me.hot ? tones.hot : tones.cold)
 function say(what, why) {
+  if (noisy.includes(what)) sound(what)
+  if (what === 'land') sound('land', why)
+  if (what === 'wall') burst(me.x + why * 13, me.y - 20, ['#c9d3e8'], 9, { speed: 150, up: 40, life: 0.35, size: 4, drop: 200 })
+  if (what === 'dash') burst(me.x, me.y - 26, tint(), 16, { speed: 170, up: 10, life: 0.45, size: 5, drop: 60 })
+  if (what === 'warp') {
+    burst(me.x, me.y - 26, ['#c45cff', '#f0d0ff', '#3dffb0'], 24, { speed: 260, up: 20 })
+    cam = Math.max(0, Math.min(w.wide * T - wide, cam))
+  }
   if (what === 'jump') burst(me.x, me.y, ['#c9d3e8'], 6, { speed: 90, up: 10, life: 0.35, size: 4, drop: 100, spread: 20 })
   if (what === 'land') {
     me.squash = Math.min(0.28, why / 3000)
@@ -617,14 +738,50 @@ function follow(p, dt) {
 }
 const down = (...all) => all.some((k) => keys.has(k))
 function tick(dt) {
-  const near = [...peers.values()].filter((p) => p.x !== undefined && !p.gone)
+  const near = racing() ? [] : [...peers.values()].filter((p) => p.x !== undefined && !p.gone)
   step(w, dt, me.dead ? near : [me, ...near])
-  if (!open && !run.end) move(w, me, { left: down('KeyA', 'ArrowLeft'), right: down('KeyD', 'ArrowRight'), jump: down('KeyW', 'ArrowUp', 'Space'), down: down('KeyS', 'ArrowDown') }, dt, say)
+  const holder = me.by && peers.get(me.by)
+  if (holder) {
+    Object.assign(me, { x: holder.x, y: holder.y - tallest, vx: 0, vy: 0, ground: false, up: holder.up })
+    const hop = down('KeyW', 'ArrowUp', 'Space')
+    if (hop && !me.was) {
+      send({ t: 'fling', id: team.id, x: me.x, y: me.y, vx: 0, vy: -500 })
+      me.by = null
+      me.vy = -500
+    }
+    me.was = hop
+  } else if (!open && !run.end)
+    move(
+      w,
+      me,
+      {
+        left: down('KeyA', 'ArrowLeft'),
+        right: down('KeyD', 'ArrowRight'),
+        jump: down('KeyW', 'ArrowUp', 'Space'),
+        down: down('KeyS', 'ArrowDown'),
+        dash: down('ShiftLeft', 'ShiftRight', 'KeyQ'),
+      },
+      dt,
+      say,
+    )
   if (held) carry(me, held)
   for (const c of w.crates) {
     const p = c.held && c !== held && peers.get(c.held)
     if (p && p.x !== undefined) carry(p, c)
   }
+}
+function watch() {
+  const doors = [...w.gates].map((i) => +!!w.on[i]).join('')
+  if (wasDown !== null && doors !== wasDown) sound('open')
+  wasDown = doors
+  if (wasOpen)
+    w.open.forEach((x, i) => {
+      if (!x || wasOpen[i]) return
+      const lock = w.parts.find((p) => p.name === 'lock' && p.id === i)
+      sound('door')
+      celebrate(run.opener, (lock.x + 2) * T, 9 * T)
+    })
+  wasOpen = w.open
 }
 function tellPush(now) {
   if (!pushed || now - (told || 0) < 60) return
@@ -642,9 +799,10 @@ function pace(dt) {
 }
 function collect() {
   w.gems.forEach((m, i) => {
-    if (w.got[i] || me.dead || Math.hypot((m.x + 0.5) * T - me.x, (m.y + 0.5) * T - me.y + 24) > 40) return
+    if (w.got[i] || me.dead || Math.hypot((m.x + 0.5) * T - me.x, (m.y + 0.5) * T - me.y + tallest / 2) > 42) return
     w.got[i] = true
     run.gems++
+    sound('gem')
     burst((m.x + 0.5) * T, (m.y + 0.5) * T, ['#ff66f0', '#ffd0fb', '#ffffff'], 18)
     pop('+5 aura', me.x, me.y - 84, '#ff8df4', 18)
     addAura(5)
@@ -657,6 +815,7 @@ function frame(view) {
     if ($('lab')) return
     hold()
     save()
+    song(-1)
     if (!team) return
     drop()
     team = null
@@ -673,13 +832,16 @@ function frame(view) {
   }
   if (!open || run.zero) for (extra += dt; extra >= 1 / 120; extra -= 1 / 120) tick(1 / 120)
   if (!run.end && !run.idle) collect()
+  watch()
+  song(run.idle || run.end ? -1 : run.at)
+  hush(!!open)
   if (!open && !run.end && me.x > (w.parts.at(-1).x + 7) * T - 14) out()
   me.squash = (me.squash || 0) * Math.exp(-dt * 12)
   for (const p of peers.values()) follow(p, dt)
   if (team) tellPush(now)
   if (team && run.zero && now - (sent || 0) > 66) {
     sent = now
-    send({ t: 'move', x: me.x, y: me.y, f: me.face, s: (me.moving && !open) + (open?.task ? 2 : 0) + (me.ground ? 0 : 4) + (me.dead ? 8 : 0), n: me.part })
+    send({ t: 'move', x: me.x, y: me.y, f: me.face, s: (me.moving && !open) + (open?.task ? 2 : 0) + (me.ground ? 0 : 4) + (me.dead ? 8 : 0) + (me.dash > 0 ? 16 : 0) + (me.up ? 32 : 0), n: me.part })
   }
   const face = clock(time())
   if (shown !== face) $('watch').textContent = shown = face
@@ -709,6 +871,18 @@ function show(now, dt) {
   g.translate(-cam, 0)
   float(dt)
   g.restore()
+  if (!run.idle) badge(g, run.hot, 5)
+  if (racing() && ranks && !run.end) {
+    const far = (at, x, i) => (ranks[i].place ? 1 : Math.min(0.995, (at + (x || 0) / spans[at]) / 3))
+    standings(
+      g,
+      ranks.map((p, i) => {
+        const mine = p.id === team.id
+        const peer = peers.get(p.id)
+        return { name: p.name, me: mine, hot: mine ? run.hot : peer?.hot, far: mine ? far(run.at, me.x, i) : far(p.at, peer?.room === p.at ? peer.x : 0, i) }
+      }).sort((a, b) => !!a.me - !!b.me),
+    )
+  }
   banner(now)
   veil(now)
 }
@@ -727,35 +901,48 @@ function out() {
   save()
   hud()
 }
-function finish(over, late) {
+function finish(over, late, place) {
   if (over) {
     run.over = over
     leave()
   }
   hold()
   run.end = true
+  run.place = place
   const ms = time()
-  const key = team ? 'team.' + run.level : run.level
+  const key = (racing() ? 'race.' : team ? 'team.' : '') + run.level
   const all = recall('best3', {})
-  const best = all[key]
-  if (!best || ms < best) store('best3', { ...all, [key]: ms })
+  run.best = all[key]
+  if (!run.best || ms < run.best) store('best3', { ...all, [key]: ms })
   const mine = { have: [], ...recall('locker', {}) }
-  const won = !late && mix(items.filter((x) => !mine.have.includes(x.id)))[0]
-  if (won) store('locker', { ...mine, have: [...mine.have, won.id], [won.kind]: won.id })
+  run.won = !late && mix(items.filter((x) => !mine.have.includes(x.id)))[0]
+  if (run.won) store('locker', { ...mine, have: [...mine.have, run.won.id], [run.won.kind]: run.won.id })
   send({ t: 'look', look: dress() })
+  sound('win')
   save()
   hud()
   locker()
   party(me.x, me.y - 40)
+  results()
+}
+const nth = (n) => n + (['st', 'nd', 'rd'][n - 1] || 'th')
+function results() {
+  const ms = time()
+  const { best, won, place } = run
+  const order = racing() && ranks && [...ranks].sort((a, b) => (a.place || 99) - (b.place || 99) || b.n - a.n)
   $('panel').className = 'over'
   $('panel').hidden = false
-  $('panel').innerHTML = `<h1>Out in ${clock(ms)}</h1>
-    <p>${!best ? 'First time out.' : ms < best ? `New best. The old one was ${clock(best)}.` : `Your best is ${clock(best)}.`}</p>
-    <div class="wide"><table>${every()
-      .map((t) => `<tr><td>${esc(get(t.task).name)}</td>${team ? `<td>${esc(run.by[t.task] || '')}</td>` : ''}<td class="num">${clock(run.done[t.task])}</td></tr>`)
-      .join('')}</table></div>
+  $('panel').innerHTML = `<h1>${order ? (place === 1 ? 'You won!' : `You came ${nth(place)}`) : `Out in ${clock(ms)}`}</h1>
+    <p>${order ? `Out in ${clock(ms)}. ` : ''}${!best ? 'First time out.' : ms < best ? `New best. The old one was ${clock(best)}.` : `Your best is ${clock(best)}.`}</p>
+    <div class="wide"><table>${
+      order
+        ? order.map((p) => `<tr><td>${p.place ? nth(p.place) : ''}</td><td>${esc(p.name)}</td><td class="num">${p.place ? clock(p.over) : `room ${p.at + 1}, ${p.n} solved`}</td></tr>`).join('')
+        : every()
+            .map((t) => `<tr><td>${esc(get(t.task).name)}</td>${team ? `<td>${esc(run.by[t.task] || '')}</td>` : ''}<td class="num">${clock(run.done[t.task])}</td></tr>`)
+            .join('')
+    }</table></div>
     <p>${run.gems} gems collected.</p>
-    ${won ? `<p class="won">You unlocked: <b>${won.name}</b></p>` : ''}
+    ${won ? `<p class="won">You unlocked: <b>${won.name}</b> (${won.kind === 'door' ? 'door effect' : won.kind})</p>` : ''}
     <div class="row">${
       !team
         ? '<button class="secondary" id="other">Change difficulty</button><button class="primary" id="redo">Play again (R)</button>'
@@ -765,6 +952,50 @@ function finish(over, late) {
     }</div>`
   if ($('other')) $('other').onclick = menu
   if ($('redo')) $('redo').onclick = () => (team ? send({ t: 'lobby' }) : start(run.level))
+}
+
+// Settings
+async function setup() {
+  open = 'settings'
+  $('panel').className = 'over settings'
+  $('panel').innerHTML = `<h1>Settings</h1>
+    <div class="cap"><b>Code template</b><span class="hint">Every problem in the game opens with this code.</span></div>
+    <div id="hand">Loading the editor…</div>
+    <p id="said" role="status"></p>
+    <div class="mixer"><label>Sound effects <input type="range" id="fx" min="0" max="100" value="${volume('fx') * 100}"></label>
+    <label>Music <input type="range" id="tune" min="0" max="100" value="${volume('music') * 100}"></label></div>
+    <p class="hint">${muted() ? 'Sound is off. Press M in the game to turn it on.' : 'Press M in the game to turn all sound off.'}</p>
+    <div class="row"><button class="secondary" id="clear">Use the default code</button><button class="secondary" id="cancel">Cancel</button><button class="primary" id="keep">Save</button></div>`
+  $('fx').oninput = (e) => setVolume('fx', e.target.value / 100)
+  $('fx').onchange = () => sound('gem')
+  $('tune').oninput = (e) => setVolume('music', e.target.value / 100)
+  $('cancel').onclick = menu
+  const box = $('hand')
+  await load()
+  if (!box.isConnected) return
+  box.textContent = ''
+  pad = edit(box, recall('template', '') || blankCode, { run() {}, change() {} })
+  $('clear').onclick = () => pad.setValue(blankCode)
+  $('keep').onclick = async () => {
+    const text = pad.getValue()
+    if (loaded && text.trim()) {
+      $('said').textContent = 'Checking…'
+      const log = await check(text)
+      if (!$('said')) return
+      mark(pad, log)
+      if (/error/.test(log) && $('keep').textContent === 'Save') {
+        $('said').className = 'miss'
+        $('said').textContent = 'This does not compile here: ' + (log.match(/error: (.*)/)?.[1] || 'see the red lines')
+        $('keep').textContent = 'Save anyway'
+        return
+      }
+    }
+    const old = recall('template', '') || blankCode
+    store('template', text === blankCode ? '' : text)
+    for (const id in run.code) if (run.code[id] === old) run.code[id] = get(id).start
+    save()
+    menu()
+  }
 }
 
 // Panel
@@ -838,8 +1069,11 @@ async function hand(at, task) {
   const run = () => attempt(at, task)
   pad = edit(box, code(task), { run, change: (text) => keep(task, text) })
   if (code(task) === task.start) {
-    const row = pad.getModel().getLineCount() - 1
-    pad.setPosition({ lineNumber: row, column: 2 })
+    const lines = task.start.split('\n')
+    const from = Math.max(0, lines.findIndex((x) => /\bsolve\s*\(.*\{/.test(x)), task.p ? 0 : lines.length - 3)
+    const row = lines.findIndex((x, i) => i > from && !x.trim())
+    pad.setPosition({ lineNumber: row < 0 ? lines.length : row + 1, column: 99 })
+    pad.revealLineInCenter(row < 0 ? lines.length : row + 1)
   }
   pad.focus()
   look(task)
@@ -966,6 +1200,7 @@ async function attempt(at, task) {
     task.p ? missed(r) : wrong(task, r)
     if (run.bag.bet) $('said').append(' You lost the bet.')
     $('said').append(' -20 aura.')
+    sound('miss')
     run.miss[task.id] = true
     loseAura()
     run.bag.bet = 0
@@ -1005,6 +1240,8 @@ function missed({ i, total, row }) {
 
 // Rewards
 function clear(at) {
+  sound('solve')
+  run.opener = looks.door
   store('beaten', [...recall('beaten', []).filter((id) => id !== at.task), at.task])
   if (team) {
     if (run.done[at.task] === undefined) {
@@ -1062,18 +1299,24 @@ function party(x, y) {
 }
 
 // Draw
+const worn = ({ hat, aura, suit, trail }) => ({ hat, aura, suit, trail })
 function draw(now, dt, calm) {
+  if (held || buddy) {
+    const load = held || { half: 13, high: tallest }
+    target = aim(w, me, load, thrown())
+    if (target) target.size = [load.half, load.high]
+  } else target = null
   const look = looks
   const near = !open && !run.end && close()
   const crew = team?.players || []
-  Object.assign(me, { hat: look.hat, aura: look.aura, holding: !!held, tag: team && title(), color: team ? crew.find((p) => p.id === team.id)?.color : 0 })
-  const all = [...[...peers.values()].filter((p) => p.x !== undefined && !p.gone), ...(me.dead || run.idle ? [] : [me])]
+  Object.assign(me, { ...worn(look), hot: run.hot, holding: !!held || !!buddy, tag: team && title(), color: team ? crew.find((p) => p.id === team.id)?.color : 0 })
+  const all = [...[...peers.values()].filter((p) => p.x !== undefined && !p.gone && !p.apart), ...(me.dead || run.idle ? [] : [me])]
   for (const p of all) {
-    if (p !== me) Object.assign(p, { hat: p.look.hat, aura: p.look.aura, tag: p.name, holding: w.crates.some((c) => c.held === p.id) })
+    if (p !== me) Object.assign(p, { ...worn(p.look), tag: p.name, ghost: racing(), holding: w.crates.some((c) => c.held === p.id) })
     tail(p, dt)
   }
   const pets = all.map((p) => [p, p === me ? look.pet : p.look.pet]).filter((x) => x[1]).map(([p, id]) => ({ id, face: p.face, ...trail(p, now) }))
-  paint(g, w, { cam, now, dt, calm, scale: size, at: run.at, people: all, pets, near, title: (id) => get(id).name + (get(id).rating ? '  ' + get(id).rating : '') })
+  paint(g, w, { cam, now, dt, calm, scale: size, at: run.at, people: all, pets, near, aim: target, title: (id) => get(id).name + (get(id).rating ? '  ' + get(id).rating : '') })
 }
 function trail(who, now) {
   const pet = (who.pet ||= { x: who.x, y: who.y })
@@ -1115,7 +1358,7 @@ function banner(now) {
   g.translate(x, y - 30)
   g.save()
   g.rotate(now / 1800)
-  g.fillStyle = news.color
+  g.fillStyle = me.hot ? '#ff8b3d' : '#37b4ff'
   for (let i = 0; i < 14; i++) {
     g.rotate((Math.PI * 2) / 14)
     g.beginPath()
@@ -1127,7 +1370,7 @@ function banner(now) {
   }
   g.restore()
   g.scale(2.6, 2.6)
-  person(g, { x: 0, y: 14, face: 1, step: 0, hot: me.hot, ...dress(), pet: null }, now)
+  person(g, { x: 0, y: 14, face: 1, step: 0, hot: me.hot, ground: true, ...dress(), pet: null }, now)
   g.restore()
   g.globalAlpha = Math.min(1, t * 12, (1 - t) * 5)
   box(g, x - 250, y + 95, 500, 92, 10, '#0c0a1c')

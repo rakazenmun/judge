@@ -46,6 +46,20 @@ export const items = [
   { id: 'party', kind: 'hat', name: 'Party hat' },
   { id: 'beanie', kind: 'hat', name: 'Beanie' },
   { id: 'halo', kind: 'hat', name: 'Halo' },
+  { id: 'shadow', kind: 'suit', name: 'Shadow', colors: ['#2a2f4a', '#12152a'] },
+  { id: 'gold', kind: 'suit', name: 'Gold', colors: ['#ffd34d', '#a86c0a'] },
+  { id: 'royal', kind: 'suit', name: 'Royal', colors: ['#a06bff', '#46219a'] },
+  { id: 'mint', kind: 'suit', name: 'Mint', colors: ['#8affc9', '#1f8a68'] },
+  { id: 'candy', kind: 'suit', name: 'Candy', colors: ['#ff9ad5', '#b03a86'] },
+  { id: 'rainbow', kind: 'trail', name: 'Rainbow' },
+  { id: 'stars', kind: 'trail', name: 'Stars' },
+  { id: 'code', kind: 'trail', name: 'Code' },
+  { id: 'hearts', kind: 'trail', name: 'Hearts' },
+  { id: 'ghosts', kind: 'trail', name: 'Afterimage' },
+  { id: 'confetti', kind: 'door', name: 'Confetti' },
+  { id: 'fireworks', kind: 'door', name: 'Fireworks' },
+  { id: 'shock', kind: 'door', name: 'Shockwave' },
+  { id: 'lightning', kind: 'door', name: 'Lightning' },
 ]
 function shape(g, fill, ...dots) {
   g.fillStyle = fill

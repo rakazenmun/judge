@@ -56,7 +56,7 @@ test('a team plays three rooms together', async () => {
   assert.equal((await b.get('run')).run.rooms.length, 3)
 
   a.send({ t: 'move', x: 100, y: 200, f: 1, s: 1, n: 2 })
-  assert.deepEqual(Object.values((await b.get('pos')).p), [[100, 200, 1, 1, 2]])
+  assert.deepEqual(Object.values((await b.get('pos')).p), [[100, 200, 1, 1, 2, 0]])
 
   a.send({ t: 'hold', i: 0 })
   assert.deepEqual(await b.get('crate'), { t: 'crate', i: 0, by: 1 })
@@ -98,4 +98,52 @@ test('other sites cannot connect', async () => {
   const socket = new WebSocket(`ws://127.0.0.1:${port}/team`, { origin: 'https://example.com' })
   const [e] = await once(socket, 'error')
   assert.match(e.message, /401/)
+})
+
+test('a race keeps everyone apart and ranks them', async () => {
+  const a = await player({ t: 'make', level: 'easy', name: 'A', hot: false })
+  const { code } = await a.get('in')
+  const b = await player({ t: 'join', code, name: 'B', hot: true })
+  await b.get('in')
+  assert.deepEqual((await b.get('team')).players.map((p) => p.hot), [false, true])
+  a.send({ t: 'mode', mode: 'race' })
+  assert.equal((await b.get('team')).mode, 'race')
+  a.send({ t: 'start', run })
+  await b.get('run')
+  for (const at of [0, 1, 2]) {
+    b.send({ t: 'done', task: 'a' + at })
+    await b.get('done')
+    b.send({ t: 'exit', at })
+    if (at < 2) assert.equal((await b.get('room')).at, at + 1)
+  }
+  assert.equal((await b.get('end')).place, 1)
+  await calm()
+  assert.ok(!a.seen.some((m) => ['done', 'room', 'end'].includes(m.t)))
+  assert.deepEqual(a.seen.findLast((m) => m.t === 'race').list.map((x) => [x.name, x.n, x.place]), [
+    ['A', 0, 0],
+    ['B', 3, 1],
+  ])
+  b.socket.close()
+  const again = await player({ t: 'join', code, name: 'B' })
+  assert.equal((await again.get('run')).place, 1)
+})
+
+test('friends can be lifted, thrown and can break free', async () => {
+  const a = await player({ t: 'make', level: 'easy', name: 'A' })
+  const { code } = await a.get('in')
+  const b = await player({ t: 'join', code, name: 'B' })
+  await b.get('in')
+  a.send({ t: 'start', run })
+  await b.get('run')
+  a.send({ t: 'lift', id: 2 })
+  assert.deepEqual(await b.get('lift'), { t: 'lift', id: 2, by: 1 })
+  a.send({ t: 'fling', id: 2, x: 10, y: 20, vx: 300, vy: -300 })
+  assert.equal((await b.get('fling')).vx, 300)
+  a.send({ t: 'lift', id: 2 })
+  await b.get('lift')
+  b.send({ t: 'fling', id: 2, x: 10, y: 20, vx: 0, vy: -500 })
+  assert.equal((await a.get('fling')).vx, 300)
+  assert.equal((await a.get('fling')).vy, -500)
+  a.send({ t: 'emote', n: 3 })
+  assert.equal((await b.get('emote')).n, 3)
 })

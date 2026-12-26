@@ -1130,6 +1130,119 @@ button.block {
 #panel.over .won {
   color: #6dffa0;
 }
+.suits {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+#panel .suits button {
+  display: grid;
+  min-width: 118px;
+  padding: 7px 14px;
+  border: 2px solid #33426d;
+  border-radius: 8px;
+  background: #141d3d;
+  color: #fff;
+  font: bold 15px Arial, sans-serif;
+  cursor: pointer;
+}
+#panel .suits span {
+  font-size: 11px;
+  font-weight: normal;
+  color: #c7d3f2;
+}
+#panel .suits [data-hot='1'][aria-checked='true'] {
+  border-color: #ff6a2b;
+  background: #4a1f14;
+}
+#panel .suits [data-hot=''][aria-checked='true'] {
+  border-color: #2fb4ff;
+  background: #123458;
+}
+.crew .fire {
+  color: #ff9a5c;
+}
+.crew .water {
+  color: #6fcbff;
+}
+.modes {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 14px;
+}
+.modes label {
+  display: grid;
+  min-width: 190px;
+  padding: 9px 14px;
+  border: 2px solid #33426d;
+  border-radius: 8px;
+  background: #141d3d;
+  cursor: pointer;
+}
+.modes input {
+  position: absolute;
+  opacity: 0;
+}
+.modes label:has(:checked) {
+  border-color: #37e0ff;
+  background: #17345c;
+}
+.modes label:has(:focus-visible) {
+  outline: 2px solid #fff;
+}
+.modes span {
+  font-size: 12px;
+  color: #a9b7da;
+}
+#panel.settings {
+  width: min(760px, 96%);
+}
+#panel.settings .cap {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+#panel.settings #hand {
+  height: 230px;
+  text-align: left;
+}
+#panel.settings .row {
+  margin-top: 12px;
+}
+#panel.settings #said {
+  min-height: 20px;
+  margin: 0 0 6px;
+}
+#panel.settings #said.miss {
+  color: #ff8d98;
+}
+.mixer {
+  display: flex;
+  justify-content: center;
+  gap: 34px;
+}
+.mixer label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#panel.over .mixer input {
+  width: 150px;
+  padding: 0;
+  accent-color: #37e0ff;
+}
+#locker > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 5px 0;
+}
+#locker > div > b {
+  width: 100px;
+}
 #panel.menu {
   width: 760px;
 }
@@ -1311,11 +1424,6 @@ h1 .code {
   padding: 9px;
   border-radius: 5px;
   background: #fff3c9;
-}
-#locker {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
 }
 #locker [aria-pressed='true'] {
   border-color: #d9a51f;

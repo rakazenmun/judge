@@ -1,7 +1,7 @@
-import { aura, auras } from './aura.js'
-import { wear } from './loot.js'
+import { aura, auraColor } from './aura.js'
+import { items, wear } from './loot.js'
 import { box, text } from './tasks.js'
-import { H, T, lit, sawAt } from './world.js'
+import { H, T, lit, sawAt, tallest } from './world.js'
 
 export const wide = 24 * T
 export const tall = H * T
@@ -297,7 +297,7 @@ function drawPart(w, part, at, scale) {
     }
   for (let x = part.x + 3; x < part.x + part.w - 1; x += 8) {
     let y = 1
-    while (is(x, y)) y++
+    while (y < H && is(x, y)) y++
     if (y > 5) continue
     box(g, x * T - 2, y * T, 52, 7, 3, '#11131f')
     box(g, x * T + 4, y * T + 5, 40, 5, 2, '#fff')
@@ -359,8 +359,14 @@ function pools(g, w, cam, now, people) {
       let n = 1
       while (w.grid[y][x + n] === c) n++
       const [main, bright, deep] = poolTone[c]
+      const over = y < 9 && w.grid[y + 1][x] === '.'
       const [a, b, long] = [x * T + 3, y * T + 10, n * T - 6]
       if (people && !people.some((p) => p.x > a - 30 && p.x < a + long + 30 && p.y > b && p.y < b + 60)) continue
+      g.save()
+      if (over) {
+        g.translate(0, (2 * y + 1) * T)
+        g.scale(1, -1)
+      }
       const high = (i) => Math.sin(i / 17 + now / 420) * 2.4 + Math.sin(i / 7 - now / 260) * 1.3
       const fade = g.createLinearGradient(0, b - 4, 0, b + 38)
       fade.addColorStop(0, bright)
@@ -379,7 +385,10 @@ function pools(g, w, cam, now, people) {
       for (let i = 0; i <= long; i += 6) g.lineTo(a + i, b + high(i + a))
       g.stroke()
       g.globalAlpha = 1
-      if (people) continue
+      if (people) {
+        g.restore()
+        continue
+      }
       lamp(g, main, a + long / 2, b + 6, long * 0.5 + 40, 0.25)
       for (let i = 0; i < n * 3; i++) {
         const t = (now / (1300 + noise(i + x) * 1500) + noise(i * 7 + x)) % 1
@@ -396,6 +405,7 @@ function pools(g, w, cam, now, people) {
         }
       }
       g.globalAlpha = 1
+      g.restore()
     }
 }
 const nearby = (cam, x, gap = 300) => x > cam - gap && x < cam + wide + gap
@@ -572,8 +582,164 @@ function portal(g, x, y, now, open, t) {
   text(g, 'EXIT', x, y - 168, 14, '#071018')
 }
 
+const rims = [
+  ['#c45cff', '#f0d0ff'],
+  ['#3dffb0', '#d6ffec'],
+  ['#ffcf3d', '#fff3c8'],
+]
+function hole(g, o, now) {
+  const [main, bright] = rims[o.pair]
+  const [x, y] = [o.wall, o.low - 48]
+  lamp(g, main, x, y, 92, 0.6)
+  g.save()
+  g.translate(x, y)
+  g.fillStyle = '#0a0616'
+  g.beginPath()
+  g.ellipse(o.face * 3, 0, 15, 46, 0, 0, 7)
+  g.fill()
+  for (let i = 0; i < 4; i++) {
+    const k = (now / 900 + i / 4) % 1
+    g.globalAlpha = 1 - k
+    g.strokeStyle = i % 2 ? main : bright
+    g.lineWidth = 3
+    g.beginPath()
+    g.ellipse(o.face * 3, 0, 15 * (1 - k), 46 * (1 - k), 0, 0, 7)
+    g.stroke()
+  }
+  g.globalAlpha = 1
+  g.strokeStyle = main
+  g.lineWidth = 5
+  g.beginPath()
+  g.ellipse(o.face * 3, 0, 15, 46, 0, 0, 7)
+  g.stroke()
+  g.restore()
+}
+function field(g, [a, b], now) {
+  const fade = g.createLinearGradient(0, T, 0, 10 * T)
+  fade.addColorStop(0, 'rgba(190, 120, 255, 0.3)')
+  fade.addColorStop(1, 'rgba(190, 120, 255, 0.06)')
+  g.fillStyle = fade
+  g.fillRect(a, T, b - a, 9 * T)
+  for (let x = a + 24; x < b; x += 48)
+    for (let i = 0; i < 3; i++) {
+      const k = (now / 1700 + i / 3 + noise(x)) % 1
+      const y = 10 * T - k * 9 * T
+      g.globalAlpha = Math.sin(k * Math.PI) * 0.5
+      line(g, '#d9b0ff', 3, [x - 7, y + 7], [x, y], [x + 7, y + 7])
+    }
+  g.globalAlpha = 1
+  for (const x of [a, b]) {
+    box(g, x - 1.5, T, 3, 9 * T, 0, 'rgba(217, 176, 255, 0.55)')
+    lamp(g, '#c45cff', x, 5 * T, 60, 0.3)
+  }
+}
+function guide(g, m, now) {
+  const { path, x, y, fast, size } = m
+  const color = fast ? '#ffd23f' : '#5dff8f'
+  const roll = (now / 60) % 6
+  for (let i = 0; i < path.length; i++) {
+    if ((i + 6 - Math.floor(roll)) % 3) continue
+    g.globalAlpha = 0.9 - (i / path.length) * 0.5
+    ball(g, color, path[i][0], path[i][1] - size[1] / 2, 3.4)
+  }
+  g.globalAlpha = 0.9
+  g.strokeStyle = color
+  g.lineWidth = 2.5
+  g.setLineDash([7, 5])
+  g.lineDashOffset = -now / 40
+  g.strokeRect(x - size[0], y - size[1], size[0] * 2, size[1])
+  g.setLineDash([])
+  g.globalAlpha = 1
+}
+const faces = ['👋', '😂', '🔥', '💀', '❤️', 'GG']
+function mood(g, p, now) {
+  const t = (now - p.mood.at) / 2200
+  if (t > 1) return (p.mood = null)
+  const pop = Math.min(1, t * 9) * (t < 0.12 ? 1.25 : 1) * Math.min(1, (1 - t) * 6)
+  g.save()
+  g.translate(p.x, p.y - 122 + Math.sin(now / 160) * 3)
+  g.scale(pop, pop)
+  box(g, -25, -24, 50, 44, 14, 'rgba(255, 255, 255, 0.95)')
+  shape(g, 'rgba(255, 255, 255, 0.95)', [-7, 19], [7, 19], [0, 28])
+  text(g, faces[p.mood.n], 0, 0, p.mood.n === 5 ? 22 : 28, '#22314a')
+  g.restore()
+}
+
+// Doors
+let shows = []
+export function celebrate(kind, x, y) {
+  if (kind) shows.push({ kind, x, y, at: performance.now() })
+}
+function party(g, now, calm) {
+  shows = shows.filter((s) => now - s.at < 1500)
+  for (const s of shows) {
+    const t = (now - s.at) / 1500
+    if (s.kind === 'confetti' && t < 0.25 && !calm) burst(s.x, s.y, ['#ffd23f', '#ff5fc8', '#37e0ff', '#5dff8f'], 9, { speed: 520, up: 330, life: 1.5, size: 6 })
+    if (s.kind === 'fireworks' && !calm && Math.floor(t * 9) !== s.last) {
+      s.last = Math.floor(t * 9)
+      const color = ['#ff5fc8', '#ffd23f', '#37e0ff'][s.last % 3]
+      burst(s.x + (Math.random() - 0.5) * 380, 90 + Math.random() * 170, [color, '#ffffff'], 40, { speed: 330, up: 20, life: 0.9, drop: 260 })
+    }
+    if (s.kind === 'shock')
+      for (let i = 0; i < 3; i++) {
+        const k = t * 1.6 - i * 0.14
+        if (k < 0 || k > 1) continue
+        g.globalAlpha = 1 - k
+        g.strokeStyle = i % 2 ? '#ffffff' : '#37e0ff'
+        g.lineWidth = 16 * (1 - k) + 2
+        g.beginPath()
+        g.arc(s.x, s.y, k * 460, 0, 7)
+        g.stroke()
+      }
+    if (s.kind === 'lightning' && t < 0.7 && Math.floor(now / 60) % 3)
+      for (let i = 0; i < 3; i++) {
+        let x = s.x + (Math.random() - 0.5) * 90
+        const dots = [[x, 40]]
+        for (let y = 90; y < 470; y += 48) dots.push([(x += (Math.random() - 0.5) * 60), y])
+        line(g, '#5aa8ff', 9, ...dots)
+        line(g, '#ffffff', 3, ...dots)
+      }
+    g.globalAlpha = 1
+  }
+}
+
+// Trails
+const bands = ['#ff4d5e', '#ff9d2e', '#ffe14d', '#5dff8f', '#4fa8ff', '#b06bff']
+function trail(g, p, now) {
+  const { path } = p
+  if (!path || path.length < 2) return
+  const [main, bright] = p.hot ? tones.hot : tones.cold
+  if (p.dash > 0 || p.trail === 'ghosts')
+    path.forEach((a, i) => {
+      if (i % 3) return
+      g.globalAlpha = (i / path.length) * 0.4
+      box(g, a[0] - 12, a[1] - 34, 24, 34, 9, main)
+      ball(g, bright, a[0], a[1] - 39, 13)
+    })
+  if (p.trail === 'rainbow')
+    bands.forEach((color, n) => {
+      g.globalAlpha = 0.85
+      line(g, color, 5, ...path.map((a, i) => [a[0], a[1] - 42 + n * 5 + Math.sin(now / 90 + i / 2) * 2]))
+    })
+  if (['stars', 'code', 'hearts'].includes(p.trail))
+    path.forEach((a, i) => {
+      if (i % 3) return
+      g.globalAlpha = i / path.length
+      const mark = p.trail === 'stars' ? '★' : p.trail === 'hearts' ? '♥' : (a[2] & 1) + ''
+      text(g, mark, a[0], a[1] - 12 - noise(a[2]) * 34, 11 + noise(a[2] * 3) * 9, p.trail === 'stars' ? '#ffe14d' : p.trail === 'hearts' ? '#ff6fae' : '#5dff8f')
+    })
+  g.globalAlpha = 1
+}
+
 // Player
+let steps = 0
 export function tail(p, dt) {
+  p.path ||= []
+  const last = p.path.at(-1)
+  if (last && Math.hypot(last[0] - p.x, last[1] - p.y) > 90) p.path = []
+  if (!last || Math.hypot(last[0] - p.x, last[1] - p.y) > 4) p.path.push([p.x, p.y, steps++])
+  else p.path.shift()
+  if (p.path.length > 24) p.path.shift()
   const at = [p.x - p.face * 5, p.y - 27]
   p.tail ||= Array.from({ length: 9 }, () => [...at])
   if (Math.hypot(p.tail[0][0] - at[0], p.tail[0][1] - at[1]) > 200) p.tail = p.tail.map(() => [...at])
@@ -593,20 +759,25 @@ export function person(g, p, now) {
   const run = p.moving ? Math.sin(p.step * 1.9) : 0
   const fly = p.ground === false
   const tall = p.squash || 0
+  const suit = items.find((x) => x.id === p.suit)?.colors || [coats[p.color || 0], '#8f9cc4']
+  const top = p.up ? y - tallest + 30 : y
+  if (p.trail || p.dash > 0) trail(g, p, now)
+  if (p.ghost) g.globalAlpha = 0.45
   if (p.aura) {
     g.globalCompositeOperation = 'lighter'
-    lamp(g, auras.find((a) => a.id === p.aura).color, x, y - 30, 120, 0.4)
+    lamp(g, auraColor(p.aura, p.hot), x, y - 30, p.aura === '6' ? 190 : 120, 0.4)
     g.globalCompositeOperation = 'source-over'
   }
-  aura(g, p.aura, x, y - 14, now, false)
+  aura(g, p.aura, p.hot, x, top - 14, now, false)
   if (p.tail)
     for (let i = 1; i < p.tail.length; i++) {
       line(g, i % 3 ? main : bright, 10 - i * 0.9, p.tail[i - 1], p.tail[i])
     }
   g.save()
-  g.translate(x, y)
-  g.scale(face * (1 + tall), 1 - tall)
-  g.rotate(p.moving ? 0.1 : 0)
+  g.translate(x, p.up ? y - tallest : y)
+  g.scale(face * (1 + tall) * 0.84, (1 - tall) * (p.up ? -0.84 : 0.84))
+  g.rotate(p.dash > 0 ? 0.4 : p.mood ? Math.sin(now / 110) * 0.16 : p.moving ? 0.1 : 0)
+  if (p.mood) g.translate(0, -Math.abs(Math.sin(now / 130)) * 7)
   const hop = Math.abs(run) * 2.5
   const legs = fly ? [[-8, -4], [7, -9]] : [[-6 - run * 9, -Math.max(0, run) * 7], [6 + run * 9, -Math.max(0, -run) * 7]]
   for (const [i, [a, b]] of legs.entries()) {
@@ -616,9 +787,8 @@ export function person(g, p, now) {
   box(g, -17, -33 - hop, 9, 19, 4, '#3a4570')
   box(g, -16, -29 - hop, 4, 9, 2, bright)
   const coat = g.createLinearGradient(-12, 0, 13, 0)
-  coat.addColorStop(0, '#8f9cc4')
-  coat.addColorStop(0.5, coats[p.color || 0])
-  coat.addColorStop(1, coats[p.color || 0])
+  coat.addColorStop(0, suit[1])
+  coat.addColorStop(0.6, suit[0])
   box(g, -11, -35 - hop, 23, 24, 8, coat)
   box(g, -11, -18 - hop, 23, 4, 1, main)
   ball(g, main, 4, -26 - hop, 3.4)
@@ -627,8 +797,8 @@ export function person(g, p, now) {
     line(g, '#dfe6ff', 6, [-6, -30 - hop], [-13, -50])
     line(g, '#dfe6ff', 6, [8, -30 - hop], [14, -50])
   } else line(g, '#dfe6ff', 6, [0, -29 - hop], fly ? [11, -36] : [2 - run * 11, -17 - hop])
-  ball(g, '#7884ad', 0, -45 - hop, 15.5)
-  ball(g, coats[p.color || 0], 1.5, -46.5 - hop, 13.5)
+  ball(g, suit[1], 0, -45 - hop, 15.5)
+  ball(g, suit[0], 1.5, -46.5 - hop, 13.5)
   const glass = g.createLinearGradient(-6, -56, 14, -36)
   glass.addColorStop(0, deep)
   glass.addColorStop(0.5, '#120a1c')
@@ -639,9 +809,9 @@ export function person(g, p, now) {
     box(g, 1, -51 - hop, 4, 8, 2, bright)
     box(g, 9, -51 - hop, 4, 8, 2, bright)
   }
-  g.globalAlpha = 0.75
+  g.globalAlpha = p.ghost ? 0.4 : 0.75
   line(g, '#fff', 2.4, [-2, -49 - hop], [0, -52 - hop], [4, -53 - hop])
-  g.globalAlpha = 1
+  g.globalAlpha = p.ghost ? 0.45 : 1
   if (p.hat) wear(g, p.hat, 0, -57 - hop, 1)
   else {
     line(g, '#aab6dc', 2.5, [-4, -60 - hop], [-7, -68 - hop])
@@ -649,10 +819,12 @@ export function person(g, p, now) {
   }
   g.restore()
   g.save()
-  aura(g, p.aura, x, y - 14, now, true)
+  aura(g, p.aura, p.hot, x, top - 14, now, true)
   g.globalCompositeOperation = 'lighter'
-  lamp(g, main, x + face * 5, y - 46, 34, 0.16)
+  lamp(g, main, x + face * 5, y - 40, 34, 0.16)
   g.restore()
+  g.globalAlpha = 1
+  if (p.mood) mood(g, p, now)
   if (p.busy) {
     box(g, x + 16, y - 88, 36, 21, 7, tones.cold[0])
     text(g, '</>', x + 34, y - 77, 12, '#fff')
@@ -660,8 +832,8 @@ export function person(g, p, now) {
   if (!p.tag) return
   g.font = 'bold 12px Arial, sans-serif'
   const long = g.measureText(p.tag).width + 14
-  box(g, x - long / 2, y - 98, long, 18, 6, 'rgba(6, 10, 24, 0.75)')
-  text(g, p.tag, x, y - 88, 12, bright)
+  box(g, x - long / 2, y - 90, long, 18, 6, 'rgba(6, 10, 24, 0.75)')
+  text(g, p.tag, x, y - 80, 12, bright)
 }
 
 // Paint
@@ -740,7 +912,18 @@ export function paint(g, w, o) {
   g.globalAlpha = 1
   g.globalCompositeOperation = 'source-over'
   pools(g, w, cam, now)
+  for (const f of w.flips) if (f[1] > cam && f[0] < cam + wide) field(g, f, now)
   solids(g, w, cam, now)
+  for (const o of w.portals) if (nearby(cam, o.wall)) hole(g, o, now)
+  for (const m of w.tips) {
+    if (!nearby(cam, m.x)) continue
+    g.font = 'bold 16px Arial, sans-serif'
+    const long = g.measureText(m.text).width + 26
+    const y = 268 + Math.sin(now / 500) * 3
+    box(g, m.x - 14, y, long, 32, 8, 'rgba(6, 10, 24, 0.85)')
+    box(g, m.x - 14, y, 4, 32, 2, t.neon)
+    text(g, m.text, m.x - 12 + long / 2, y + 17, 16, '#ffffff')
+  }
   for (const p of w.pads)
     if (nearby(cam, p.x * T)) {
       const color = wires[p.wire % 3]
@@ -797,6 +980,8 @@ export function paint(g, w, o) {
       if (!calm && Math.random() < 0.35) burst(x, y + long - 2, ['#ff3c6e', '#ffd0dc'], 1, { speed: 200, up: 90, life: 0.35, size: 3 })
     } else if (k > 2.15 && Math.floor(now / 50) % 2) box(g, x - 1, y, 2, long, 0, '#ff3c6e')
   }
+  if (o.aim) guide(g, o.aim, now)
+  party(g, now, calm)
   sparks(g, dt)
   g.globalCompositeOperation = 'lighter'
   for (let i = 0; i < 34; i++) {
@@ -809,4 +994,45 @@ export function paint(g, w, o) {
   g.restore()
 
   g.drawImage(art.edge, 0, 0, wide, tall)
+}
+
+// Badge
+export function badge(g, hot, y) {
+  const [main, bright] = hot ? tones.hot : tones.cold
+  box(g, 14, y, 176, 40, 20, 'rgba(6, 10, 24, 0.82)')
+  lamp(g, main, 35, y + 20, 30, 0.7)
+  g.save()
+  g.translate(35, y + 20)
+  g.fillStyle = main
+  g.beginPath()
+  if (hot) {
+    g.moveTo(1, -14)
+    g.bezierCurveTo(3, -7, 11, -3, 10, 5)
+    g.bezierCurveTo(9, 13, -9, 13, -10, 5)
+    g.bezierCurveTo(-10, 0, -6, -2, -5, -6)
+    g.bezierCurveTo(-3, -4, -1, -8, 1, -14)
+  } else {
+    g.moveTo(0, -14)
+    g.bezierCurveTo(6, -4, 10, 0, 10, 4)
+    g.bezierCurveTo(10, 13, -10, 13, -10, 4)
+    g.bezierCurveTo(-10, 0, -6, -4, 0, -14)
+  }
+  g.fill()
+  ball(g, bright, 0, 5, 4)
+  g.restore()
+  text(g, hot ? 'FIRE' : 'WATER', 78, y + 14, 15, bright)
+  text(g, hot ? 'Lava is safe' : 'Water is safe', 103, y + 29, 11, '#c7d3f2')
+}
+export function standings(g, list) {
+  const [x, y, long] = [270, 26, 612]
+  box(g, x - 22, y - 20, long + 44, 48, 12, 'rgba(6, 10, 24, 0.82)')
+  box(g, x, y, long, 6, 3, '#33426d')
+  for (let i = 0; i < 4; i++) box(g, x + (long * i) / 3 - 2, y - 5, 4, 16, 2, i === 3 ? '#5dff8f' : '#5a6a96')
+  for (const p of list) {
+    const [main] = p.hot ? tones.hot : tones.cold
+    const at = x + long * p.far
+    if (p.me) lamp(g, '#ffffff', at, y + 3, 22, 0.6)
+    ball(g, main, at, y + 3, p.me ? 9 : 7)
+    text(g, p.name.slice(0, 7), at, y + (p.me ? -11 : 19), 11, p.me ? '#ffffff' : '#c7d3f2')
+  }
 }
