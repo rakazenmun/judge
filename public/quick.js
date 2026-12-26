@@ -185,16 +185,24 @@ export function quick(id) {
     return { ...task, id, name: kind === 'bug' ? 'Bug hunt' : 'Missing line', rating: 700 }
   }
 }
+function judge(task, a) {
+  const say = (x) => (x === true ? 'YES' : x === false ? 'NO' : x)
+  const [right, wrong] = [say(task.right(a)), say(task.wrong(a))]
+  return { right, wrong, done: right !== wrong }
+}
 export const answers = (task, text) => text.trim().replace(/\s+/g, ' ') === task.answer
 export function breaks(task, text) {
   const all = nums(text)
+  if (task.check) {
+    if (!all.length || all.some((x) => !Number.isInteger(x))) return { bad: 'Type whole numbers with spaces between them.' }
+    const bad = task.check(all)
+    return bad ? { bad } : judge(task, all)
+  }
   const one = !task.least
   const a = one ? all : all.slice(1)
   if (all.some((x) => !Number.isInteger(x)) || (one ? all.length !== 1 : a.length !== all[0] || a.length < task.least || a.length > 10)) return { bad: 'This input does not follow the format.' }
   if (a.some((x) => x < task.low || x > task.high)) return { bad: `Numbers must be from ${task.low} to ${task.high}.` }
-  const say = (x) => (x === true ? 'YES' : x === false ? 'NO' : x)
-  const [right, wrong] = [say(task.right(a)), say(task.wrong(a))]
-  return { right, wrong, done: right !== wrong }
+  return judge(task, a)
 }
 const sizes = { out: outs.length, big: bigs.length, hack: hacks.length, bug: fixes.length, line: fixes.length }
 export function pick(not) {

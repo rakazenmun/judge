@@ -10,7 +10,8 @@ import { cards, items } from './loot.js'
 import { decor, eggNames } from './home.js'
 import * as studio from './editor.js'
 import { bump, goals, life, pay, quests, rank, studied, study } from './progress.js'
-import { answers, breaks, mover, pick, quick } from './quick.js'
+import { mover } from './quick.js'
+import { puzzle as ask } from './puzzle.js'
 import { auraName, auras } from './aura.js'
 import { hush, muted, setVolume, song, sound, tape, toggle, volume, wake } from './sound.js'
 import { aim, body, build as world, carry, check as home, free as fits, grab, hook, move, names, needed, reset, step, tallest, toss, T } from './world.js'
@@ -69,12 +70,13 @@ const limit = 1200000
 const level = (id) => levels.find((x) => x.id === id)
 
 // Tasks
+let bank
 const blankCode = '#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n\t\n}'
 function get(id) {
   const mini = minis.find((t) => t.id === id)
   if (mini) return mini
-  const small = quick(id)
-  if (small) return { ...small, small: true }
+  const own = bank.get(id)
+  if (own) return own
   const p = find(id)
   return p && { id, name: p.name, rating: p.rating, start: recall('template', '') || blankCode, p }
 }
@@ -90,10 +92,13 @@ function pool(id) {
   return [0, 1, 2].map((i) => all.slice(i * third, (i + 1) * third))
 }
 function deal(id, tier, not) {
+  const luck = Math.random()
+  if (luck < 0.45) return bank.code(id, tier, not)
+  if (luck < 0.75) return bank.small(id, tier, not)
   const beaten = recall('beaten', [])
   const all = pool(id)[tier % 3].filter((id) => !not.includes(id))
   const left = all.filter((id) => !beaten.includes(id) && !state.me.solved[id])
-  return mix(left.length ? left : all)[0]
+  return bank.fresh(left.length ? left : all, not)
 }
 
 // Room
@@ -113,7 +118,7 @@ function short(id, mode) {
     const look = skins[tier]
     if (mode === 'jump') return { look, parts: ['start', ...bag.splice(-6), 'exit'], jobs: [] }
     const jobs = [0, 1, 2].map((hall) => {
-      ids.push(hall === 1 ? pick(ids) : deal(id, tier, ids))
+      ids.push(hall === 1 ? bank.small(id, tier, ids) : deal(id, tier, ids))
       return { task: ids.at(-1), tier, hall }
     })
     return { look, parts: ['start', 'hall', 'lock', 'hall', 'lock', 'hall', 'lock', 'exit'], jobs }
@@ -132,7 +137,7 @@ function plan(id, many = 1) {
     const halls = tier < 2 ? 2 : 3
     const jobs = Array.from({ length: halls * each }, (_, i) => {
       const small = i % each === each - 1 && Math.floor(i / each) === halls - 2
-      ids.push(small ? pick(ids) : deal(id, tier, ids))
+      ids.push(small ? bank.small(id, tier, ids) : deal(id, tier, ids))
       return { task: ids.at(-1), tier, hall: Math.floor(i / each) }
     })
     if (bag.length < 5) bag.push(...mix(names))
@@ -186,6 +191,7 @@ function shell(id, list, idle) {
 function enter(at, pulled = {}, got = {}, part = 0) {
   Object.assign(run, { at, pulled, got, part, sent: null, falls: 0 })
   veiled = performance.now()
+  if (!run.idle) bank.saw(run.rooms[at].jobs.map((j) => j.task))
   raise()
 }
 function raise() {
@@ -255,7 +261,8 @@ function hold() {
 const free = () => run.zero || (run.mark ||= performance.now())
 
 // Page
-export function game() {
+export async function game() {
+  bank ??= await import('./bank.js')
   if (!run) back()
   if (!$('lab')) open = 'menu'
   return {
@@ -892,7 +899,7 @@ function design(saved) {
 function enjoy(level, by) {
   const ids = []
   const own = level.desks.map(({ kind }) => {
-    ids.push(kind === 'quick' ? pick(ids) : deal(kind, 1, ids))
+    ids.push(kind === 'quick' ? bank.small('mixed', ids.length, ids) : deal(kind, 1, ids))
     return { task: ids.at(-1), tier: 1, hall: 9 }
   })
   save()
@@ -1630,7 +1637,7 @@ function panel(at) {
   $('panel').innerHTML = `<div class="cap"><h2>${esc(task.name)}</h2>${task.rating ? `<span class="hint">${task.rating}</span>` : ''}<span class="tools">
       ${bag.hint && hint ? `<button class="secondary" id="hint">Use hint (${bag.hint})</button>` : ''}
       ${looks.pet === 'duck' && hint && run.duck !== run.at ? '<button class="secondary" id="duck">Ask the duck</button>' : ''}
-      ${bag.swap && task.p ? `<button class="secondary" id="swap">Swap task (${bag.swap})</button>` : ''}
+      ${bag.swap && !task.act ? `<button class="secondary" id="swap">Swap task (${bag.swap})</button>` : ''}
       <button class="secondary" id="shut">Close (Esc)</button></span></div>
     <div class="desk${task.p ? ' real' : ''}">
       <div>${task.p ? statement(task.p) : `${task.plain ? `<p class="goal">${esc(task.goal).replace(/`(.+?)`/g, '<code>$1</code>')}</p>` : ''}${task.plain ? '' : '<canvas id="view"></canvas>'}<div id="data" ${task.plain ? '' : 'class="hint"'}></div>`}</div>
@@ -1942,38 +1949,21 @@ function shorter(task) {
   return '<li><b>+40</b> aura, shorter than the model solution</li>'
 }
 function puzzle(at, task) {
-  $('panel').className = 'over puzzle'
-  $('panel').hidden = false
-  $('panel').innerHTML = `<h1>${task.name}</h1><p>${esc(task.goal)}</p>${task.format ? `<p class="hint">Input: ${esc(task.format)} This solution is wrong. Find an input that breaks it.</p>` : ''}
-    <pre class="snip">${esc(task.code)}</pre>
-    <form>${task.picks ? `<div class="picks">${task.picks.map((x) => `<button type="button" class="secondary" data-pick="${x}">${x}</button>`).join('')}</div>` : `<div class="row"><input id="guess" autocomplete="off" spellcheck="false" aria-label="Your answer" placeholder="${task.format ? 'Your input' : 'Your answer'}"><button class="primary">${task.format ? 'Hack' : 'Check'}</button></div>`}</form>
-    <p id="said" role="status"></p><div class="row"><button class="secondary" id="shut">Close (Esc)</button></div>`
-  $('shut').onclick = shut
-  const settle = (ok, why) => {
-    if (ok) return clear(at)
-    $('said').className = 'miss'
-    $('said').textContent = why
-    sound('miss')
-    if (!run.miss[at.task]) loseAura()
-    if (run.bag.bet) $('said').append(' You lost the bet.')
-    run.bag.bet = 0
-    run.miss[at.task] = true
-    save()
-  }
-  for (const b of $('panel').querySelectorAll('[data-pick]'))
-    b.onclick = () => {
-      b.disabled = true
-      settle(b.dataset.pick === task.answer, 'Not that one.')
-    }
-  $('panel').querySelector('form').onsubmit = (e) => {
-    e.preventDefault()
-    const text = $('guess').value
-    if (!task.format) return settle(answers(task, text), 'Not quite. Trace it once more.')
-    const r = breaks(task, text)
-    if (r.bad) return ($('said').textContent = r.bad)
-    settle(r.done, `Both print ${r.right}. Try another input.`)
-  }
-  $('guess')?.focus()
+  ask(task, run.code[at.task], {
+    shut,
+    keep: (x) => (run.code[at.task] = x),
+    settle(ok, why) {
+      if (ok) return clear(at)
+      $('said').className = 'miss'
+      $('said').textContent = why
+      sound('miss')
+      if (!run.miss[at.task]) loseAura()
+      if (run.bag.bet) $('said').append(' You lost the bet.')
+      run.bag.bet = 0
+      run.miss[at.task] = true
+      save()
+    },
+  })
 }
 function offer(at, size, gains, three) {
   open = 'cards'

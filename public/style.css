@@ -1429,6 +1429,210 @@ button.block {
 #panel.puzzle #said.miss {
   color: #ff8d98;
 }
+#panel.puzzle.big {
+  width: min(900px, 96%);
+}
+.halves {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: 18px;
+}
+.halves > * {
+  min-width: 0;
+}
+#panel.puzzle .halves .snip,
+#panel.puzzle.dense .snip {
+  padding: 10px 14px;
+  font-size: 13px;
+}
+#panel.puzzle.dense .snip {
+  line-height: 1.38;
+}
+#panel.dense .stack {
+  gap: 4px;
+  margin: 8px 0;
+}
+#panel.dense .stack li {
+  padding: 5px 12px;
+  font-size: 14px;
+}
+#panel.puzzle :is(h1, p) {
+  margin-bottom: 8px;
+}
+.halves .cells:not(.grid) .cell {
+  min-width: 40px;
+  padding: 0 5px;
+}
+.picks.long {
+  grid-template-columns: 1fr;
+}
+.picks.long button {
+  text-align: left;
+  white-space: pre-wrap;
+}
+.stack {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0;
+  padding: 0;
+  list-style: none;
+}
+.stack li {
+  padding: 8px 14px;
+  border: 1px solid #33426d;
+  border-radius: 6px;
+  background: #121b3a;
+  color: #e8eeff;
+  font: 15px/1.35 var(--mono);
+  text-align: left;
+  white-space: pre-wrap;
+  tab-size: 4;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.stack li:focus-visible {
+  outline: 2px solid #37e0ff;
+}
+.stack li.good {
+  border-color: #5dff8f;
+}
+.stack li.held {
+  border-color: #37e0ff;
+  background: #1d2b5c;
+  cursor: grabbing;
+}
+.cells {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 14px 0;
+}
+.cells.grid {
+  display: grid;
+  gap: 4px;
+}
+button.cell {
+  position: relative;
+  min-width: 46px;
+  height: 46px;
+  padding: 0 8px;
+  border: 2px solid #33426d;
+  border-radius: 6px;
+  background: #1b2646;
+  color: #fff;
+  font: bold 17px var(--mono);
+}
+.cells:not(.grid) .cell {
+  height: 58px;
+}
+.grid .cell {
+  min-width: 0;
+  padding: 0;
+}
+.cell i {
+  display: block;
+  color: #8fa3d8;
+  font: 11px var(--mono);
+}
+.cell em {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  min-width: 20px;
+  border-radius: 10px;
+  background: #ffd23f;
+  color: #14100a;
+  font: bold 12px/20px Arial, sans-serif;
+}
+button.cell.on {
+  border-color: #ffd23f;
+}
+button.cell.bad {
+  border-color: #ff4d5e;
+}
+.graph {
+  display: block;
+  width: 100%;
+  max-height: 290px;
+  margin: 8px 0;
+}
+.graph line {
+  stroke: #8fa3d8;
+  stroke-width: 2.5;
+}
+.graph g.cell {
+  cursor: pointer;
+}
+.graph circle {
+  fill: #1b2646;
+  stroke: #8fa3d8;
+  stroke-width: 2.5;
+}
+.graph text {
+  fill: #fff;
+  font: bold 17px var(--mono);
+  text-anchor: middle;
+  pointer-events: none;
+}
+.graph .cost {
+  fill: #ffd23f;
+  stroke: #0a1022;
+  stroke-width: 7px;
+  paint-order: stroke;
+  font-size: 15px;
+}
+.graph .on circle {
+  stroke: #ffd23f;
+}
+.graph .bad circle {
+  stroke: #ff4d5e;
+}
+.graph .turn circle {
+  fill: #ffd23f;
+  stroke: none;
+}
+.graph .turn text {
+  fill: #14100a;
+  font: bold 12px Arial, sans-serif;
+}
+.graph g.cell:focus-visible {
+  outline: none;
+}
+.graph g.cell:focus-visible > circle {
+  stroke: #37e0ff;
+}
+.fill {
+  display: table;
+  width: auto;
+  margin: 12px auto;
+  border-collapse: collapse;
+}
+.fill :is(th, tbody tr td) {
+  padding: 5px 11px;
+  border: 1px solid #33426d;
+  background: none;
+  color: #e8eeff;
+  font: 15px var(--mono);
+  text-align: center;
+}
+.fill thead th {
+  color: #8fa3d8;
+  font-size: 13px;
+}
+#panel .fill tr {
+  background: none;
+}
+#panel .fill input {
+  width: 54px;
+  padding: 4px;
+  text-align: center;
+}
+#panel .fill input.bad {
+  border-color: #ff4d5e;
+}
 .picks {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

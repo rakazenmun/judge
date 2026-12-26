@@ -111,6 +111,7 @@ const words = [
   ['Math', /gcd|divis|modulo| % /i],
 ]
 export function topic(task) {
+  if (task.topic) return task.topic
   if (task.kind) return { out: 'Reading code', big: 'Time complexity', hack: 'Edge cases' }[task.kind]
   if (/^(bug|line)-/.test(task.id)) return 'Debugging'
   if (!task.p) return 'Functions'
