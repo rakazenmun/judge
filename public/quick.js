@@ -1,3 +1,6 @@
+import { frame } from './bank/frame.js'
+import { moves } from './bank/move.js'
+
 const roll = (seed) => {
   let s = (seed * 7919 + 13) % 2147483647
   return (a, b) => a + Math.floor(((s = (s * 16807) % 2147483647) / 2147483647) * (b - a + 1))
@@ -166,10 +169,28 @@ const movers = {
   },
 }
 
+const ends = {
+  pillars: (got) => {
+    const all = got.match(/-?\d+/g) || []
+    return { tall: [0, 1, 2, 3].map((i) => Math.max(0, Math.min(6, all[i] || 0))) }
+  },
+  planks: (got) => ({ built: Math.max(0, Math.min(14, Number(got) || 0)) }),
+  pumps: (got, all) => ({ drained: Math.max(0, Math.min(1, (Number(got) || 0) / all)) }),
+}
+const why = { pillars: 'The pillars in the room end up like this.', planks: 'The gap is 14 blocks wide, so the bridge just fits.', pumps: '' }
+function move(kind, n, seed, id) {
+  const x = moves[kind][n](roll(seed))
+  const task = frame(x)
+  const all = task.solve(x.cases[0][1])
+  const tall = kind === 'pillars' ? x.tall || [[3, 6, 1, 5], [5, 1, 6, 3], [6, 3, 1, 5]][seed % 3] : undefined
+  return { ...task, id, rating: 800, name: x.name, goal: x.goal, limits: x.limits, why: why[kind], tall, act: (got) => ends[kind](got, all) }
+}
+
 // Pick
 export function quick(id) {
   const [kind, a, b] = id.split('-')
-  if (movers[kind]) return { id, rating: 800, ...movers[kind](roll(+a)) }
+  if (b && moves[kind]?.[a]) return move(kind, +a, +b, id)
+  if (movers[kind]) return { id, rating: 800, ...movers[kind](roll(+(b || a))) }
   if (kind === 'out' && outs[a]) {
     const [code, answer] = outs[a](roll(+b))
     return { id, kind, name: 'Guess the output', rating: 500, goal: 'What does this print?', code, answer: String(answer) }
@@ -215,6 +236,6 @@ export function pick(not) {
     return kind === 'out' ? `out-${a}-${Math.floor(Math.random() * 9999)}` : `${kind}-${a}`
   }
 }
-export const mover = (kind) => `${kind}-${Math.floor(Math.random() * 9999)}`
-export const all = () => [...Object.entries(sizes).flatMap(([k, n]) => Array.from({ length: n }, (_, i) => `${k}-${i}-7`)), ...Object.keys(movers).map((k) => k + '-5')]
+export const mover = (kind) => ['old', ...moves[kind].keys()].map((i) => `${kind}-${i}-${Math.floor(Math.random() * 9999)}`)
+export const all = () => [...Object.entries(sizes).flatMap(([k, n]) => Array.from({ length: n }, (_, i) => `${k}-${i}-7`)), ...Object.keys(movers).flatMap(mover)]
 

@@ -27,7 +27,7 @@ export function get(id) {
 }
 
 // Seen
-const key = (id) => id.replace(/^(bug|line)_/, 'fix_').replace(/^((?:ask|out)[_-][^_]+?)[_-]\d+$/, '$1')
+const key = (id) => id.replace(/^(bug|line)_/, 'fix_').replace(/^((?:ask|out|planks|pillars|pumps)[_-][^_]+?)[_-]\d+$/, '$1')
 const seen = () => recall('met', [])
 export function saw(ids) {
   const now = [...new Set(ids.map(key))]

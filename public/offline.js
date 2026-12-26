@@ -46,6 +46,7 @@ const shell = [
   '/bank/ask-word.js',
   '/bank/ask.js',
   '/bank/frame.js',
+  '/bank/move.js',
   '/bank/write-fix1.js',
   '/bank/write-fix2.js',
   '/bank/write-fix3.js',

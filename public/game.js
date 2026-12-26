@@ -130,7 +130,7 @@ function plan(id, many = 1) {
   const each = Math.min(3, Math.ceil(many / 3))
   const secret = Math.floor(Math.random() * 3)
   const fork = (secret + 1 + Math.floor(Math.random() * 2)) % 3
-  const movers = mix(['pillars', 'planks', 'pumps'])
+  const movers = mix(['pillars', 'planks', 'pumps']).with(Math.floor(Math.random() * 3), '')
   const skins = mix([0, 1, 2, 3, 4, 5])
   return [0, 1, 2].map((tier) => {
     const look = skins[tier]
@@ -142,7 +142,7 @@ function plan(id, many = 1) {
     })
     if (bag.length < 5) bag.push(...mix(names))
     const five = bag.splice(-5)
-    five[halls === 3 ? 2 : 0] = movers[tier]
+    if (movers[tier]) five[halls === 3 ? 2 : 0] = movers[tier]
     if (tier === fork) five[halls === 3 ? 0 : 2] = 'fork'
     if (tier === secret) five[halls === 3 ? 0 : 2] = 'secret'
     const parts = ['start']
@@ -159,7 +159,7 @@ function plan(id, many = 1) {
         ids.push(task)
         jobs.push({ task, tier, hall: 9, part, ...more })
       }
-      if (movers.includes(name)) add(mover(name))
+      if (movers.includes(name)) add(bank.fresh(mover(name), ids))
       if (name === 'fork') {
         add(deal(id, 0, ids), { pair: 1 })
         add(deal(id, 2, ids), { pair: 1 })
@@ -1649,7 +1649,7 @@ function panel(at) {
   if (!task.p) {
     const first = run.cases[task.id][0]
     if (task.plain)
-      $('data').innerHTML = `<div class="pair"><div><b>Your function gets</b><pre>${esc(task.show(first.data))}</pre></div><div><b>It should ${task.id.startsWith('pillars') ? 'sort them to' : 'return'}</b><pre>${esc(String(task.solve(first.data)))}</pre></div></div>${task.why ? `<p>${esc(task.why)}</p>` : ''}
+      $('data').innerHTML = `<div class="pair"><div><b>Your function gets</b><pre>${esc(task.show(first.data))}</pre></div><div><b>It should ${/^pillars-(old|\d+$)/.test(task.id) ? 'sort them to' : 'return'}</b><pre>${esc(String(task.solve(first.data)))}</pre></div></div>${task.why ? `<p>${esc(task.why)}</p>` : ''}
         ${task.limits ? `<b>Limits</b><ul class="limits">${task.limits.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
         <p class="hint">Write only this function. The game reads the input, calls it and checks the answer.</p>`
     else {
