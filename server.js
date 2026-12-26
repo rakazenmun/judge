@@ -14,6 +14,7 @@ import { keys, open as allowed } from './keys.js'
 import { migrate, version as newest } from './migrate.js'
 import { ends } from './public/race.js'
 import { attach } from './team.js'
+import { levels } from './levels.js'
 
 const env = process.env
 const production = env.NODE_ENV === 'production' || !!env.RENDER
@@ -41,9 +42,10 @@ let list = null,
 const any = async (code) => (await catalog()).find((p) => p.code === code)
 const meet = contests(rpc, any)
 const ring = keys(rpc)
+const maps = levels(rpc)
 async function catalog() {
   if (list && Date.now() < fresh) return list
-  const seen = [meet.seen(), ring.seen()]
+  const seen = [meet.seen(), ring.seen(), maps.seen()]
   wait ??= Promise.all([
     rpc('catalog'),
     rpc('version').catch(() => 0),
@@ -61,6 +63,7 @@ async function catalog() {
       if (settings) {
         meet.load(settings, seen[0])
         ring.load(settings, seen[1])
+        maps.load(settings, seen[2])
       }
       if (stale) renew()
       seeding ??= seed(rows).catch((e) => console.error('Seed', e.message))
@@ -156,6 +159,11 @@ app.get('/api/tests/:code', async (req, res) => {
   if (!p || meet.held(p.code)) return res.sendStatus(404)
   const body = await squeeze(JSON.stringify({ v: p.live.v, tests: await tests(p.code) }))
   res.set({ 'Content-Encoding': 'gzip', 'Cache-Control': 'no-cache' }).type('json').send(body)
+})
+
+app.get('/api/levels/:code', async (req, res) => {
+  await catalog()
+  res.json(maps.get(req.params.code))
 })
 
 // Accounts
@@ -353,6 +361,21 @@ app.post('/api/keys', limit(20, 'Too many new keys. Try again later.'), small, a
 app.delete('/api/keys/:id', async (req, res) =>
   (await ring.remove(req.owner, req.params.id)) ? res.json(true) : res.sendStatus(404),
 )
+
+// Levels
+app.post('/api/levels', limit(20, 'Too many new levels. Try again later.'), small, async (req, res) => {
+  await catalog()
+  res.status(201).json(await maps.create(req.owner, req.body?.by, req.body?.level))
+})
+app.get('/api/levels', async (req, res) => {
+  await catalog()
+  res.json(maps.mine(req.owner))
+})
+app.delete('/api/levels/:code', async (req, res) => {
+  await catalog()
+  await maps.remove(req.owner, req.params.code, req.admin)
+  res.json(true)
+})
 
 // Contests
 app.use('/api/contests', async (req, res, next) => {

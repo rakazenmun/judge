@@ -1,6 +1,6 @@
 import { $, query, recall, store } from './ui.js'
 import { esc } from './text.js'
-import { state, find } from './data.js'
+import { api, state, find } from './data.js'
 import { statement } from './pages.js'
 import { home as listed } from './contest.js'
 import { build, check, judge, play, pull, warm } from './offline.js'
@@ -8,6 +8,7 @@ import { edit, load, mark } from './code.js'
 import { minis, box, text, mix } from './tasks.js'
 import { cards, items } from './loot.js'
 import { decor, eggNames } from './home.js'
+import * as studio from './editor.js'
 import { bump, goals, life, pay, quests, rank, studied, study } from './progress.js'
 import { answers, breaks, mover, pick, quick } from './quick.js'
 import { auraName, auras } from './aura.js'
@@ -26,6 +27,7 @@ let hunt, clip, opened
 let toasts = []
 let typed = []
 let eye = 0
+let draft
 let seen, typedCode, spinning
 let buddy, ranks, spans, wasOpen, wasDown, target
 let pushed, told, looks, drawn, shown
@@ -100,6 +102,8 @@ const skin = () => run.rooms[run.at].look ?? run.at % themes.length
 const theme = () => themes[skin()]
 const watching = () => team?.id === 0
 const atHome = () => run.mode === 'home'
+const editing = () => run.mode === 'edit'
+const custom = () => run.mode === 'own'
 const bestKey = (id, mode = recall('mode', 'escape')) => (mode === 'escape' ? '' : mode + '.') + id
 function short(id, mode) {
   const ids = []
@@ -229,7 +233,7 @@ const jobsOf = () => run.rooms[run.at].jobs
 const every = () => run.rooms.flatMap((x) => x.jobs)
 const rest = () => run.rooms.flatMap((x) => needed(x.jobs, run.done)).filter((t) => !get(t.task).small)
 function save() {
-  if (run.idle || atHome()) return
+  if (run.idle || atHome() || editing() || custom()) return
   if (team) return store('draft', { team: team.code, code: run.code })
   store('run', run.end ? null : { ...run, base: spent(), mark: 0 })
 }
@@ -259,6 +263,7 @@ export function game() {
     html: `<section class="box" id="arena">
       <div class="cap"><h2>Get out of the lab</h2><span id="todo"></span><span id="best" class="hint"></span><b id="points"></b><b id="watch"></b>
       <button class="secondary" id="stop">Menu</button><button class="secondary" id="full">Fullscreen (F)</button></div>
+      <div id="tools" hidden></div>
       <div id="stage"><canvas id="lab"></canvas><div id="shelf" hidden></div><div id="panel" hidden></div></div>
     </section>
     <div class="row"><p class="hint">Move with WASD or the arrow keys. Jump off walls too. Shift or Q dashes. E uses terminals and levers and picks up crates and friends. E also grapples and turns mirrors. With a crate, E places it when you stand still and throws it when you move. 1 to 6 are emotes. R goes back to the last door. C records a clip. M turns sound off.</p>
@@ -288,7 +293,14 @@ export function game() {
       hud()
       const code = query('room')
       if (!team && code && recall('team', '') === code) link({ t: 'join', watch: recall('watch', false), code })
+      if (location.hash.startsWith('#level=')) {
+        const text = location.hash.slice(7)
+        history.replaceState(null, '', '/game')
+        studio.unpack(text).then((level) => enjoy(level), () => menu())
+      }
       if (open === 'menu') menu()
+      else if (open === 'levels') library()
+      else if (editing()) design(studio.drafts()[0])
       else if (open === 'cards') offer(...prize)
       else if (open === 'settings') setup()
       else if (open) {
@@ -364,11 +376,12 @@ function menu() {
   hold()
   save()
   open = 'menu'
-  if (atHome()) {
+  if (atHome() || custom()) {
+    if (custom() && draft) return design(draft)
     run = null
     back()
   }
-  $('shelf').hidden = true
+  $('shelf').hidden = $('tools').hidden = true
   locker()
   journal()
   $('stop').blur()
@@ -382,6 +395,7 @@ function menu() {
     ${suits()}
     <form>${picker(modes, 'mode', recall('mode', 'escape'))}<div class="levels">${choice(recall('level', 'easy'))}</div>
     <div class="row">${going ? `<button type="button" class="secondary" id="resume">Continue ${modes.find((x) => x.id === run.mode)?.name || 'Escape'}, ${level(run.level).name}, room ${run.at + 1} (${clock(time())})</button>` : ''}
+    <button type="button" class="secondary" id="build">Levels</button>
     <button type="button" class="secondary" id="mine">My room</button>
     <button type="button" class="secondary" id="setup">Settings</button>
     <button class="primary">${going ? 'Start new' : 'Start'}</button></div></form>
@@ -407,6 +421,7 @@ function menu() {
   $('name').oninput = (e) => store('name', e.target.value.trim())
   $('code').oninput = (e) => (typedCode = e.target.value)
   $('mine').onclick = visit
+  $('build').onclick = library
   $('watcher').onclick = () => $('code').value.trim() && link({ t: 'join', watch: true, code: $('code').value.trim().toUpperCase() })
   $('make').onclick = () => {
     store('level', new FormData(form).get('level'))
@@ -655,10 +670,12 @@ function hud() {
   $('todo').textContent = team?.mode === 'hide' ? 'Hide and seek' : turn ? `${turn} codes next. ${more} left` : more ? `${more} ${more === 1 ? 'terminal' : 'terminals'} left in this room` : 'The exit is open'
   const { points = 0, streak = 0 } = recall('aura', {})
   if (atHome()) $('todo').textContent = 'My room'
+  if (editing()) $('todo').textContent = 'Level editor'
+  if (custom() && !more) $('todo').textContent = run.rooms[0].own.name
   if (watching()) $('todo').textContent = `Watching ${star()?.name || 'nobody yet'}. Left and right switch`
   const { at, name } = rank()
   $('points').textContent = `Level ${at} ${name}, ` + points + ' aura' + (streak > 1 ? ', ' + streak + ' streak' : '')
-  $('best').textContent = run.idle || atHome() ? '' : `Room ${run.at + 1}${run.mode === 'endless' ? '' : ' of ' + rooms}, ${level(run.level).name}`
+  $('best').textContent = run.idle || atHome() || editing() || custom() ? '' : `Room ${run.at + 1}${run.mode === 'endless' ? '' : ' of ' + rooms}, ${level(run.level).name}`
 }
 
 function locker() {
@@ -846,6 +863,116 @@ function shelf() {
   $('away').onclick = menu
 }
 
+// Levels
+function design(saved) {
+  jobs++
+  pad?.dispose()
+  pad = null
+  draft = null
+  save()
+  shell('easy', [{ parts: ['home'], jobs: [] }])
+  run.mode = 'edit'
+  open = null
+  $('panel').hidden = $('shelf').hidden = true
+  studio.open(saved, {
+    test: (level) => {
+      draft = studio.drafts().find((x) => x.id === saved.id)
+      enjoy(level)
+    },
+    list: library,
+    leave() {
+      run = null
+      back()
+      menu()
+    },
+    publish: (level) => api('levels', 'POST', { level, by: title() }),
+  })
+  hud()
+}
+function enjoy(level, by) {
+  const ids = []
+  const own = level.desks.map(({ kind }) => {
+    ids.push(kind === 'quick' ? pick(ids) : deal(kind, 1, ids))
+    return { task: ids.at(-1), tier: 1, hall: 9 }
+  })
+  save()
+  shell('easy', [{ look: level.look, rule: level.rule, parts: ['own'], own: level, jobs: own }])
+  Object.assign(run, { mode: 'own', by: by || '' })
+  open = null
+  $('panel').hidden = $('tools').hidden = true
+  $('stop').blur()
+  hud()
+}
+function escaped() {
+  const ms = time()
+  const level = run.rooms[0].own
+  hold()
+  run.end = true
+  open = null
+  sound('win')
+  party(me.x, me.y - 40)
+  const mine = draft
+  if (mine) {
+    design(mine)
+    studio.beaten(ms)
+    design(studio.drafts()[0])
+    toasts.push({ title: 'Level beaten', name: `Out in ${clock(ms)}. You can share it` })
+    return
+  }
+  $('panel').className = 'over'
+  $('panel').hidden = false
+  $('panel').innerHTML = `<h1>${esc(level.name)}</h1><p>Out in ${clock(ms)}${run.by ? `. Made by ${esc(run.by)}` : ''}</p>
+    <div class="row"><button class="secondary" id="other">Levels</button><button class="primary" id="redo">Play again</button></div>`
+  const { by } = run
+  $('redo').onclick = () => enjoy(level, by)
+  $('other').onclick = library
+}
+async function library() {
+  jobs++
+  if (custom() || editing()) {
+    draft = null
+    run = null
+    back()
+  }
+  open = 'levels'
+  hud()
+  $('tools').hidden = $('shelf').hidden = true
+  const all = studio.drafts()
+  $('panel').hidden = false
+  $('panel').className = 'over menu'
+  $('panel').innerHTML = `<h1>Levels</h1><form><input id="want" placeholder="Level code or link" aria-label="Level code or link"><button class="primary">Play</button></form>
+    <p id="sorry" class="bad" role="status"></p>
+    <div class="made">${all.map((x) => `<div><b>${esc(x.level.name)}</b><button class="secondary" data-open="${x.id}">Edit</button><button class="secondary" data-copy="${x.id}">Copy</button><button class="secondary" data-drop="${x.id}">Delete</button></div>`).join('') || '<p class="hint">You have not made a level yet.</p>'}</div>
+    <div class="row"><button class="secondary" id="backs">Back</button><button class="primary" id="new">New level</button></div>`
+  $('new').onclick = () => design(studio.fresh())
+  $('backs').onclick = menu
+  for (const b of $('panel').querySelectorAll('.made button'))
+    b.onclick = () => {
+      const { open: edit, copy, drop: gone } = b.dataset
+      const x = all.find((x) => x.id === (edit || copy || gone))
+      if (edit) return design(x)
+      if (copy) store('levels', [{ ...studio.fresh(), level: { ...x.level, name: (x.level.name + ' copy').slice(0, 28) } }, ...all])
+      else if (b.textContent === 'Delete') return (b.textContent = 'Really delete?')
+      else store('levels', all.filter((y) => y !== x))
+      library()
+    }
+  $('panel').querySelector('form').onsubmit = async (e) => {
+    e.preventDefault()
+    const text = $('want').value.trim()
+    if (!text) return
+    $('sorry').textContent = 'Opening…'
+    try {
+      if (text.includes('#level=')) return enjoy(await studio.unpack(text.split('#level=')[1]))
+      const res = await fetch('/api/levels/' + encodeURIComponent(text))
+      const data = await res.json()
+      if (!res.ok) throw Error(data.error)
+      enjoy(data.level, data.by)
+    } catch (e) {
+      if ($('sorry')) $('sorry').textContent = /code/.test(e.message) ? e.message : 'This level could not be opened.'
+    }
+  }
+}
+
 // Aura
 function shout(list) {
   if (!list.length) return
@@ -896,12 +1023,14 @@ function pop(text, x, y, color, size = 16) {
 addEventListener('keydown', (e) => {
   if (!$('lab') || e.defaultPrevented) return
   if (open === 'cards') return $('panel').querySelectorAll('.card')[e.key - 1]?.click()
+  if (editing()) return !e.target.closest('input, select') && studio.key(e, true)
   if (open === 'menu') return e.code === 'KeyF' && !e.target.closest('input') && full()
   const busy = e.target.closest('input, textarea, select') || e.ctrlKey || e.metaKey || e.altKey
   if (e.code === 'KeyM' && !open && !busy) return sayMute()
   if (e.key === 'Escape' && pad?.hasTextFocus()) return document.activeElement.blur()
   if (e.code === 'KeyC' && !open && !busy && !e.repeat) return film()
   if (e.key === 'Escape' && open === 'settings') return menu()
+  if (e.key === 'Escape' && !open && custom()) return menu()
   if (e.key === 'Escape' && open) return shut()
   if (open || busy) return
   if (e.code === 'KeyF') return full()
@@ -927,7 +1056,10 @@ addEventListener('keydown', (e) => {
     use()
   }
 })
-addEventListener('keyup', (e) => keys.delete(e.code))
+addEventListener('keyup', (e) => {
+  keys.delete(e.code)
+  if (run && editing()) studio.key(e, false)
+})
 addEventListener('blur', () => keys.clear())
 
 function sayMute() {
@@ -1076,7 +1208,7 @@ function retry() {
   if (me.by) return
   letGo()
   w.crates.forEach((c, i) => {
-    if (c.part !== me.part || c.held) return
+    if ((c.part !== me.part && !w.own) || c.held) return
     reset(c)
     send({ t: 'crate', i })
   })
@@ -1113,6 +1245,10 @@ function say(what, why) {
   if (what === 'spring') burst(me.x, me.y, ['#ff5fc8', '#ffffff'], 18, { speed: 220, up: 160 })
   if (what === 'wade' && Math.random() < 0.3) burst(me.x, me.y, tint(), 1, { speed: 90, up: 150, life: 0.5, size: 4 })
   if (what === 'born') burst(me.x, me.y - 24, tint(), 26)
+  if (what === 'flag') {
+    sound('open')
+    burst(why[0] + 14, why[1] - 60, ['#5dff8f', '#ffffff'], 20)
+  }
   if (what === 'part' && run.part < me.part) {
     run.part = me.part
     save()
@@ -1243,6 +1379,11 @@ function frame(view) {
   const now = performance.now()
   const dt = Math.min(0.05, (now - last) / 1000)
   last = now
+  if (editing()) {
+    song(-1)
+    studio.draw(g, size, now, dt)
+    return requestAnimationFrame(() => frame(view))
+  }
   if (run.zero) {
     const real = (now - run.zero) / 1000
     if (real - w.time > 0.5) w.time = real
@@ -1263,7 +1404,7 @@ function frame(view) {
   hush(!!open)
   if (run.mode === 'endless' && !run.end && !run.idle && time() >= limit) finish()
   if (team?.mode === 'hide' && !run.end) seek(now)
-  if (!open && !run.end && team?.mode !== 'hide' && !watching() && !atHome() && me.x > (w.parts.at(-1).x + 7) * T - 14) out()
+  if (!open && !run.end && team?.mode !== 'hide' && !watching() && w.exit && (w.own ? Math.hypot(me.x - w.exit[0], me.y - w.exit[1]) < 44 : me.x > w.exit[0] - 14)) out()
   me.squash = (me.squash || 0) * Math.exp(-dt * 12)
   for (const p of peers.values()) follow(p, dt)
   if (team) tellPush(now)
@@ -1326,7 +1467,7 @@ function out() {
     if (!pops.some((p) => p.text.startsWith('Solve'))) pop('Solve every terminal first', me.x, me.y - 110, '#ffd23f', 20)
     return
   }
-  if (run.sent !== run.at && !run.falls) {
+  if (!custom() && run.sent !== run.at && !run.falls) {
     addAura(50)
     shout(bump('clean'))
     pop('No falls! +50 aura', me.x, me.y - 90, '#ffd23f', 26)
@@ -1346,7 +1487,8 @@ function out() {
         delete run.miss[j.task]
       }
     }
-  } else if (run.at === rooms - 1) return finish()
+  } else if (custom()) return escaped()
+  else if (run.at === rooms - 1) return finish()
   enter(run.at + 1)
   save()
   hud()
@@ -1946,7 +2088,7 @@ function veil(now) {
   g.fillRect(wide - cover + 9, -10, 5, tall + 20)
   g.globalAlpha = Math.max(0, 1 - k * 2.2)
   text(g, theme().name, wide / 2, tall / 2 - 14, 62, theme().neon)
-  text(g, atHome() ? 'My room' : team?.mode === 'hide' ? 'Hide and seek' : `Room ${run.at + 1}${run.mode === 'endless' ? '' : ' of ' + rooms}`, wide / 2, tall / 2 + 38, 22, '#ffffff')
+  text(g, atHome() ? 'My room' : custom() ? run.rooms[0].own.name : team?.mode === 'hide' ? 'Hide and seek' : `Room ${run.at + 1}${run.mode === 'endless' ? '' : ' of ' + rooms}`, wide / 2, tall / 2 + 38, 22, '#ffffff')
   if (w.rule) text(g, rules[w.rule], wide / 2, tall / 2 + 80, 28, '#ffd23f')
   g.globalAlpha = 1
 }

@@ -56,19 +56,22 @@ export function build(room) {
     slide: [],
     gates: new Set(),
     time: 0,
+    flags: [],
+    exit: null,
   }
   let halls = 0
   let locks = 0
   let left = 0
   room.parts.forEach((name, n) => {
     const mine = room.jobs.filter((j) => name === 'hall' && j.hall === halls && !j.part)
-    const part = parts[name] || special[name] || extra[name](mine.length)
+    const part = parts[name] || special[name] || (name === 'own' ? room.own : extra[name](mine.length))
     const own = room.jobs.filter((j) => special[name] && j.part === n)
     const wide = part.map.at(-1).length
     const id = name === 'lock' ? locks++ : name === 'hall' ? halls++ : 0
     w.parts.push({ name, x: left, w: wide, id })
     mine.forEach((j, i) => Object.assign(j, { x: left + 3 + i * 4, y: 9 }))
     own.forEach((j, i) => Object.assign(j, { x: left + part.desks[i], y: 9, sign: part.signs?.[i] }))
+    if (name === 'own') part.desks.forEach((d, i) => room.jobs[i] && Object.assign(room.jobs[i], { x: d.x, y: d.y, sign: 'Terminal ' + 'ABC'[i] }))
     if (special[name] && !part.signs) w.shows.push({ job: own[0], left, name })
     for (let y = 0; y < H; y++)
       for (let x = 0; x < wide; x++) {
@@ -85,10 +88,10 @@ export function build(room) {
         if (c === 'f') w.fans.push(at)
         if ('123uvwCos.'.includes(c)) c = '.'
         if ('UVWXYZ'.includes(c)) w.gates.add(wire)
-        w.grid[y][left + x] = 'UVWXYZ'.includes(c) ? { c: c < 'X' ? 'U' : 'X', wire } : c === 'D' ? { c, wire: id } : 'AB'.includes(c) ? { c: 'J', job: own['AB'.indexOf(c)] } : c === 'J' ? { c, job: own[0] } : 'PKQ'.includes(c) ? { c, x, y, show: w.shows.at(-1) } : c
+        w.grid[y][left + x] = 'UVWXYZ'.includes(c) ? { c: c < 'X' ? 'U' : 'X', wire } : c === 'D' ? { c, wire: id } : '456'.includes(c) ? { c: 'J', job: room.jobs[c - 4] } : 'AB'.includes(c) ? { c: 'J', job: own['AB'.indexOf(c)] } : c === 'J' ? { c, job: own[0] } : 'PKQ'.includes(c) ? { c, x, y, show: w.shows.at(-1) } : c
       }
-    for (const l of part.lifts || []) w.lifts.push({ ...l, x: l.x + left, wire: l.on && n * 3 + l.on - 1, at: 0, px: 0, py: 0 })
-    for (const s of part.saws || []) w.saws.push({ ...s, x: s.x + left })
+    for (const l of part.lifts || []) w.lifts.push({ ...l, x: l.x + left, ride: l.ride || l.mode === 'ride', t: l.t || Math.max(1.5, Math.hypot(l.dx, l.dy) / (l.mode === 'go' ? 1.6 : 3)), wire: l.on ? n * 3 + l.on - 1 : +l.mode ? n * 3 + +l.mode - 1 : undefined, at: 0, px: 0, py: 0 })
+    for (const s of part.saws || []) w.saws.push({ ...s, t: s.t || Math.max(1.6, Math.hypot(s.dx, s.dy) / 1.7), x: s.x + left })
     for (const [x, y, face, x2, y2, face2] of part.portals || []) {
       const i = w.portals.length
       for (const [a, b, f, to] of [
@@ -113,8 +116,17 @@ export function build(room) {
     left += wide
   })
   w.wide = left
+  const last = w.parts.at(-1)
+  if (last.name === 'exit') w.exit = [(last.x + 7) * T, 10 * T]
+  if (room.own) {
+    w.own = true
+    w.spot = [(room.own.spot[0] + 0.5) * T, (room.own.spot[1] + 1) * T]
+    w.exit = [(room.own.exit[0] + 0.5) * T, (room.own.exit[1] + 1) * T]
+    w.flags = room.own.flags.map(([x, y]) => [(x + 0.5) * T, (y + 1) * T])
+    w.parts = Array.from({ length: Math.ceil(left / 24) }, (_, i) => ({ name: 'own', x: i * 24, w: Math.min(24, left - i * 24), id: 0 }))
+  }
   w.locks = w.parts.filter((p) => p.name === 'lock').map((p) => p.id)
-  for (const b of w.beams) for (b.end = b.y + 1; !hard(w, b.x, b.end) && !liquid(w, b.x, b.end); ) b.end++
+  for (const b of w.beams) for (b.end = b.y + 1; b.end < H && !hard(w, b.x, b.end) && !liquid(w, b.x, b.end); ) b.end++
   for (const f of w.fans) for (f.top = f.y; f.top > f.y - 9 && !hard(w, f.x, f.top - 1); ) f.top--
   for (const l of w.lifts) spot(w, l)
   return w
@@ -133,7 +145,7 @@ export function hard(w, x, y) {
   if (c.c === 'U') return !w.on[c.wire]
   if (c.c === 'X') return !!w.on[c.wire]
   if (c.c === 'D') return !w.open[c.wire]
-  if (c.c === 'J') return w.done[c.job.task] === undefined
+  if (c.c === 'J') return !c.job || w.done[c.job.task] === undefined
   if (c.c === 'P') return y >= 10 - (c.show.tall?.[(c.x - 8) >> 1] || 0)
   if (c.c === 'K') return c.x - 6 < (c.show.built || 0)
   if (c.c === 'Q') return false
@@ -444,7 +456,8 @@ export function body(w, x, y, hot) {
 }
 export function check(w, p) {
   const at = w.parts[p.part]
-  Object.assign(p, { x: (at.x + 1) * T, y: 10 * T, vx: 0, vy: 0, dead: 0, safe: 0.8, ground: true, on: '#', wet: false, half: 13, high: tallest, box: null, up: false, dash: 0, lock: 0, dashes: 1, cling: 9, by: null, ...loose })
+  const [x, y] = w.own ? p.flag || w.spot : [(at.x + 1) * T, 10 * T]
+  Object.assign(p, { x, y, vx: 0, vy: 0, dead: 0, safe: 0.8, ground: true, on: '#', wet: false, half: 13, high: tallest, box: null, up: false, dash: 0, lock: 0, dashes: 1, cling: 9, by: null, ...loose })
 }
 export function move(w, p, keys, dt, say = () => {}) {
   if (p.dead) {
@@ -623,6 +636,11 @@ export function move(w, p, keys, dt, say = () => {}) {
   after(w, p, say, speed)
 }
 function after(w, p, say, speed = 0) {
+  const flag = w.flags.find((f) => f !== p.flag && Math.abs(f[0] - p.x) < 30 && Math.abs(f[1] - p.y) < 60)
+  if (flag) {
+    p.flag = flag
+    say('flag', flag)
+  }
   const { up } = p
   const pool = liquid(w, cell(p.x), cell(up ? p.y - p.high + 14 : p.y - 14))
   if (pool && !p.wet) say('splash', pool)

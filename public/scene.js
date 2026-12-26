@@ -489,7 +489,7 @@ function solids(g, w, cam, now, t) {
       const c = w.grid[y][x]
       const [a, b] = [x * T, y * T]
       if (c.c === 'U') gate(g, a, b, (w.slide[x * 99 + y] = Math.max(0, Math.min(1, (w.slide[x * 99 + y] || 0) + (w.on[c.wire] ? 0.09 : -0.09)))), wires[c.wire % 3], now)
-      if (c.c === 'J') gate(g, a, b, (w.slide[x * 99 + y] = Math.max(0, Math.min(1, (w.slide[x * 99 + y] || 0) + (w.done[c.job.task] !== undefined ? 0.06 : -0.06)))), w.done[c.job.task] !== undefined ? '#5dff8f' : c.job.extra ? '#c45cff' : '#ff4d5e', now)
+      if (c.c === 'J') gate(g, a, b, (w.slide[x * 99 + y] = Math.max(0, Math.min(1, (w.slide[x * 99 + y] || 0) + (w.done[c.job?.task] !== undefined ? 0.06 : -0.06)))), w.done[c.job?.task] !== undefined ? '#5dff8f' : c.job?.extra ? '#c45cff' : '#ff4d5e', now)
       if (c.c === 'P' && y === 9 && !(c.x % 2)) {
         const i = (c.x - 8) >> 1
         const s = c.show
@@ -1153,8 +1153,7 @@ export function paint(g, w, o) {
   const seen = w.parts.map((p, i) => [p, art.parts[i]]).filter(([p]) => inView(p))
   const lamps = seen.flatMap(([p]) => p.lamps)
   for (const l of w.lifts) if (nearby(cam, l.px)) lift(g, l, t, now)
-  const out = w.parts.at(-1)
-  if (out.name === 'exit') portal(g, (out.x + 7) * T, 10 * T, now, !needed(w.jobs, w.done).length, t)
+  if (w.exit) portal(g, ...w.exit, now, !needed(w.jobs, w.done).length, t)
   for (const [p, img] of seen) g.drawImage(img, (p.x - 1) * T, 0, (p.w + 2) * T, tall)
   g.restore()
 
@@ -1240,6 +1239,13 @@ export function paint(g, w, o) {
       box(g, x + 2, y - 19 - k * 26, 44, 8, 4, '#ff5fc8')
       lamp(g, '#ff5fc8', x + 24, y - 14, 44, 0.35 + k * 0.6)
     }
+  for (const [x, y] of w.flags) {
+    const on = o.me?.flag?.[0] === x && o.me.flag[1] === y
+    box(g, x - 2, y - 78, 5, 78, 2, '#c9d3e8')
+    const wave = Math.sin(now / 200) * 4
+    shape(g, on ? '#5dff8f' : '#ff4d5e', [x + 3, y - 76], [x + 40, y - 66 + wave], [x + 3, y - 50])
+    lamp(g, on ? '#5dff8f' : '#ff4d5e', x + 14, y - 62, 44, 0.4)
+  }
   for (const j of w.jobs) if (nearby(cam, j.x * T)) terminal(g, j, w.done[j.task] !== undefined, j === o.near, o.title(j.task), now, t)
   w.gems.forEach((m, i) => !w.got[i] && nearby(cam, m.x * T) && (m.big ? prize : gem)(g, (m.x + 0.5) * T, (m.y + 0.5) * T, now, i))
   for (const s of w.saws) {
