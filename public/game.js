@@ -7,9 +7,10 @@ import { build, check, judge, play, pull, warm } from './offline.js'
 import { edit, load, mark } from './code.js'
 import { minis, box, text, mix } from './tasks.js'
 import { cards, items } from './loot.js'
+import { answers, breaks, mover, pick, quick } from './quick.js'
 import { auraName, auras } from './aura.js'
 import { hush, muted, setVolume, song, sound, toggle, volume, wake } from './sound.js'
-import { aim, body, build as world, carry, check as home, free as fits, grab, hook, move, names, reset, step, tallest, toss, T } from './world.js'
+import { aim, body, build as world, carry, check as home, free as fits, grab, hook, move, names, needed, reset, step, tallest, toss, T } from './world.js'
 import { badge, burst, celebrate, coats, paint, person, poolTone, standings, tail, tall, themes, tones, wide } from './scene.js'
 import { connect, drop, send } from './team.js'
 
@@ -47,6 +48,8 @@ const blankCode = '#include <bits/stdc++.h>\nusing namespace std;\n\nint main() 
 function get(id) {
   const mini = minis.find((t) => t.id === id)
   if (mini) return mini
+  const small = quick(id)
+  if (small) return { ...small, small: true }
   const p = find(id)
   return p && { id, name: p.name, rating: p.rating, start: recall('template', '') || blankCode, p }
 }
@@ -73,16 +76,23 @@ const rooms = 3
 const theme = () => themes[run.at]
 function plan(id, many = 1) {
   const ids = []
-  const pick = mix(names)
+  const bag = mix(names)
   const each = Math.min(3, Math.ceil(many / 3))
+  const secret = Math.floor(Math.random() * 3)
+  const fork = (secret + 1 + Math.floor(Math.random() * 2)) % 3
+  const movers = mix(['pillars', 'planks', 'pumps'])
   return themes.map((x, tier) => {
     const halls = tier < 2 ? 2 : 3
     const jobs = Array.from({ length: halls * each }, (_, i) => {
-      ids.push(deal(id, tier, ids))
+      const small = i % each === each - 1 && Math.floor(i / each) === halls - 2
+      ids.push(small ? pick(ids) : deal(id, tier, ids))
       return { task: ids.at(-1), tier, hall: Math.floor(i / each) }
     })
-    if (pick.length < 5) pick.push(...mix(names))
-    const five = pick.splice(-5)
+    if (bag.length < 5) bag.push(...mix(names))
+    const five = bag.splice(-5)
+    five[halls === 3 ? 2 : 0] = movers[tier]
+    if (tier === fork) five[halls === 3 ? 0 : 2] = 'fork'
+    if (tier === secret) five[halls === 3 ? 0 : 2] = 'secret'
     const parts = ['start']
     five.forEach((name, i) => {
       const hall = halls === 3 ? i < 4 && i !== 2 : i === 1 || i === 3
@@ -91,6 +101,18 @@ function plan(id, many = 1) {
       if (many > 1 && lock) parts.push('lock')
       if (hall) parts.push('hall')
       if (many === 1 && hall) parts.push('lock')
+    })
+    parts.forEach((name, part) => {
+      const add = (task, more) => {
+        ids.push(task)
+        jobs.push({ task, tier, hall: 9, part, ...more })
+      }
+      if (movers.includes(name)) add(mover(name))
+      if (name === 'fork') {
+        add(deal(id, 0, ids), { pair: 1 })
+        add(deal(id, 2, ids), { pair: 1 })
+      }
+      if (name === 'secret') add(deal({ easy: 'medium', medium: 'hard' }[id] || 'hard', 0, ids), { extra: true })
     })
     return { parts: [...parts, 'exit'], jobs }
   })
@@ -123,6 +145,11 @@ function raise() {
   const room = run.rooms[run.at]
   w = world(room)
   Object.assign(w, { pulled: run.pulled, got: run.got, done: run.done })
+  for (const s of w.shows) {
+    const task = get(s.job.task)
+    if (task.tall) s.tall = task.tall
+    if (run.done[s.job.task] !== undefined) act(s.job, task.solve(task.cases()[0].data))
+  }
   me = body(w, 0, 0, run.hot)
   me.part = run.part
   home(w, me)
@@ -130,6 +157,10 @@ function raise() {
   wasOpen = wasDown = null
   extra = 0
   cam = Math.max(0, me.x - wide / 2)
+}
+function act(job, got) {
+  const s = w.shows.find((x) => x.job === job)
+  if (s) Object.assign(s, get(job.task).act(String(got)))
 }
 function fresh(id, idle) {
   shell(id, plan(id), idle)
@@ -142,7 +173,7 @@ function ready(id) {
 }
 const jobsOf = () => run.rooms[run.at].jobs
 const every = () => run.rooms.flatMap((x) => x.jobs)
-const rest = () => every().filter((t) => run.done[t.task] === undefined)
+const rest = () => run.rooms.flatMap((x) => needed(x.jobs, run.done)).filter((t) => !get(t.task).small)
 function save() {
   if (run.idle) return
   if (team) return store('draft', { team: team.code, code: run.code })
@@ -464,6 +495,7 @@ const talk = {
     run.by[m.task] = m.name
     const at = jobsOf().find((t) => t.task === m.task)
     if (at) party(...middle(at))
+    if (at && get(m.task).act) act(at, get(m.task).solve(get(m.task).cases()[0].data))
     const by = m.id === team.id ? looks : peers.get(m.id)?.look
     run.opener = by?.door
     if (m.id !== team.id) {
@@ -514,7 +546,8 @@ function start(id) {
 function hud() {
   $('todo').hidden = !!run.idle
   $('stop').hidden = open === 'menu'
-  $('todo').textContent = `${jobsOf().filter((t) => run.done[t.task] !== undefined).length} of ${jobsOf().length} problems solved`
+  const more = needed(jobsOf(), run.done).length
+  $('todo').textContent = more ? `${more} ${more === 1 ? 'terminal' : 'terminals'} left in this room` : 'The exit is open'
   const { points = 0, streak = 0 } = recall('aura', {})
   $('points').textContent = points + ' aura' + (streak > 1 ? ', ' + streak + ' streak' : '')
   $('best').textContent = run.idle ? '' : `Room ${run.at + 1} of ${rooms}, ${level(run.level).name}`
@@ -825,7 +858,11 @@ function collect() {
     sound('gem')
     burst((m.x + 0.5) * T, (m.y + 0.5) * T, ['#ff66f0', '#ffd0fb', '#ffffff'], 18)
     pop('+5 aura', me.x, me.y - 84, '#ff8df4', 18)
-    addAura(5)
+    if (m.big) {
+      pop('Secret! +100 aura', me.x, me.y - 120, '#ffd23f', 28)
+      sound('unlock')
+    }
+    addAura(m.big ? 100 : 5)
     send({ t: 'gem', i })
     save()
   })
@@ -907,6 +944,10 @@ function show(now, dt) {
   veil(now)
 }
 function out() {
+  if (needed(jobsOf(), run.done).length) {
+    if (!pops.some((p) => p.text.startsWith('Solve'))) pop('Solve every terminal first', me.x, me.y - 110, '#ffd23f', 20)
+    return
+  }
   if (run.sent !== run.at && !run.falls) {
     addAura(50)
     pop('No falls! +50 aura', me.x, me.y - 90, '#ffd23f', 26)
@@ -958,6 +999,7 @@ function results() {
       order
         ? order.map((p) => `<tr><td>${p.place ? nth(p.place) : ''}</td><td>${esc(p.name)}</td><td class="num">${p.place ? clock(p.over) : `room ${p.at + 1}, ${p.n} solved`}</td></tr>`).join('')
         : every()
+            .filter((t) => run.done[t.task] !== undefined)
             .map((t) => `<tr><td>${esc(get(t.task).name)}</td>${team ? `<td>${esc(run.by[t.task] || '')}</td>` : ''}<td class="num">${clock(run.done[t.task])}</td></tr>`)
             .join('')
     }</table></div>
@@ -1033,6 +1075,7 @@ function panel(at) {
   keys.clear()
   open = at
   const task = get(at.task)
+  if (task.kind) return puzzle(at, task)
   const { bag } = run
   const hint = task.p?.hint
   $('panel').className = 'task'
@@ -1042,16 +1085,19 @@ function panel(at) {
       ${bag.swap ? `<button class="secondary" id="swap">Swap task (${bag.swap})</button>` : ''}
       <button class="secondary" id="shut">Close (Esc)</button></span></div>
     <div class="desk${task.p ? ' real' : ''}">
-      <div>${task.p ? statement(task.p) : '<canvas id="view"></canvas><p class="hint" id="data"></p>'}</div>
-      <div><div id="tip" class="warn" hidden></div>${task.p ? '' : `<p>${esc(task.goal)}</p>${task.given ? `<code>${esc(task.given)}</code>` : ''}`}
+      <div>${task.p ? statement(task.p) : `${task.plain ? `<h3>${esc(task.goal)}</h3>` : ''}${task.plain ? '' : '<canvas id="view"></canvas>'}<div class="hint" id="data"></div>`}</div>
+      <div><div id="tip" class="warn" hidden></div>${task.p || task.plain ? '' : `<p>${esc(task.goal)}</p>${task.given ? `<code>${esc(task.given)}</code>` : ''}`}
         <div id="hand">Loading the editor…</div>
         <div class="row"><button class="primary" id="go">Run (Ctrl+Enter)</button><p id="said" role="status"></p></div>
         <div id="log" hidden></div></div>
     </div>`
   if (!task.p) {
     const first = run.cases[task.id][0]
-    scene(task, [[first.data]], 0)
-    $('data').textContent = task.show(first.data)
+    if (task.plain) $('data').innerHTML = `Example<pre>${esc(task.show(first.data))}</pre>Should return<pre>${esc(String(task.solve(first.data)))}</pre>`
+    else {
+      scene(task, [[first.data]], 0)
+      $('data').textContent = task.show(first.data)
+    }
   }
   if ($('hint'))
     $('hint').onclick = () => {
@@ -1215,6 +1261,10 @@ async function attempt(at, task) {
     $('log').hidden = false
     return
   }
+  if (task.act) {
+    const first = r.i === 0 ? r.got : run.cases[task.id].got
+    if (first !== undefined) act(at, first)
+  }
   if (r.i !== undefined) {
     $('said').className = 'miss'
     task.p ? missed(r) : wrong(task, r)
@@ -1228,11 +1278,23 @@ async function attempt(at, task) {
   }
   $('said').className = 'good'
   $('said').textContent = 'Done!'
-  if (!task.p) await scene(task, [[run.cases[task.id][0].data, run.cases[task.id].got]], 650)
+  if (!task.p && !task.plain) await scene(task, [[run.cases[task.id][0].data, run.cases[task.id].got]], 650)
   if (here()) clear(at)
 }
 async function wrong(task, miss) {
   const { data, note } = run.cases[task.id][miss.i]
+  if (task.plain) {
+    $('said').innerHTML = `<b>${miss.i ? 'Edge case: ' + note : 'Not yet'}.</b> ${miss.why}`
+    $('log').innerHTML = `<div class="three">${[
+      ['Input', task.show(data)],
+      ['Your code', miss.why ? '' : miss.got],
+      ['Should be', String(task.solve(data))],
+    ]
+      .map(([name, s]) => `<div><b>${name}</b><pre>${esc(s)}</pre></div>`)
+      .join('')}</div>`
+    $('log').hidden = false
+    return
+  }
   $('said').innerHTML = `<b>${miss.i ? 'Edge case: ' + note : 'Not yet'}.</b> ${miss.why}`
   $('data').textContent = task.show(data)
   const want = [data, task.solve(data), 'Should be']
@@ -1283,8 +1345,20 @@ function clear(at) {
   bag.half = null
   bag.bet = 0
   run.done[at.task] = time()
+  const own = get(at.task)
+  if (own.act) act(at, own.solve(own.cases()[0].data))
+  if (own.small) {
+    run.cut += (time() * 5) / 100
+    party(...middle(at))
+    gainAura(own, !run.miss[at.task])
+    hud()
+    save()
+    return shut()
+  }
   party(...middle(at))
   shake = 0.35
+  const short = shorter(own)
+  if (short) gains.push(short)
   gains.push(`<li><b>+${gainAura(get(at.task), !run.miss[at.task])}</b> aura${run.miss[at.task] ? '' : ', first try'}</li>`)
   hud()
   if (!rest().length) {
@@ -1297,6 +1371,45 @@ function clear(at) {
   const useful = cards.filter((c) => c.id !== 'hint' || rest().some((t) => get(t.task).p?.hint))
   prize = [at, size, gains, mix(useful).slice(0, 3)]
   offer(...prize)
+}
+function shorter(task) {
+  const model = task.p?.editorial?.match(/```(?:cpp|c\+\+)?\n([\s\S]*?)```/)?.[1]
+  const count = (s) => s.replace(/\/\/.*|#.*|using namespace std;|\s/g, '').length
+  if (!model || count(run.code[task.id]) >= count(model)) return
+  addAura(40)
+  return '<li><b>+40</b> aura, shorter than the model solution</li>'
+}
+function puzzle(at, task) {
+  $('panel').className = 'over puzzle'
+  $('panel').hidden = false
+  $('panel').innerHTML = `<h1>${task.name}</h1><p>${esc(task.goal)}</p>${task.format ? `<p class="hint">Input: ${esc(task.format)} This solution is wrong. Find an input that breaks it.</p>` : ''}
+    <pre class="snip">${esc(task.code)}</pre>
+    <form>${task.picks ? `<div class="picks">${task.picks.map((x) => `<button type="button" class="secondary" data-pick="${x}">${x}</button>`).join('')}</div>` : `<div class="row"><input id="guess" autocomplete="off" spellcheck="false" aria-label="Your answer" placeholder="${task.format ? 'Your input' : 'Your answer'}"><button class="primary">${task.format ? 'Hack' : 'Check'}</button></div>`}</form>
+    <p id="said" role="status"></p><div class="row"><button class="secondary" id="shut">Close (Esc)</button></div>`
+  $('shut').onclick = shut
+  const settle = (ok, why) => {
+    if (ok) return clear(at)
+    $('said').className = 'miss'
+    $('said').textContent = why
+    sound('miss')
+    if (!run.miss[at.task]) loseAura()
+    run.miss[at.task] = true
+    save()
+  }
+  for (const b of $('panel').querySelectorAll('[data-pick]'))
+    b.onclick = () => {
+      b.disabled = true
+      settle(b.dataset.pick === task.answer, 'Not that one.')
+    }
+  $('panel').querySelector('form').onsubmit = (e) => {
+    e.preventDefault()
+    const text = $('guess').value
+    if (!task.format) return settle(answers(task, text), 'Not quite. Trace it once more.')
+    const r = breaks(task, text)
+    if (r.bad) return ($('said').textContent = r.bad)
+    settle(r.done, `Both print ${r.right}. Try another input.`)
+  }
+  $('guess')?.focus()
 }
 function offer(at, size, gains, three) {
   open = 'cards'

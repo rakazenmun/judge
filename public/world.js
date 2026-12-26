@@ -1,6 +1,6 @@
-import { parts } from './sections.js'
+import { parts, special } from './sections.js'
 
-export { parts }
+export { parts, special }
 export const T = 48
 export const H = 12
 export const tallest = 52
@@ -13,6 +13,7 @@ const extra = {
   lock: () => ({ map: [...Array(7).fill('.##.'), '.DD.', '.DD.', '####'] }),
 }
 export const names = Object.keys(parts)
+export const needed = (jobs, done) => jobs.filter((j) => !j.extra && done[j.task] === undefined && !(j.pair && jobs.some((k) => k.pair === j.pair && done[k.task] !== undefined)))
 
 // Build
 const letters = { '1': 0, '2': 1, '3': 2, u: 0, v: 1, w: 2, U: 0, V: 1, W: 2, X: 0, Y: 1, Z: 2 }
@@ -31,6 +32,7 @@ export function build(room) {
     saws: [],
     portals: [],
     flips: [],
+    shows: [],
     lows: [],
     hooks: [],
     ropes: [],
@@ -57,12 +59,15 @@ export function build(room) {
   let locks = 0
   let left = 0
   room.parts.forEach((name, n) => {
-    const mine = room.jobs.filter((j) => name === 'hall' && j.hall === halls)
-    const part = parts[name] || extra[name](mine.length)
+    const mine = room.jobs.filter((j) => name === 'hall' && j.hall === halls && !j.part)
+    const part = parts[name] || special[name] || extra[name](mine.length)
+    const own = room.jobs.filter((j) => special[name] && j.part === n)
     const wide = part.map.at(-1).length
     const id = name === 'lock' ? locks++ : name === 'hall' ? halls++ : 0
     w.parts.push({ name, x: left, w: wide, id })
     mine.forEach((j, i) => Object.assign(j, { x: left + 3 + i * 4, y: 9 }))
+    own.forEach((j, i) => Object.assign(j, { x: left + part.desks[i], y: 9, sign: part.signs?.[i] }))
+    if (special[name] && !part.signs) w.shows.push({ job: own[0], left, name })
     for (let y = 0; y < H; y++)
       for (let x = 0; x < wide; x++) {
         let c = y === 0 ? '#' : part.map[y - 1]?.[x] || (y > 9 ? '#' : '.')
@@ -71,13 +76,14 @@ export function build(room) {
         if ('123'.includes(c)) w.pads.push({ ...at, wire, down: 0 })
         if ('uvw'.includes(c)) w.levers.push({ ...at, wire })
         if (c === 'C') w.crates.push({ x: (at.x + 0.5) * T, y: (y + 1) * T, vx: 0, vy: 0, half: 20, high: 42, home: [(at.x + 0.5) * T, (y + 1) * T], part: n })
-        if (c === 'o') w.gems.push(at)
+        if (c === 'o' || c === 'O') w.gems.push({ ...at, big: c === 'O' })
+        if (c === 'O') c = '.'
         if (c === 's') w.springs.push({ ...at, hit: -9 })
         if ('!^'.includes(c)) w.beams.push({ ...at, late: c === '^' ? 1.3 : 0 })
         if (c === 'f') w.fans.push(at)
         if ('123uvwCos.'.includes(c)) c = '.'
         if ('UVWXYZ'.includes(c)) w.gates.add(wire)
-        w.grid[y][left + x] = 'UVWXYZ'.includes(c) ? { c: c < 'X' ? 'U' : 'X', wire } : c === 'D' ? { c, wire: id } : c
+        w.grid[y][left + x] = 'UVWXYZ'.includes(c) ? { c: c < 'X' ? 'U' : 'X', wire } : c === 'D' ? { c, wire: id } : 'AB'.includes(c) ? { c: 'J', job: own['AB'.indexOf(c)] } : c === 'J' ? { c, job: own[0] } : 'PKQ'.includes(c) ? { c, x, y, show: w.shows.at(-1) } : c
       }
     for (const l of part.lifts || []) w.lifts.push({ ...l, x: l.x + left, wire: l.on && n * 3 + l.on - 1, at: 0, px: 0, py: 0 })
     for (const s of part.saws || []) w.saws.push({ ...s, x: s.x + left })
@@ -115,6 +121,7 @@ export function build(room) {
 // Tiles
 export const liquid = (w, x, y) => {
   const c = w.grid[y]?.[x]
+  if (c?.c === 'Q') return c.show.drained >= 1 ? '' : '%'
   return typeof c === 'string' && '~-%'.includes(c) ? c : ''
 }
 export function hard(w, x, y) {
@@ -124,6 +131,10 @@ export function hard(w, x, y) {
   if (c.c === 'U') return !w.on[c.wire]
   if (c.c === 'X') return !!w.on[c.wire]
   if (c.c === 'D') return !w.open[c.wire]
+  if (c.c === 'J') return w.done[c.job.task] === undefined
+  if (c.c === 'P') return y >= 10 - (c.show.tall?.[(c.x - 8) >> 1] || 0)
+  if (c.c === 'K') return c.x - 6 < (c.show.built || 0)
+  if (c.c === 'Q') return false
   return '#i<>!^f{}'.includes(c)
 }
 const cell = (v) => Math.floor(v / T)
@@ -267,7 +278,7 @@ export function step(w, dt, bodies) {
   for (const p of w.pads) w.on[p.wire] ||= p.down > 0
   for (const l of w.levers) w.on[l.wire] ||= !!w.pulled[l.x]
   if (w.lasers.length) shine(w)
-  w.open = w.locks.map((id) => w.jobs.every((j) => j.hall !== id || w.done[j.task] !== undefined))
+  w.open = w.locks.map((id) => w.jobs.every((j) => j.part || j.hall !== id || w.done[j.task] !== undefined))
 }
 export function reset(c) {
   Object.assign(c, { x: c.home[0], y: c.home[1], vx: 0, vy: 0, held: 0, on: null })

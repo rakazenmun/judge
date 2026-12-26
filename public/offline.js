@@ -28,6 +28,7 @@ const shell = [
   '/tasks.js',
   '/team.js',
   '/scene.js',
+  '/quick.js',
   '/sections.js',
   '/sound.js',
   '/world.js',

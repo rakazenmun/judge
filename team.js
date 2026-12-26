@@ -15,12 +15,14 @@ const title = (x) =>
     .trim()
     .slice(0, 16) || 'Player'
 const place = (r) => ({
-  parts: (Array.isArray(r.parts) ? r.parts : []).slice(0, 14).map((x) => word(x, 12)),
+  parts: (Array.isArray(r.parts) ? r.parts : []).slice(0, 15).map((x) => word(x, 12)),
   jobs: (Array.isArray(r.jobs) ? r.jobs : [])
-    .slice(0, 12)
-    .map((j) => ({ task: word(j.task, 60), tier: whole(j.tier, 2), hall: whole(j.hall, 3) })),
+    .slice(0, 16)
+    .map((j) => ({ task: word(j.task, 60), tier: whole(j.tier, 2), hall: whole(j.hall, 3), part: whole(j.part, 14), pair: whole(j.pair, 9), extra: !!j.extra })),
 })
 const speed = (x) => Math.max(-900, Math.min(900, Number(x) || 0))
+const missing = (room, done) =>
+  room.jobs.some((j) => !j.extra && !(j.task in done) && !(j.pair && room.jobs.some((k) => k.pair === j.pair && k.task in done)))
 const jobs = (team) => team.run.rooms[team.at].jobs.map((j) => j.task)
 const clean = (team) => Object.assign(team, { pulled: {}, got: {}, crates: {} })
 
@@ -200,7 +202,7 @@ const acts = {
   exit(team, p, m) {
     if (team.run && team.mode === 'race') {
       const { race } = p
-      if (race.over || m.at !== race.at || team.run.rooms[race.at].jobs.some((j) => !(j.task in race.done))) return
+      if (race.over || m.at !== race.at || missing(team.run.rooms[race.at], race.done)) return
       p.at = null
       if (race.at < 2) send(p, { t: 'room', at: ++race.at })
       else {
@@ -210,7 +212,7 @@ const acts = {
       }
       return standing(team)
     }
-    if (!team.run || team.over || m.at !== team.at || jobs(team).some((x) => !(x in team.done))) return
+    if (!team.run || team.over || m.at !== team.at || missing(team.run.rooms[team.at], team.done)) return
     if (team.at < 2) {
       clean(team)
       for (const x of team.players.values()) Object.assign(x, { at: null, by: 0 })

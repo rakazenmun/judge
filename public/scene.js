@@ -1,7 +1,7 @@
 import { aura, auraColor } from './aura.js'
 import { items, wear } from './loot.js'
 import { box, text } from './tasks.js'
-import { H, T, bubbleAt, facing, lit, sawAt, tallest } from './world.js'
+import { H, T, bubbleAt, facing, lit, needed, sawAt, tallest } from './world.js'
 
 export const wide = 24 * T
 export const tall = H * T
@@ -432,12 +432,57 @@ function gate(g, x, y, open, color, now) {
   g.restore()
   if (open < 0.5) lamp(g, color, x + T / 2, y + T / 2, 34, 0.35 + Math.sin(now / 300) * 0.08)
 }
-function solids(g, w, cam, now) {
+function solids(g, w, cam, now, t) {
   for (let y = 0; y < H; y++)
-    for (let x = Math.max(0, Math.floor(cam / T) - 1); x < Math.min(w.wide, cam / T + 25); x++) {
+    for (let x = Math.max(0, Math.floor(cam / T) - 15); x < Math.min(w.wide, cam / T + 25); x++) {
       const c = w.grid[y][x]
       const [a, b] = [x * T, y * T]
       if (c.c === 'U') gate(g, a, b, (w.slide[x * 99 + y] = Math.max(0, Math.min(1, (w.slide[x * 99 + y] || 0) + (w.on[c.wire] ? 0.09 : -0.09)))), wires[c.wire % 3], now)
+      if (c.c === 'J') gate(g, a, b, (w.slide[x * 99 + y] = Math.max(0, Math.min(1, (w.slide[x * 99 + y] || 0) + (w.done[c.job.task] !== undefined ? 0.06 : -0.06)))), w.done[c.job.task] !== undefined ? '#5dff8f' : c.job.extra ? '#c45cff' : '#ff4d5e', now)
+      if (c.c === 'P' && y === 9 && !(c.x % 2)) {
+        const i = (c.x - 8) >> 1
+        const s = c.show
+        s.now ||= [...(s.tall || [])]
+        s.now[i] += ((s.tall?.[i] || 0) - s.now[i]) * 0.09
+        const high = s.now[i] * T
+        const color = ['#37e0ff', '#5dff8f', '#ffd23f', '#ff5fc8'][i]
+        const body = g.createLinearGradient(a, 0, a + 96, 0)
+        body.addColorStop(0, '#46527a')
+        body.addColorStop(0.5, '#8b99bd')
+        body.addColorStop(1, '#2f395c')
+        box(g, a + 2, 10 * T - high, 92, high, 6, body)
+        box(g, a + 2, 10 * T - high, 92, 9, 4, color)
+        lamp(g, color, a + 48, 10 * T - high, 70, 0.35)
+        text(g, (s.tall?.[i] || 0) + '', a + 48, 10 * T - high + 32, 26, '#ffffff')
+      }
+      if (c.c === 'K') {
+        const on = c.x - 6 < (c.show.built || 0)
+        c.grow = (c.grow || 0) + ((on ? 1 : 0) - (c.grow || 0)) * (0.05 + 0.02 * (20 - c.x))
+        if (c.grow > 0.02) {
+          box(g, a + 1, b - (1 - c.grow) * 60, T - 2, 14, 3, '#d9a05b')
+          box(g, a + 1, b - (1 - c.grow) * 60, T - 2, 4, 2, '#ffe0a0')
+        }
+        if (!on) box(g, a + 8, b + 5, 32, 2, 1, 'rgba(255, 224, 160, 0.35)')
+      }
+      if (c.c === 'Q' && c.x === 6) {
+        const s = c.show
+        s.low = (s.low || 0) + ((s.drained || 0) - (s.low || 0)) * 0.03
+        const top = b + 10 + s.low * 38
+        box(g, a, b, 14 * T, T, 0, t.dark)
+        if (s.low < 0.98) {
+          const goo = g.createLinearGradient(0, top, 0, b + T)
+          goo.addColorStop(0, '#efffb8')
+          goo.addColorStop(0.2, '#a6ff3d')
+          goo.addColorStop(1, '#3f8a10')
+          g.fillStyle = goo
+          g.beginPath()
+          g.moveTo(a, b + T)
+          for (let i = 0; i <= 14 * T; i += 8) g.lineTo(a + i, top + Math.sin(i / 17 + now / 420) * 2.4)
+          g.lineTo(a + 14 * T, b + T)
+          g.fill()
+          lamp(g, '#a6ff3d', a + 7 * T, b, 300, 0.25 * (1 - s.low))
+        }
+      }
       if (c.c === 'D') gate(g, a, b, (w.slide[x * 99 + y] = Math.max(0, Math.min(1, (w.slide[x * 99 + y] || 0) + (w.open[c.wire] ? 0.06 : -0.06)))), w.open[c.wire] ? '#5dff8f' : '#ff4d5e', now)
       if (c.c === 'X') {
         const color = wires[c.wire % 3]
@@ -505,6 +550,21 @@ function gem(g, x, y, now, seed) {
   shape(g, '#ffffff', [x - r * 0.5, y - 11 + up], [x + r * 0.5, y - 11 + up], [x, y - 3 + up])
   shape(g, '#c42fd0', [x + r, y - 3 + up], [x, y - 3 + up], [x, y + 13 + up])
 }
+function prize(g, x, y, now) {
+  lamp(g, '#ffd23f', x, y, 110, 0.7)
+  g.save()
+  g.translate(x, y + Math.sin(now / 400) * 5)
+  for (let i = 0; i < 10; i++) {
+    g.rotate((Math.PI * 2) / 10)
+    shape(g, i % 2 ? '#ffe48a55' : '#ffffff44', [-5, 0], [0, -58 - Math.sin(now / 200 + i) * 8], [5, 0])
+  }
+  g.scale(1.9, 1.9)
+  shape(g, '#ffd23f', [-11, -3], [-5.5, -11], [5.5, -11], [11, -3], [0, 13])
+  shape(g, '#fff6c8', [-11, -3], [-5.5, -11], [0, -3])
+  shape(g, '#ffffff', [-5.5, -11], [5.5, -11], [0, -3])
+  shape(g, '#d99a00', [11, -3], [0, -3], [0, 13])
+  g.restore()
+}
 function crate(g, c, now) {
   const [x, y] = [c.x, c.y]
   const fade = g.createLinearGradient(0, y - 42, 0, y)
@@ -569,6 +629,7 @@ function terminal(g, j, done, near, name, now, t) {
     g.globalAlpha = 1
   }
   lamp(g, color, x, y - 110 + up, 110, near ? 0.4 : 0.22)
+  if (j.sign) text(g, j.sign, x, y - 206 + up, 13, j.extra ? '#e0b0ff' : '#ffd23f')
   const s = done ? name : near ? 'E   ' + name : name
   g.font = 'bold 15px Arial, sans-serif'
   const long = g.measureText(s).width + 22
@@ -1032,7 +1093,7 @@ export function paint(g, w, o) {
   const lamps = seen.flatMap(([p]) => p.lamps)
   for (const l of w.lifts) if (nearby(cam, l.px)) lift(g, l, t, now)
   const out = w.parts.at(-1)
-  portal(g, (out.x + 7) * T, 10 * T, now, w.jobs.every((j) => w.done[j.task] !== undefined), t)
+  portal(g, (out.x + 7) * T, 10 * T, now, !needed(w.jobs, w.done).length, t)
   for (const [p, img] of seen) g.drawImage(img, (p.x - 1) * T, 0, (p.w + 2) * T, tall)
   g.restore()
 
@@ -1077,7 +1138,7 @@ export function paint(g, w, o) {
   pools(g, w, cam, now)
   for (const f of w.flips) if (f[1] > cam && f[0] < cam + wide) field(g, f, now)
   for (const f of w.lows) if (f[1] > cam && f[0] < cam + wide) moon(g, f, now)
-  solids(g, w, cam, now)
+  solids(g, w, cam, now, t)
   toys(g, w, cam, now, o.me)
   light(g, w, now)
   for (const o of w.portals) if (nearby(cam, o.wall)) hole(g, o, now)
@@ -1119,7 +1180,7 @@ export function paint(g, w, o) {
       lamp(g, '#ff5fc8', x + 24, y - 14, 44, 0.35 + k * 0.6)
     }
   for (const j of w.jobs) if (nearby(cam, j.x * T)) terminal(g, j, w.done[j.task] !== undefined, j === o.near, o.title(j.task), now, t)
-  w.gems.forEach((m, i) => !w.got[i] && nearby(cam, m.x * T) && gem(g, (m.x + 0.5) * T, (m.y + 0.5) * T, now, i))
+  w.gems.forEach((m, i) => !w.got[i] && nearby(cam, m.x * T) && (m.big ? prize : gem)(g, (m.x + 0.5) * T, (m.y + 0.5) * T, now, i))
   for (const s of w.saws) {
     if (!nearby(cam, s.x * T, 600)) continue
     line(g, '#11162c', 5, [s.x * T, s.y * T], [(s.x + s.dx) * T, (s.y + s.dy) * T])
