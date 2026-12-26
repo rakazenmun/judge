@@ -29,6 +29,7 @@ const rack = (weights, names) => weights.map((weight, i) => ({ weight, name: nam
 const tubes = {
   id: 'tubes',
   name: 'Sort the tubes',
+  limits: ['1 to 7 tubes', 'Weights are from 1 to 10'],
   rating: 800,
   goal: 'Lightest tube goes first. If two weigh the same, the smaller name goes first. Return true if a goes before b.',
   start: 'bool before(Tube a, Tube b) {\n\t\n}',
@@ -121,6 +122,7 @@ function spill() {
 const goo = {
   id: 'goo',
   name: 'Wipe the goo',
+  limits: ['The floor has 1 to 6 rows and 1 to 9 columns', 'The mop can start on a clean tile. Then change nothing'],
   rating: 1200,
   goal: "Goo is '#'. The mop is at floor[r][c]. Turn its puddle into '.' and leave other puddles alone. Tiles touch up, down, left and right.",
   start: 'void wipe(vector<string>& floor, int r, int c) {\n\t\n}',

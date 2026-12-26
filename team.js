@@ -77,9 +77,9 @@ const standing = (team) =>
     list: [...team.players.values()].map(({ id, name, race }) => ({ id, name, at: race.at, n: Object.keys(race.done).length, over: race.over, place: race.place })),
   })
 
-function crate(team, i, c) {
+function crate(team, i, c, from) {
   team.crates[i] = c
-  tell(team, { t: 'crate', i: Number(i), ...c })
+  tell(team, { t: 'crate', i: Number(i), ...c, from })
 }
 
 function release(team, p) {
@@ -229,7 +229,7 @@ const acts = {
     if (!team.run || team.mode === 'race') return
     const x = whole(m.x, 2000)
     team.pulled[x] = !!m.on
-    tell(team, { t: 'pull', x, on: !!m.on })
+    tell(team, { t: 'pull', x, on: !!m.on, from: p.id })
   },
   gem(team, p, m) {
     if (!team.run || team.mode === 'race') return
@@ -241,12 +241,12 @@ const acts = {
     if (!team.run || team.mode === 'race') return
     const i = whole(m.i, 20)
     if (team.crates[i]?.by) return send(p, { t: 'crate', i, by: team.crates[i].by })
-    crate(team, i, { by: p.id })
+    crate(team, i, { by: p.id }, p.id)
   },
   crate(team, p, m) {
     const i = whole(m.i, 20)
     if (!team.run || team.mode === 'race' || (team.crates[i]?.by || p.id) !== p.id) return
-    crate(team, i, 'x' in m ? { x: whole(m.x, 20000), y: whole(m.y, 900), vx: speed(m.vx), vy: speed(m.vy) } : {})
+    crate(team, i, 'x' in m ? { x: whole(m.x, 20000), y: whole(m.y, 900), vx: speed(m.vx), vy: speed(m.vy) } : {}, p.id)
   },
   done(team, p, m) {
     if (team.run && team.mode === 'race') {

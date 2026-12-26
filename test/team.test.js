@@ -59,7 +59,7 @@ test('a team plays three rooms together', async () => {
   assert.deepEqual(Object.values((await b.get('pos')).p), [[100, 200, 1, 1, 2, 0]])
 
   a.send({ t: 'hold', i: 0 })
-  assert.deepEqual(await b.get('crate'), { t: 'crate', i: 0, by: 1 })
+  assert.deepEqual(await b.get('crate'), { t: 'crate', i: 0, by: 1, from: 1 })
   b.send({ t: 'crate', i: 0, x: 5, y: 5 })
   a.send({ t: 'crate', i: 0, x: 50, y: 60, vx: 5, vy: 0 })
   assert.equal((await b.get('crate')).x, 50)

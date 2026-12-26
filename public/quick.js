@@ -110,18 +110,22 @@ const hacks = [
 const array = (body) => `int main() {\n\tint n;\n\tcin >> n;\n\tvector<int> a(n);\n\tfor (auto& x : a) cin >> x;\n\tcout << "\\n@@\\n" << ${body};\n}`
 const arrays = (...rows) => rows.map(([note, data]) => ({ note, data }))
 const usual = arrays(['a normal list', [3, 1, 4, 1, 5]], ['only negative numbers', [-3, -7, -2]], ['one number', [7]], ['all the same', [4, 4, 4, 4]], ['going down', [9, 7, 5, 2]], ['very big numbers', [2000000000, 2000000000, 1999999999]])
+const wide = ['a has 1 to 100000 numbers', 'Every number is from -2000000000 to 2000000000']
+const plus = ['a has 1 to 100000 numbers', 'Every number is from 0 to 2000000000']
+const two = ['a has 2 to 100000 numbers', 'Every number is from -2000000000 to 2000000000']
 const fixes = [
-  ['Find the largest number.', 'int best(vector<int> a) {\n\tint m = 0;\n\tfor (int x : a) m = max(m, x);\n\treturn m;\n}', 'int best(vector<int> a) {\n\tint m = a[0];\n\t// your line\n\treturn m;\n}', array('best(a)'), usual, (a) => Math.max(...a)],
-  ['Add all the numbers.', 'long long total(vector<int> a) {\n\tint s = 0;\n\tfor (int x : a) s += x;\n\treturn s;\n}', 'long long total(vector<int> a) {\n\tlong long s = 0;\n\t// your line\n\treturn s;\n}', array('total(a)'), usual, (a) => a.reduce((x, y) => x + y, 0)],
-  ['Count the pairs of neighbors where the right one is bigger.', 'int ups(vector<int> a) {\n\tint c = 0;\n\tfor (int i = 0; i < (int)a.size(); i++)\n\t\tif (a[i + 1] > a[i]) c++;\n\treturn c;\n}', 'int ups(vector<int> a) {\n\tint c = 0;\n\tfor (int i = 1; i < (int)a.size(); i++)\n\t\t// your line\n\treturn c;\n}', array('ups(a)'), usual, (a) => a.filter((x, i) => i && x > a[i - 1]).length],
-  ['Return the average, rounded down. Nothing is negative.', 'int mean(vector<int> a) {\n\tint s = 0;\n\tfor (int x : a) s += x;\n\treturn s / a.size();\n}', 'int mean(vector<int> a) {\n\tlong long s = accumulate(a.begin(), a.end(), 0LL);\n\t// your line\n}', array('mean(a)'), arrays(['a normal list', [3, 1, 4, 1, 5]], ['one number', [7]], ['very big numbers', [2000000000, 2000000000, 1999999999]]), (a) => Math.floor(a.reduce((x, y) => x + y, 0) / a.length)],
-  ['Return how many different numbers there are.', 'int kinds(vector<int> a) {\n\tint c = 1;\n\tfor (int i = 1; i < (int)a.size(); i++)\n\t\tif (a[i] != a[i - 1]) c++;\n\treturn c;\n}', 'int kinds(vector<int> a) {\n\tset<int> s;\n\t// your line\n\treturn s.size();\n}', array('kinds(a)'), arrays(['a normal list', [3, 3, 5]], ['equal numbers far apart', [3, 1, 4, 1, 5]], ['all the same', [4, 4, 4, 4]]), (a) => new Set(a).size],
-  ['Return the index of the first negative number, or -1.', 'int first(vector<int> a) {\n\tint at = -1;\n\tfor (int i = 0; i < (int)a.size(); i++)\n\t\tif (a[i] < 0) at = i;\n\treturn at;\n}', 'int first(vector<int> a) {\n\tfor (int i = 0; i < (int)a.size(); i++)\n\t\t// your line\n\treturn -1;\n}', array('first(a)'), arrays(['one negative', [3, -1, 4]], ['two negatives', [5, -2, 3, -8]], ['no negatives', [1, 2]], ['zero is not negative', [0, 0, -1]]), (a) => a.findIndex((x) => x < 0)],
-  ['Return the smallest gap between any two numbers.', 'long long gap(vector<int> a) {\n\tlong long g = 1e18;\n\tfor (int i = 1; i < (int)a.size(); i++)\n\t\tg = min(g, abs(1LL * a[i] - a[i - 1]));\n\treturn g;\n}', 'long long gap(vector<int> a) {\n\t// your line\n\tlong long g = 1e18;\n\tfor (int i = 1; i < (int)a.size(); i++)\n\t\tg = min(g, 1LL * a[i] - a[i - 1]);\n\treturn g;\n}', array('gap(a)'), arrays(['a sorted list', [1, 4, 9]], ['closest two are far apart', [1, 9, 2]], ['equal numbers', [5, 1, 5]]), (a) => { const s = [...a].sort((x, y) => x - y); return Math.min(...s.slice(1).map((x, i) => x - s[i])) }],
-  ['Return how many numbers are even.', 'int evens(vector<int> a) {\n\tint c = 0;\n\tfor (int x : a)\n\t\tif (x % 2 != 1) c++;\n\treturn c;\n}', 'int evens(vector<int> a) {\n\tint c = 0;\n\tfor (int x : a)\n\t\t// your line\n\treturn c;\n}', array('evens(a)'), usual, (a) => a.filter((x) => x % 2 === 0).length],
+  ['Find the largest number.', 'int best(vector<int> a) {\n\tint m = 0;\n\tfor (int x : a) m = max(m, x);\n\treturn m;\n}', 'int best(vector<int> a) {\n\tint m = a[0];\n\t// your line\n\treturn m;\n}', array('best(a)'), usual, (a) => Math.max(...a), wide],
+  ['Add all the numbers.', 'long long total(vector<int> a) {\n\tint s = 0;\n\tfor (int x : a) s += x;\n\treturn s;\n}', 'long long total(vector<int> a) {\n\tlong long s = 0;\n\t// your line\n\treturn s;\n}', array('total(a)'), usual, (a) => a.reduce((x, y) => x + y, 0), wide],
+  ['Count the pairs of neighbors where the right one is bigger.', 'int ups(vector<int> a) {\n\tint c = 0;\n\tfor (int i = 0; i < (int)a.size(); i++)\n\t\tif (a[i + 1] > a[i]) c++;\n\treturn c;\n}', 'int ups(vector<int> a) {\n\tint c = 0;\n\tfor (int i = 1; i < (int)a.size(); i++)\n\t\t// your line\n\treturn c;\n}', array('ups(a)'), usual, (a) => a.filter((x, i) => i && x > a[i - 1]).length, wide],
+  ['Return the average, rounded down. Nothing is negative.', 'int mean(vector<int> a) {\n\tint s = 0;\n\tfor (int x : a) s += x;\n\treturn s / a.size();\n}', 'int mean(vector<int> a) {\n\tlong long s = accumulate(a.begin(), a.end(), 0LL);\n\t// your line\n}', array('mean(a)'), arrays(['a normal list', [3, 1, 4, 1, 5]], ['one number', [7]], ['very big numbers', [2000000000, 2000000000, 1999999999]]), (a) => Math.floor(a.reduce((x, y) => x + y, 0) / a.length), plus],
+  ['Return how many different numbers there are.', 'int kinds(vector<int> a) {\n\tint c = 1;\n\tfor (int i = 1; i < (int)a.size(); i++)\n\t\tif (a[i] != a[i - 1]) c++;\n\treturn c;\n}', 'int kinds(vector<int> a) {\n\tset<int> s;\n\t// your line\n\treturn s.size();\n}', array('kinds(a)'), arrays(['a normal list', [3, 3, 5]], ['equal numbers far apart', [3, 1, 4, 1, 5]], ['all the same', [4, 4, 4, 4]]), (a) => new Set(a).size, wide],
+  ['Return the index of the first negative number, or -1.', 'int first(vector<int> a) {\n\tint at = -1;\n\tfor (int i = 0; i < (int)a.size(); i++)\n\t\tif (a[i] < 0) at = i;\n\treturn at;\n}', 'int first(vector<int> a) {\n\tfor (int i = 0; i < (int)a.size(); i++)\n\t\t// your line\n\treturn -1;\n}', array('first(a)'), arrays(['one negative', [3, -1, 4]], ['two negatives', [5, -2, 3, -8]], ['no negatives', [1, 2]], ['zero is not negative', [0, 0, -1]]), (a) => a.findIndex((x) => x < 0), wide],
+  ['Return the smallest gap between any two numbers.', 'long long gap(vector<int> a) {\n\tlong long g = 1e18;\n\tfor (int i = 1; i < (int)a.size(); i++)\n\t\tg = min(g, abs(1LL * a[i] - a[i - 1]));\n\treturn g;\n}', 'long long gap(vector<int> a) {\n\t// your line\n\tlong long g = 1e18;\n\tfor (int i = 1; i < (int)a.size(); i++)\n\t\tg = min(g, 1LL * a[i] - a[i - 1]);\n\treturn g;\n}', array('gap(a)'), arrays(['a sorted list', [1, 4, 9]], ['closest two are far apart', [1, 9, 2]], ['equal numbers', [5, 1, 5]]), (a) => { const s = [...a].sort((x, y) => x - y); return Math.min(...s.slice(1).map((x, i) => x - s[i])) }, two],
+  ['Return how many numbers are even.', 'int evens(vector<int> a) {\n\tint c = 0;\n\tfor (int x : a)\n\t\tif (x % 2 != 1) c++;\n\treturn c;\n}', 'int evens(vector<int> a) {\n\tint c = 0;\n\tfor (int x : a)\n\t\t// your line\n\treturn c;\n}', array('evens(a)'), usual, (a) => a.filter((x) => x % 2 === 0).length, wide],
 ]
-const program = (goal, start, main, cases, solve) => ({
+const program = (goal, start, main, cases, solve, limits) => ({
   goal,
+  limits,
   start,
   main,
   given: '',
@@ -141,7 +145,7 @@ const movers = {
     const tall = [1, 3, 5, 6]
     do tall.sort(() => r(0, 1) - 0.5)
     while (tall[0] < 3)
-    const task = program('The pillars must go up like stairs, shortest first. `a` and `b` are the heights of two pillars. Return true if pillar `a` goes before pillar `b`.', 'bool before(int a, int b) {\n\t\n}', array('""').replace('<< "";', ';\n\tstable_sort(a.begin(), a.end(), before);\n\tfor (int x : a) cout << x << " ";'), arrays(['these pillars', tall], ['equal heights', [2, 2, 1, 1]], ['already sorted', [1, 2, 3]]), (a) => [...a].sort((x, y) => x - y).join(' '))
+    const task = program('The pillars must go up like stairs, shortest first. `a` and `b` are the heights of two pillars. Return true if pillar `a` goes before pillar `b`.', 'bool before(int a, int b) {\n\t\n}', array('""').replace('<< "";', ';\n\tstable_sort(a.begin(), a.end(), before);\n\tfor (int x : a) cout << x << " ";'), arrays(['these pillars', tall], ['equal heights', [2, 2, 1, 1]], ['already sorted', [1, 2, 3]]), (a) => [...a].sort((x, y) => x - y).join(' '), ['Two pillars can have the same height. Then return false', 'Every height is from 1 to 6'])
     return { ...task, name: 'Raise the pillars', why: 'The pillars in the room end up in this order.', tall, act: (got) => ({ tall: nums(got) }) }
   },
   planks(r) {
@@ -151,13 +155,13 @@ const movers = {
       a.push(Math.min(left, r(1, 5)))
       left -= a.at(-1)
     }
-    const task = program('`planks` has the length of every plank. Return the total length. The bridge gets exactly as long as the number you return.', 'long long total(vector<int> planks) {\n\t\n}', array('total(a)'), arrays(['these planks', a], ['no planks', []], ['very long planks', [2000000000, 2000000000]]), (a) => a.reduce((x, y) => x + y, 0))
+    const task = program('`planks` has the length of every plank. Return the total length. The bridge gets exactly as long as the number you return.', 'long long total(vector<int> planks) {\n\t\n}', array('total(a)'), arrays(['these planks', a], ['no planks', []], ['very long planks', [2000000000, 2000000000]]), (a) => a.reduce((x, y) => x + y, 0), ['There are 0 to 100000 planks', 'Every plank is from 1 to 2000000000 long'])
     return { ...task, name: 'Build the bridge', why: 'The gap is 14 blocks wide, so the bridge just fits.', act: (got) => ({ built: Math.max(0, Math.min(14, Number(got) || 0)) }) }
   },
   pumps(r) {
     const [liters, each] = [r(20, 60), r(3, 9)]
     const solve = ([a, b]) => Math.ceil(a / b)
-    const task = program('The pool holds `liters` liters of goo. One pump removes `each` liters. Return how many pumps you need to empty it.', 'long long pumps(long long liters, long long each) {\n\t\n}', only('', 'pumps(a, b)'), arrays(['this pool', [liters, each]], ['it divides exactly', [12, 4]], ['an empty pool', [0, 5]], ['a huge pool', [999999999999, 2]]), solve)
+    const task = program('The pool holds `liters` liters of goo. One pump removes `each` liters. Return how many pumps you need to empty it.', 'long long pumps(long long liters, long long each) {\n\t\n}', only('', 'pumps(a, b)'), arrays(['this pool', [liters, each]], ['it divides exactly', [12, 4]], ['an empty pool', [0, 5]], ['a huge pool', [999999999999, 2]]), solve, ['liters is from 0 to 1000000000000', 'each is from 1 to 1000000000'])
     return { ...task, name: 'Drain the goo', why: liters % each ? `${Math.floor(liters / each)} pumps remove only ${Math.floor(liters / each) * each} liters, so you need one more.` : `${liters / each} pumps remove exactly ${liters} liters.`, input: (d) => d.join(' '), show: ([a, b]) => `liters = ${a}, each = ${b}`, act: (got) => ({ drained: Math.min(1, (Number(got) || 0) / solve([liters, each])) }) }
   },
 }
@@ -176,8 +180,8 @@ export function quick(id) {
     return { id, kind, name: 'Hack it', rating: 900, goal, format, code, low, high, right, wrong, least }
   }
   if ((kind === 'bug' || kind === 'line') && fixes[a]) {
-    const [goal, bug, line, main, cases, solve] = fixes[a]
-    const task = program(goal + (kind === 'bug' ? ' One thing in this code is wrong. Fix it.' : ' One line is missing. Write it.'), kind === 'bug' ? bug : line, main, cases, solve)
+    const [goal, bug, line, main, cases, solve, limits] = fixes[a]
+    const task = program(goal + (kind === 'bug' ? ' One thing in this code is wrong. Fix it.' : ' One line is missing. Write it.'), kind === 'bug' ? bug : line, main, cases, solve, limits)
     return { ...task, id, name: kind === 'bug' ? 'Bug hunt' : 'Missing line', rating: 700 }
   }
 }

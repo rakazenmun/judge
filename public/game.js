@@ -26,11 +26,11 @@ let hunt, clip, opened
 let toasts = []
 let typed = []
 let eye = 0
-let seen
+let seen, typedCode, spinning
 let buddy, ranks, spans, wasOpen, wasDown, target
 let pushed, told, looks, drawn, shown
 let slow = 0
-let grade = recall('grade', 0)
+let grade = 0
 const widths = [1536, 1152, 864]
 const still = matchMedia('(prefers-reduced-motion: reduce)')
 let size = 1
@@ -287,14 +287,16 @@ export function game() {
       journal()
       hud()
       const code = query('room')
-      if (!team && code && recall('team', '') === code) join(code)
+      if (!team && code && recall('team', '') === code) link({ t: 'join', watch: recall('watch', false), code })
       if (open === 'menu') menu()
       else if (open === 'cards') offer(...prize)
+      else if (open === 'settings') setup()
       else if (open) {
         jobs++
         free()
         panel(open)
       }
+      if (atHome() && !open) shelf()
       requestAnimationFrame(() => frame(view))
     },
   }
@@ -368,6 +370,7 @@ function menu() {
   }
   $('shelf').hidden = true
   locker()
+  journal()
   $('stop').blur()
   $('panel').className = 'over menu'
   $('panel').hidden = false
@@ -385,7 +388,7 @@ function menu() {
     <form id="group"><b>Play with friends</b>
       <input id="name" placeholder="Your name" aria-label="Your name" maxlength="16" value="${esc(title())}">
       <button type="button" class="secondary" id="make">Create a team</button>
-      <input id="code" placeholder="Room code" aria-label="Room code" maxlength="4" value="${esc(query('room') || recall('team', ''))}">
+      <input id="code" placeholder="Room code" aria-label="Room code" maxlength="4" value="${esc(typedCode ?? (query('room') || recall('team', '')))}">
       <button class="secondary">Join</button><button type="button" class="secondary" id="watcher">Watch</button></form>
     <p id="sorry" class="bad" role="status">${lost || ''}</p>`
   lost = ''
@@ -401,6 +404,8 @@ function menu() {
     start(new FormData(form).get('level'))
   }
   ;(query('room') ? $('name') : form.querySelector('.primary')).focus()
+  $('name').oninput = (e) => store('name', e.target.value.trim())
+  $('code').oninput = (e) => (typedCode = e.target.value)
   $('mine').onclick = visit
   $('watcher').onclick = () => $('code').value.trim() && link({ t: 'join', watch: true, code: $('code').value.trim().toUpperCase() })
   $('make').onclick = () => {
@@ -426,6 +431,7 @@ function jump(part) {
 }
 function put(i, m) {
   const c = w.crates[i]
+  if (m.from === team.id) return
   if (m.by) {
     if (held === c && m.by !== team.id) hands()
     return (c.held = m.by)
@@ -489,6 +495,7 @@ const talk = {
   in(m) {
     team = { code: m.code, id: m.id, tries: 0 }
     store('team', m.code)
+    store('watch', m.id === 0)
     history.replaceState(null, '', '/game?room=' + m.code)
   },
   team(m) {
@@ -529,6 +536,7 @@ const talk = {
     }
   },
   pull(m) {
+    if (m.from === team.id) return
     w.pulled[m.x] = m.on
   },
   gem(m) {
@@ -617,7 +625,7 @@ const talk = {
     if (!team || team.tries >= 6) return quit(team ? 'The connection was lost.' : 'Could not connect. Try again.')
     const { code } = team
     team.tries++
-    setTimeout(() => team?.code === code && $('lab') && connect({ t: 'join', code, name: title(), look: dress(), hot: recall('hot', true) }, heard), 1500)
+    setTimeout(() => team?.code === code && $('lab') && connect({ t: 'join', watch: recall('watch', false), code, name: title(), look: dress(), hot: recall('hot', true) }, heard), 1500)
   },
 }
 function heard(m) {
@@ -700,20 +708,22 @@ const boxCost = 15
 function unbox() {
   const mine = { have: [], ...recall('locker', {}) }
   const won = mix(items.filter((x) => !mine.have.includes(x.id)))[0]
-  if (!pay(boxCost)) return
+  if (spinning || !pay(boxCost)) return
+  spinning = true
+  if (won) store('locker', { ...mine, have: [...mine.have, won.id], [won.kind]: won.id })
+  else addAura(100)
   const names = items.map((x) => x.name)
   let i = 0
   $('box').disabled = true
   const spin = setInterval(() => {
-    if (!$('got')) return clearInterval(spin)
-    $('got').textContent = mix(names)[0]
+    if ($('got')) $('got').textContent = mix(names)[0]
     sound('button')
     if (++i < 14) return
     clearInterval(spin)
-    if (won) store('locker', { ...mine, have: [...mine.have, won.id], [won.kind]: won.id })
-    else addAura(100)
-    sound('unlock')
+    spinning = false
     send({ t: 'look', look: dress() })
+    if (!$('got')) return
+    sound('unlock')
     locker()
     $('got').textContent = won ? `You got ${won.name} (${won.kind === 'door' ? 'door effect' : won.kind})!` : 'You own everything. +100 aura!'
   }, 80)
@@ -887,12 +897,13 @@ addEventListener('keydown', (e) => {
   if (!$('lab') || e.defaultPrevented) return
   if (open === 'cards') return $('panel').querySelectorAll('.card')[e.key - 1]?.click()
   if (open === 'menu') return e.code === 'KeyF' && !e.target.closest('input') && full()
-  if (e.code === 'KeyM' && !open) return sayMute()
+  const busy = e.target.closest('input, textarea, select') || e.ctrlKey || e.metaKey || e.altKey
+  if (e.code === 'KeyM' && !open && !busy) return sayMute()
   if (e.key === 'Escape' && pad?.hasTextFocus()) return document.activeElement.blur()
-  if (e.code === 'KeyC' && !open && !e.ctrlKey && !e.metaKey) return film()
+  if (e.code === 'KeyC' && !open && !busy && !e.repeat) return film()
   if (e.key === 'Escape' && open === 'settings') return menu()
   if (e.key === 'Escape' && open) return shut()
-  if (open || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input, textarea, select')) return
+  if (open || busy) return
   if (e.code === 'KeyF') return full()
   if (run.end) return e.code === 'KeyR' && !team && start(run.level)
   if (!e.repeat) secret(e.code)
@@ -903,6 +914,7 @@ addEventListener('keydown', (e) => {
   }
   if (/^(Key[WASD]|Space|KeyQ|Shift(Left|Right)|Arrow(Up|Down|Left|Right))$/.test(e.code)) {
     e.preventDefault()
+    document.activeElement.blur()
     keys.add(e.code)
     free()
   }
@@ -947,7 +959,7 @@ function hunting() {
   const wait = waiting()
   const mine = seeker(team.id)
   const left = Math.max(0, hunt.end - (performance.now() - hunt.at))
-  const s = wait > 0 ? `${mine ? 'They are hiding' : 'Hide! E turns you into a crate'}: ${Math.ceil(wait / 1000)}` : `${mine ? 'Find them' : 'Stay hidden'}: ${clock(left).slice(0, -2)}`
+  const s = watching() ? `Watching: ${clock(left).slice(0, -2)}` : wait > 0 ? `${mine ? 'They are hiding' : 'Hide! E turns you into a crate'}: ${Math.ceil(wait / 1000)}` : `${mine ? 'Find them' : 'Stay hidden'}: ${clock(left).slice(0, -2)}`
   g.font = 'bold 20px Arial, sans-serif'
   const long = g.measureText(s).width + 36
   g.fillStyle = 'rgba(6, 10, 24, 0.85)'
@@ -992,6 +1004,7 @@ const thrown = () => !me.ground || down('KeyA', 'KeyD', 'ArrowLeft', 'ArrowRight
 const racing = () => team?.mode === 'race'
 function use() {
   if (me.by) return
+  if (me.mask) return mask()
   if (me.tie) return (release = true)
   if (buddy) {
     const { path } = aim(w, me, { half: 13, high: tallest }, thrown()) || {}
@@ -1131,6 +1144,11 @@ function tick(dt) {
   const near = racing() ? [] : [...peers.values()].filter((p) => p.x !== undefined && !p.gone)
   step(w, dt, me.dead || watching() ? near : [me, ...near])
   const holder = me.by && peers.get(me.by)
+  if (me.by && !holder) me.by = null
+  if (buddy && !peers.has(buddy.id)) {
+    buddy = null
+    hands()
+  }
   if (holder) {
     Object.assign(me, { x: holder.x, y: holder.y - tallest, vx: 0, vy: 0, ground: false, up: holder.up })
     const hop = down('KeyW', 'ArrowUp', 'Space')
@@ -1184,10 +1202,10 @@ function tellPush(now) {
   if (now - pushed.at > 150) pushed = null
 }
 function pace(dt) {
-  slow = open || run.idle ? 0 : dt > 0.023 ? slow + 1 : Math.max(0, slow - 2)
-  if (slow < 80 || grade === 2) return
+  slow = open || run.idle || !loaded || performance.now() - veiled < 3000 ? 0 : dt > 0.023 ? slow + 1 : Math.max(0, slow - 2)
+  if (slow < 150 || grade === 2) return
   slow = 0
-  store('grade', ++grade)
+  grade++
   fit()
 }
 function collect() {
@@ -1198,8 +1216,8 @@ function collect() {
     run.gems++
     sound('gem')
     burst((m.x + 0.5) * T, (m.y + 0.5) * T, ['#ff66f0', '#ffd0fb', '#ffffff'], 18)
-    pop('+5 aura', me.x, me.y - 84, '#ff8df4', 18)
-    if (m.big) {
+    if (!m.big) pop('+5 aura', me.x, me.y - 84, '#ff8df4', 18)
+    else {
       pop('Secret! +100 aura', me.x, me.y - 120, '#ffd23f', 28)
       sound('unlock')
     }
@@ -1214,6 +1232,7 @@ function frame(view) {
     hold()
     save()
     song(-1)
+    clip?.rec.stop()
     if (!team) return
     drop()
     team = null
@@ -1252,7 +1271,7 @@ function frame(view) {
     sent = now
     send({ t: 'move', x: me.x, y: me.y, f: me.face, s: (me.moving && !open) + (open?.task ? 2 : 0) + (me.ground ? 0 : 4) + (me.dead ? 8 : 0) + (me.dash > 0 ? 16 : 0) + (me.up ? 32 : 0) + (me.small ? 64 : 0) + (me.low || me.brake ? 128 : 0) + (me.tie || me.zip ? 256 : 0), n: me.part })
   }
-  const face = clock(time())
+  const face = atHome() ? '' : clock(time())
   if (shown !== face) $('watch').textContent = shown = face
   pace(dt)
   requestAnimationFrame(() => frame(view))
@@ -1333,10 +1352,8 @@ function out() {
   hud()
 }
 function finish(over, late, place) {
-  if (over) {
-    run.over = over
-    leave()
-  }
+  if (over) run.over = over
+  leave()
   hold()
   run.end = true
   run.place = place
@@ -1360,6 +1377,7 @@ function finish(over, late, place) {
   save()
   hud()
   locker()
+  journal()
   party(me.x, me.y - 40)
   results()
 }
@@ -1414,7 +1432,12 @@ async function setup() {
   $('tune').oninput = (e) => setVolume('music', e.target.value / 100)
   $('cancel').onclick = menu
   const box = $('hand')
-  await load()
+  try {
+    await load()
+  } catch (e) {
+    box.textContent = 'The editor did not load. Reload the page. ' + e.message
+    return
+  }
   if (!box.isConnected) return
   box.textContent = ''
   pad = edit(box, recall('template', '') || blankCode, { run() {}, change() {} })
@@ -1465,11 +1488,11 @@ function panel(at) {
   $('panel').innerHTML = `<div class="cap"><h2>${esc(task.name)}</h2>${task.rating ? `<span class="hint">${task.rating}</span>` : ''}<span class="tools">
       ${bag.hint && hint ? `<button class="secondary" id="hint">Use hint (${bag.hint})</button>` : ''}
       ${looks.pet === 'duck' && hint && run.duck !== run.at ? '<button class="secondary" id="duck">Ask the duck</button>' : ''}
-      ${bag.swap ? `<button class="secondary" id="swap">Swap task (${bag.swap})</button>` : ''}
+      ${bag.swap && task.p ? `<button class="secondary" id="swap">Swap task (${bag.swap})</button>` : ''}
       <button class="secondary" id="shut">Close (Esc)</button></span></div>
     <div class="desk${task.p ? ' real' : ''}">
       <div>${task.p ? statement(task.p) : `${task.plain ? `<p class="goal">${esc(task.goal).replace(/`(.+?)`/g, '<code>$1</code>')}</p>` : ''}${task.plain ? '' : '<canvas id="view"></canvas>'}<div id="data" ${task.plain ? '' : 'class="hint"'}></div>`}</div>
-      <div><div id="tip" class="warn" hidden></div>${task.p || task.plain ? '' : `<p>${esc(task.goal)}</p>${task.given ? `<code>${esc(task.given)}</code>` : ''}`}
+      <div><div id="tip" class="warn" hidden></div>${task.p || task.plain ? '' : `<p>${esc(task.goal)}</p>${task.limits ? `<p class="hint">Limits: ${esc(task.limits.join('. '))}.</p>` : ''}${task.given ? `<code>${esc(task.given)}</code>` : ''}`}
         <div id="hand">Loading the editor…</div>
         <div class="row"><button class="primary" id="go">Run (Ctrl+Enter)</button><p id="said" role="status"></p></div>
         <div id="log" hidden></div></div>
@@ -1478,6 +1501,7 @@ function panel(at) {
     const first = run.cases[task.id][0]
     if (task.plain)
       $('data').innerHTML = `<div class="pair"><div><b>Your function gets</b><pre>${esc(task.show(first.data))}</pre></div><div><b>It should ${task.id.startsWith('pillars') ? 'sort them to' : 'return'}</b><pre>${esc(String(task.solve(first.data)))}</pre></div></div>${task.why ? `<p>${esc(task.why)}</p>` : ''}
+        ${task.limits ? `<b>Limits</b><ul class="limits">${task.limits.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
         <p class="hint">Write only this function. The game reads the input, calls it and checks the answer.</p>`
     else {
       scene(task, [[first.data]], 0)
@@ -1729,6 +1753,7 @@ function clear(at) {
   const { bag } = run
   const size = [10, 20, 30][at.tier]
   const gains = []
+  const before = run.cut
   const gain = (ms, why) => {
     run.cut += ms
     gains.push(`<li><b>-${clock(ms)}</b> ${why}</li>`)
@@ -1742,6 +1767,7 @@ function clear(at) {
   if (own.act) act(at, own.solve(own.cases()[0].data))
   if (own.small) {
     run.cut += (time() * 5) / 100
+    pop('-' + clock(run.cut - before), me.x, me.y - 60, '#37e0ff', 20)
     party(...middle(at))
     gainAura(own, !run.miss[at.task])
     hud()
@@ -1787,6 +1813,8 @@ function puzzle(at, task) {
     $('said').textContent = why
     sound('miss')
     if (!run.miss[at.task]) loseAura()
+    if (run.bag.bet) $('said').append(' You lost the bet.')
+    run.bag.bet = 0
     run.miss[at.task] = true
     save()
   }
@@ -1857,7 +1885,7 @@ function float(dt) {
   pops = open?.task || open === 'cards' ? pops : pops.filter((p) => (p.life -= dt) > 0)
   g.lineJoin = 'round'
   for (const p of pops) {
-    const y = p.y - (2.2 - p.life) * 26
+    const y = (w.rule === 'flip' ? tall - p.y : p.y) - (2.2 - p.life) * 26
     g.globalAlpha = Math.min(1, p.life * 2)
     g.font = `bold ${p.size}px Arial, sans-serif`
     g.textAlign = 'center'
@@ -1918,7 +1946,7 @@ function veil(now) {
   g.fillRect(wide - cover + 9, -10, 5, tall + 20)
   g.globalAlpha = Math.max(0, 1 - k * 2.2)
   text(g, theme().name, wide / 2, tall / 2 - 14, 62, theme().neon)
-  text(g, team?.mode === 'hide' ? 'Hide and seek' : `Room ${run.at + 1}${run.mode === 'endless' ? '' : ' of ' + rooms}`, wide / 2, tall / 2 + 38, 22, '#ffffff')
+  text(g, atHome() ? 'My room' : team?.mode === 'hide' ? 'Hide and seek' : `Room ${run.at + 1}${run.mode === 'endless' ? '' : ' of ' + rooms}`, wide / 2, tall / 2 + 38, 22, '#ffffff')
   if (w.rule) text(g, rules[w.rule], wide / 2, tall / 2 + 80, 28, '#ffd23f')
   g.globalAlpha = 1
 }
