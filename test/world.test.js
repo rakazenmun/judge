@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { T, aim, body, build, carry, check, grab, hard, hook, liquid, move, names, parts, step, toss, touch } from '../public/world.js'
+import { explode, T, aim, body, build, carry, check, grab, hard, hook, liquid, move, names, parts, step, toss, touch } from '../public/world.js'
 
 const make = (name) => Object.assign(build({ parts: ['start', name, 'exit'], jobs: [] }), { done: {} })
 const floor = (w, x, y) => (hard(w, x, y) && !'~-%'.includes(w.grid[y][x])) || w.grid[y][x] === '='
@@ -159,4 +159,48 @@ test('the tram waits, moves with you and brakes', () => {
   const at = l.px
   go({ down: true }, 120)
   assert.ok(Math.abs(l.px - at) < 1 && p.on === l)
+})
+
+test('powers change how the player moves', () => {
+  const play = (kit, press, start = [200, 480], tune = () => {}) => {
+    const w = build({ parts: ['home'], jobs: [] })
+    tune(w)
+    const p = body(w, ...start, true)
+    p.kit = kit
+    p.shields = kit.shield || 0
+    const seen = []
+    let top = p.y
+    for (let i = 0; i < 240; i++) {
+      step(w, 1 / 120, [p])
+      move(w, p, press(i, p), 1 / 120, (x) => seen.push(x))
+      top = Math.min(top, p.y)
+    }
+    return { p, w, top, seen }
+  }
+  const hops = (i) => ({ jump: i % 60 < 30 })
+  assert.equal(play({}, hops).seen.filter((x) => x === 'hop').length, 0)
+  assert.ok(play({ jump: 2 }, hops).seen.filter((x) => x === 'hop').length >= 2)
+  const run = () => ({ right: true })
+  assert.ok(play({ speed: 2 }, run).p.x > play({}, run).p.x + 100)
+  const dash = (i) => ({ right: true, dash: i === 5 })
+  assert.ok(play({ dash: 3 }, dash).p.x > play({}, dash).p.x + 60)
+  const wall = (w) => {
+    for (let y = 3; y < 10; y++) w.grid[y][8] = '#'
+  }
+  assert.ok(play({}, run, [300, 480], wall).p.x < 8 * 48)
+  assert.ok(play({ climb: 1 }, (i) => ({ right: true, jump: i < 20 }), [300, 480], wall).p.x > 9 * 48)
+  const saw = (w) => (w.saws = [{ x: 7, y: 9.4, dx: 0, dy: 0, t: 1 }])
+  assert.ok(play({}, run, [200, 480], saw).seen.includes('die'))
+  const saved = play({ shield: 1 }, run, [200, 480], saw)
+  assert.ok(saved.seen.includes('save') && !saved.seen.includes('die'))
+})
+
+test('bombs break walls but never the ground', () => {
+  const w = build({ parts: ['home'], jobs: [] })
+  for (let y = 1; y < 10; y++) w.grid[y][8] = '#'
+  const gone = explode(w, 8 * 48, 440, 120)
+  assert.ok(gone.length > 2)
+  assert.ok(gone.every(([, y]) => y > 0 && y < 10))
+  assert.equal(w.grid[9][8], '.')
+  assert.equal(w.grid[10][8], '#')
 })

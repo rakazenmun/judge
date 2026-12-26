@@ -1207,6 +1207,18 @@ button.block {
   font-size: 12px;
   color: #a9b7da;
 }
+.kitlist {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0;
+}
+.kitlist span {
+  padding: 6px 12px;
+  border: 2px solid #33426d;
+  border-radius: 8px;
+}
 #tools {
   padding: 8px 13px;
 }

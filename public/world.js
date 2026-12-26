@@ -126,10 +126,41 @@ export function build(room) {
     w.parts = Array.from({ length: Math.ceil(left / 24) }, (_, i) => ({ name: 'own', x: i * 24, w: Math.min(24, left - i * 24), id: 0 }))
   }
   w.locks = w.parts.filter((p) => p.name === 'lock').map((p) => p.id)
-  for (const b of w.beams) for (b.end = b.y + 1; b.end < H && !hard(w, b.x, b.end) && !liquid(w, b.x, b.end); ) b.end++
-  for (const f of w.fans) for (f.top = f.y; f.top > f.y - 9 && !hard(w, f.x, f.top - 1); ) f.top--
+  aimAll(w)
   for (const l of w.lifts) spot(w, l)
   return w
+}
+
+function aimAll(w) {
+  for (const b of w.beams) for (b.end = b.y + 1; b.end < H && !hard(w, b.x, b.end) && !liquid(w, b.x, b.end); ) b.end++
+  for (const f of w.fans) for (f.top = f.y; f.top > f.y - 9 && !hard(w, f.x, f.top - 1); ) f.top--
+}
+
+// Bombs
+export function throwBomb(p) {
+  return { x: p.x + p.face * 10, y: p.y - 26, vx: p.vx * 0.5 + p.face * 470, vy: p.up ? 230 : -230, life: 1.4 }
+}
+export function flyBomb(w, b, dt) {
+  b.life -= dt
+  b.vy += 1300 * (upside(w, b.x) ? -1 : 1) * dt
+  b.x += b.vx * dt
+  b.y += b.vy * dt
+  return b.life <= 0 || hard(w, cell(b.x), cell(b.y)) || w.saws.some((s) => Math.hypot(sawAt(w, s)[0] - b.x, sawAt(w, s)[1] - b.y) < 34)
+}
+export function explode(w, x, y, r) {
+  const gone = []
+  const near = (a, b) => Math.hypot((a + 0.5) * T - x, (b + 0.5) * T - y) < r
+  for (let b = Math.max(1, cell(y - r)); b <= Math.min(9, cell(y + r)); b++)
+    for (let a = Math.max(1, cell(x - r)); a <= Math.min(w.wide - 2, cell(x + r)); a++) {
+      const c = w.grid[b][a]
+      if (!near(a, b) || !(c?.c === 'U' || (typeof c === 'string' && '#i<>!^{}'.includes(c)))) continue
+      w.grid[b][a] = '.'
+      gone.push([a, b])
+    }
+  w.beams = w.beams.filter((b) => w.grid[b.y][b.x] !== '.')
+  w.saws = w.saws.filter((s) => Math.hypot(sawAt(w, s)[0] - x, sawAt(w, s)[1] - y) > r + 14)
+  aimAll(w)
+  return gone
 }
 
 // Tiles
@@ -274,7 +305,7 @@ function shine(w) {
 
 // Step
 export function step(w, dt, bodies) {
-  w.time += dt
+  w.time += dt * (w.pace || 1)
   for (const l of w.lifts) {
     const [x, y] = [l.px, l.py]
     if (l.wire !== undefined) l.at = Math.max(0, Math.min(1, l.at + (w.on[l.wire] ? dt : -dt) / l.t))
@@ -452,7 +483,7 @@ function hold(w, p, keys, dt, tap, say) {
 
 // Player
 export function body(w, x, y, hot) {
-  return { x, y, vx: 0, vy: 0, half: 13, high: tallest, face: 1, step: 0, air: 0, want: 9, hot, part: 0, dead: 0, safe: 0.5, dash: 0, wait: 0, lock: 0, dashes: 1, cling: 9, ...loose }
+  return { x, y, vx: 0, vy: 0, half: 13, high: tallest, face: 1, step: 0, air: 0, want: 9, hot, part: 0, dead: 0, safe: 0.5, dash: 0, wait: 0, lock: 0, dashes: 1, cling: 9, kit: {}, hops: 0, shields: 0, saved: -1, ...loose }
 }
 export function check(w, p) {
   const at = w.parts[p.part]
@@ -522,7 +553,8 @@ export function move(w, p, keys, dt, say = () => {}) {
   const slick = p.ground && (p.on === 'i' || w.rule === 'ice')
   const belt = p.ground ? (p.on === '<' ? -140 : p.on === '>' ? 140 : 0) : 0
   const pull = (slick ? 420 : p.ground ? 3200 : 2100) * (p.lock > 0 || p.skid > 0 ? 0.12 : 1) * dt
-  const goal = dx * (p.wet ? 215 : p.low && !p.small ? 130 : 290)
+  const quick = 1 + (p.kit.speed || 0) * 0.16
+  const goal = dx * (p.wet ? 215 : p.low && !p.small ? 130 : 290) * quick
   p.vx += Math.max(-pull, Math.min(pull, goal - p.vx))
   p.want = tap.jump ? 0 : p.want + dt
   p.was = keys.jump
@@ -531,7 +563,10 @@ export function move(w, p, keys, dt, say = () => {}) {
   const wall = p.ground || p.wet ? 0 : near(1) ? 1 : near(-1) ? -1 : 0
   p.cling = wall ? 0 : p.cling + dt
   if (wall) p.side = wall
-  if (p.ground || p.wet || wall) p.dashes = 1
+  if (p.ground || p.wet || wall) {
+    p.dashes = 1
+    p.hops = 0
+  }
   const orb = p.want < 0.11 && p.air >= 0.09 && w.orbs.find((o) => w.time > o.hit + 1.2 && Math.hypot(o.x - p.x, o.y - p.y + p.high / 2) < 50)
   const stuck = p.low && !p.small && !free(w, { ...p, high: tallest })
   if (orb) {
@@ -558,11 +593,18 @@ export function move(w, p, keys, dt, say = () => {}) {
     p.rise = true
     p.dash = 0
     say('wall', p.side)
+  } else if (tap.jump && p.hops < (p.kit.jump || 0) && !stuck) {
+    p.vy = -680 * dir
+    p.want = 9
+    p.hops++
+    p.rise = true
+    p.dash = 0
+    say('hop')
   }
   if (keys.dash && !p.had && p.dashes && p.wait <= 0) {
     if (dx) p.face = dx
-    p.dash = 0.16
-    p.wait = 0.4
+    p.dash = 0.16 * (1 + (p.kit.dash || 0) * 0.4)
+    p.wait = p.dash + 0.24
     p.dashes = 0
     p.rise = false
     say('dash')
@@ -574,12 +616,19 @@ export function move(w, p, keys, dt, say = () => {}) {
   if (fan) p.vy = Math.max(-430, p.vy - 3300 * dt)
   p.vy += 1900 * heavy(w, p.x) * dir * dt
   p.slide = !!wall && wall === dx && p.vy * dir > 0
+  const run = p.kit.climb && !!wall && wall === dx && !keys.down && p.lock <= 0 && !p.box
+  if (run) {
+    p.vy = Math.min(p.vy * dir, -190 - p.kit.climb * 60) * dir
+    p.rise = p.slide = false
+    p.step += dt * 9
+  } else if (p.run && !wall && p.vy * dir < 0) p.vy = -430 * dir
+  p.run = run
   const most = p.wet ? 170 : p.slide ? 150 : 860
   if (p.vy * dir > most) p.vy = most * dir
   if (p.dash > 0) {
     p.vx = p.face * 680
     p.vy = dir
-  } else if (Math.abs(p.vx) > 340 && p.lock <= 0 && p.skid <= 0 && !p.fast) p.vx = Math.sign(p.vx) * 340
+  } else if (Math.abs(p.vx) > 340 * quick && p.lock <= 0 && p.skid <= 0 && !p.fast) p.vx = Math.sign(p.vx) * 340 * quick
 
   const go = (p.vx + belt) * dt
   const at = p.x
@@ -645,7 +694,13 @@ function after(w, p, say, speed = 0) {
   const pool = liquid(w, cell(p.x), cell(up ? p.y - p.high + 14 : p.y - 14))
   if (pool && !p.wet) say('splash', pool)
   p.wet = !!pool
-  if (pool && pool !== (p.hot ? '~' : '-')) return die(w, p, say, pool)
+  if (pool && pool !== (p.hot ? '~' : '-') && w.time > p.saved) {
+    if (!p.shields) return die(w, p, say, pool)
+    save(w, p, say)
+    p.vy = up ? 820 : -820
+    p.ground = p.rise = false
+    p.on = null
+  }
   if (pool && Math.abs(p.vx) > 60) say('wade')
   const s = !up && speed > 0 && w.springs.find((s) => Math.abs(p.x - (s.x + 0.5) * T) < 30 && Math.abs(p.y - (s.y + 1) * T) < 14)
   if (s) {
@@ -657,13 +712,20 @@ function after(w, p, say, speed = 0) {
     say('spring')
   }
   if (p.y > H * T + 80 || p.y < -80) return die(w, p, say)
-  if (p.safe > 0) return
+  if (p.safe > 0 || w.time < p.saved) return
   for (const b of w.beams)
-    if (lit(w, b) < 1.3 && Math.abs(p.x - (b.x + 0.5) * T) < 15 && p.y > b.y * T && p.y - p.high < b.end * T) return die(w, p, say, 'beam')
+    if (lit(w, b) < 1.3 && Math.abs(p.x - (b.x + 0.5) * T) < 15 && p.y > b.y * T && p.y - p.high < b.end * T) return p.shields ? save(w, p, say) : die(w, p, say, 'beam')
   for (const s of w.saws) {
     const [x, y] = sawAt(w, s)
-    if (Math.hypot(p.x - x, p.y - p.high / 2 - y) < 24 + p.half) return die(w, p, say, 'saw')
+    if (Math.hypot(p.x - x, p.y - p.high / 2 - y) < 24 + p.half) return p.shields ? save(w, p, say) : die(w, p, say, 'saw')
   }
+}
+function save(w, p, say) {
+  p.shields--
+  p.saved = w.time + 1
+  p.hops = 0
+  p.dashes = 1
+  say('save')
 }
 function die(w, p, say, why) {
   p.dead = 0.6

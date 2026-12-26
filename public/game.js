@@ -11,12 +11,13 @@ import { decor, eggNames } from './home.js'
 import * as studio from './editor.js'
 import { bump, goals, life, pay, quests, rank, studied, study } from './progress.js'
 import { mover } from './quick.js'
+import { blast, deep, meters, power, powers, reach, rush, wait } from './powers.js'
 import { above } from './template.js'
 import { puzzle as ask } from './puzzle.js'
 import { auraName, auras } from './aura.js'
 import { hush, muted, setVolume, song, sound, tape, toggle, volume, wake } from './sound.js'
-import { aim, body, build as world, carry, check as home, free as fits, grab, hook, move, names, needed, reset, step, tallest, toss, T } from './world.js'
-import { badge, burst, celebrate, coats, paint, person, poolTone, standings, tail, tall, themes, tones, wide } from './scene.js'
+import { aim, body, build as world, carry, check as home, explode, flyBomb, free as fits, grab, hook, move, names, needed, reset, step, tallest, throwBomb, toss, T } from './world.js'
+import { badge, burst, celebrate, coats, paint, person, poolTone, redraw, standings, tail, tall, themes, tones, wide } from './scene.js'
 import { connect, drop, send } from './team.js'
 
 const keys = new Set()
@@ -53,6 +54,7 @@ const levels = [
   { id: 'mixed', name: 'Mixed', from: 0, to: 9999, note: 'easy room, medium room, hard room' },
 ]
 const modes = [
+  { id: 'power', name: 'Power run', note: 'how deep can you get in 5 minutes?' },
   { id: 'escape', name: 'Escape', note: '3 rooms, code and platforming' },
   { id: 'endless', name: 'Endless', note: 'most rooms in 20 minutes' },
   { id: 'jump', name: 'Platforming', note: 'no code at all' },
@@ -68,6 +70,7 @@ const crews = [
 ]
 const rules = { ice: 'Every floor is ice', tiny: 'You are tiny', flip: 'The room is upside down', moon: 'Low gravity', dark: 'Lights out' }
 const limit = 1200000
+const dive = 300000
 const level = (id) => levels.find((x) => x.id === id)
 
 // Tasks
@@ -109,7 +112,10 @@ const watching = () => team?.id === 0
 const atHome = () => run.mode === 'home'
 const editing = () => run.mode === 'edit'
 const custom = () => run.mode === 'own'
-const bestKey = (id, mode = recall('mode', 'escape')) => (mode === 'escape' ? '' : mode + '.') + id
+const diving = () => run.mode === 'power'
+const left = () => Math.max(0, dive + run.more - time())
+const dig = (id, at, before, kit = {}) => deep(at, before, kit, (big, tier, ids) => (big ? bank.code : bank.small)(id, tier, ids))
+const bestKey = (id, mode = recall('mode', 'power')) => (mode === 'escape' ? '' : mode + '.') + id
 function short(id, mode) {
   const ids = []
   const bag = mix(names)
@@ -178,6 +184,8 @@ function shell(id, list, idle) {
     gems: 0,
     base: 0,
     cut: 0,
+    more: 0,
+    kit: {},
     done: {},
     code: {},
     cases: {},
@@ -191,7 +199,7 @@ function shell(id, list, idle) {
 function enter(at, pulled = {}, got = {}, part = 0) {
   Object.assign(run, { at, pulled, got, part, sent: null, falls: 0 })
   veiled = performance.now()
-  if (!run.idle) bank.saw(run.rooms[at].jobs.map((j) => j.task))
+  if (!run.idle && !run.rooms[at].jobs[0]?.gift) bank.saw(run.rooms[at].jobs.map((j) => j.task))
   raise()
 }
 function raise() {
@@ -209,6 +217,14 @@ function raise() {
   me = body(w, 0, 0, run.hot)
   me.head = recall('head', false)
   me.part = run.part
+  me.kit = run.kit || {}
+  me.shields = me.kit.shield || 0
+  if (room.jobs[0]?.gift) {
+    w.free = true
+    w.pace = rush(run.at, me.kit)
+    lock()
+  }
+  w.bombs = []
   home(w, me)
   held = buddy = null
   wasOpen = wasDown = null
@@ -220,8 +236,8 @@ function act(job, got) {
   if (s) Object.assign(s, get(job.task).act(String(got)))
 }
 function fresh(id, idle) {
-  const mode = idle ? 'escape' : recall('mode', 'escape')
-  const list = ['jump', 'code'].includes(mode) ? short(id, mode) : plan(id)
+  const mode = idle ? 'escape' : recall('mode', 'power')
+  const list = mode === 'power' ? [dig(id, 0)] : ['jump', 'code'].includes(mode) ? short(id, mode) : plan(id)
   if (mode === 'weird') {
     const all = mix(Object.keys(rules))
     for (const x of list) x.rule = all.pop()
@@ -258,7 +274,7 @@ function hold() {
   run.base = spent()
   run.mark = 0
 }
-const free = () => run.zero || (run.mark ||= performance.now())
+const free = () => run.zero || (diving() && open) || (run.mark ||= performance.now())
 
 // Page
 export async function game() {
@@ -273,7 +289,7 @@ export async function game() {
       <div id="tools" hidden></div>
       <div id="stage"><canvas id="lab"></canvas><div id="shelf" hidden></div><div id="panel" hidden></div></div>
     </section>
-    <div class="row"><p class="hint">Move with WASD or the arrow keys. Jump off walls too. Shift or Q dashes. E uses terminals and levers and picks up crates and friends. E also grapples and turns mirrors. With a crate, E places it when you stand still and throws it when you move. 1 to 6 are emotes. R goes back to the last door. C records a clip. M turns sound off.</p>
+    <div class="row"><p class="hint">Move with WASD or the arrow keys. Jump off walls too. Shift or Q dashes. E uses terminals and levers and picks up crates and friends. E also grapples and turns mirrors. X throws a bomb once you have that power. With a crate, E places it when you stand still and throws it when you move. 1 to 6 are emotes. R goes back to the last door. C records a clip. M turns sound off.</p>
     <span class="hint" id="load"></span></div>
     <section class="box"><div class="cap"><h2>Locker</h2><span class="hint">Click to wear. Every escape unlocks something new. Aura points unlock auras, each with a Fire and a Water version.</span></div><div class="in" id="locker"></div></section>
     <section class="box"><div class="cap"><h2>Progress</h2><span class="hint" id="next"></span></div><div class="in" id="journal"></div></section>`,
@@ -366,7 +382,7 @@ const picker = (list, name, on, off) =>
   `<div class="modes">${list.map((x) => `<label><input type="radio" name="${name}" value="${x.id}" ${x.id === on ? 'checked' : ''} ${off ? 'disabled' : ''}><b>${x.name}</b><span>${x.note}</span></label>`).join('')}</div>`
 const record = (id) => {
   const best = recall('best3', {})[bestKey(id)]
-  return !best ? 'No run yet' : recall('mode', 'escape') === 'endless' ? `Best ${best} rooms` : 'Best ' + clock(best)
+  return !best ? 'No run yet' : ['power', 'endless'].includes(recall('mode', 'power')) ? `Best ${best} rooms` : 'Best ' + clock(best)
 }
 const choice = (id) =>
   levels
@@ -398,10 +414,10 @@ function menu() {
   if (team) return lobby()
   const going = !run.idle && !run.end
   $('panel').innerHTML = `<h1>Lab escape</h1>
-    <p>Jump, dash and carry crates. Solve problems to open the locked doors. Get out as fast as you can.</p>
+    <p>${recall('mode', 'power') === 'power' ? 'Every door is open. Solve a terminal only if you want its power. The clock stops while you solve.' : 'Jump, dash and carry crates. Solve problems to open the locked doors. Get out as fast as you can.'}</p>
     ${suits()}
-    <form>${picker(modes, 'mode', recall('mode', 'escape'))}<div class="levels">${choice(recall('level', 'easy'))}</div>
-    <div class="row">${going ? `<button type="button" class="secondary" id="resume">Continue ${modes.find((x) => x.id === run.mode)?.name || 'Escape'}, ${level(run.level).name}, room ${run.at + 1} (${clock(time())})</button>` : ''}
+    <form>${picker(modes, 'mode', recall('mode', 'power'))}<div class="levels">${choice(recall('level', 'easy'))}</div>
+    <div class="row">${going ? `<button type="button" class="secondary" id="resume">Continue ${modes.find((x) => x.id === run.mode)?.name || 'Escape'}, ${level(run.level).name}, room ${run.at + 1} (${diving() ? clock(left()) + ' left' : clock(time())})</button>` : ''}
     <button type="button" class="secondary" id="build">Levels</button>
     <button type="button" class="secondary" id="mine">My room</button>
     <button type="button" class="secondary" id="setup">Settings</button>
@@ -676,13 +692,14 @@ function hud() {
   const turn = team?.mode === 'relay' && team.players?.find((p) => p.id === team.turn)?.name
   $('todo').textContent = team?.mode === 'hide' ? 'Hide and seek' : turn ? `${turn} codes next. ${more} left` : more ? `${more} ${more === 1 ? 'terminal' : 'terminals'} left in this room` : 'The exit is open'
   const { points = 0, streak = 0 } = recall('aura', {})
+  if (diving()) $('todo').textContent = jobsOf().some((j) => run.done[j.task] !== undefined) ? 'Run!' : 'Pick one power, or just run'
   if (atHome()) $('todo').textContent = 'My room'
   if (editing()) $('todo').textContent = 'Level editor'
   if (custom() && !more) $('todo').textContent = run.rooms[0].own.name
   if (watching()) $('todo').textContent = `Watching ${star()?.name || 'nobody yet'}. Left and right switch`
   const { at, name } = rank()
   $('points').textContent = `Level ${at} ${name}, ` + points + ' aura' + (streak > 1 ? ', ' + streak + ' streak' : '')
-  $('best').textContent = run.idle || atHome() || editing() || custom() ? '' : `Room ${run.at + 1}${run.mode === 'endless' ? '' : ' of ' + rooms}, ${level(run.level).name}`
+  $('best').textContent = run.idle || atHome() || editing() || custom() ? '' : `Room ${run.at + 1}${run.mode === 'endless' || diving() ? '' : ' of ' + rooms}, ${level(run.level).name}`
 }
 
 function locker() {
@@ -980,6 +997,55 @@ async function library() {
   }
 }
 
+// Powers
+function lock() {
+  const jobs = jobsOf()
+  const took = jobs.some((j) => run.done[j.task] !== undefined)
+  for (const j of jobs) j.shut = took && run.done[j.task] === undefined
+}
+function gift(at, first) {
+  const { name, color, note } = power(at.gift)
+  const add = at.plus + first
+  run.kit[at.gift] = (run.kit[at.gift] || 0) + add
+  if (at.gift === 'shield') me.shields += add
+  w.pace = rush(run.at, run.kit)
+  lock()
+  pop(`${name} +${add}`, me.x, me.y - 215, color, 40)
+  pop(first ? 'First try! One extra level' : note, me.x, me.y - 256, '#ffffff', 18)
+  sound('unlock')
+  shake = 0.4
+  burst(me.x, me.y - 26, [color, '#ffffff'], 60, { speed: 420, up: 160 })
+}
+const cooled = () => (run.kit.bomb ? Math.min(1, (w.time - (w.threw ?? -99)) / wait(run.kit.bomb) / w.pace) : 0)
+function bomb() {
+  if (!run.kit.bomb || cooled() < 1) return
+  w.threw = w.time
+  w.bombs.push(throwBomb(me))
+  sound('toss')
+}
+function bombs(dt) {
+  w.bombs = w.bombs.filter((b) => {
+    if (!flyBomb(w, b, dt)) return true
+    const r = blast(run.kit.bomb)
+    const gone = explode(w, b.x, b.y, r)
+    if (gone.length) redraw(w, Math.min(...gone.map((x) => x[0])), Math.max(...gone.map((x) => x[0])))
+    for (const [x, y] of gone) burst((x + 0.5) * T, (y + 0.5) * T, ['#8a96b3', '#c9d3e8', theme().edge], 7, { speed: 330, up: 140 })
+    burst(b.x, b.y, ['#ffb02e', '#ffffff', '#ff5f6d'], 50, { speed: 480, up: 80 })
+    shake = 0.45
+    sound('boom')
+  })
+}
+function lure(dt) {
+  const far = reach(run.kit.magnet)
+  w.gems.forEach((m, i) => {
+    const [x, y] = [me.x / T - 0.5 - m.x, (me.y - 26) / T - 0.5 - m.y]
+    const long = Math.hypot(x, y)
+    if (w.got[i] || long * T > far || long < 0.1) return
+    m.x += (x / long) * Math.min(long, dt * 19)
+    m.y += (y / long) * Math.min(long, dt * 19)
+  })
+}
+
 // Aura
 function shout(list) {
   if (!list.length) return
@@ -1057,6 +1123,7 @@ addEventListener('keydown', (e) => {
   if (e.repeat || me.dead) return
   if (/^Digit[1-6]$/.test(e.code)) return feel(me, e.code.at(-1) - 1, true)
   if (e.code === 'KeyR') retry()
+  if (e.code === 'KeyX' && diving()) bomb()
   if (e.code === 'KeyE') {
     e.preventDefault()
     free()
@@ -1121,7 +1188,7 @@ const middle = (t) => [(t.x + 1) * T, (t.y + 1) * T - 60]
 const gap = (x, y) => Math.hypot(x - me.x, y - me.y)
 const close = () => {
   const j = jobsOf()
-    .filter((t) => run.done[t.task] === undefined)
+    .filter((t) => run.done[t.task] === undefined && !t.shut)
     .sort((a, b) => gap((a.x + 1) * T, (a.y + 1) * T) - gap((b.x + 1) * T, (b.y + 1) * T))[0]
   return j && gap((j.x + 1) * T, (j.y + 1) * T) < 62 ? j : null
 }
@@ -1222,7 +1289,7 @@ function retry() {
   home(w, me)
   burst(me.x, me.y - 24, tint(), 24)
 }
-const noisy = ['orb', 'boom', 'catch', 'bubble', 'slide', 'boost', 'size', 'jump', 'wall', 'dash', 'splash', 'spring', 'die', 'born', 'warp', 'flip']
+const noisy = ['hop', 'save', 'orb', 'boom', 'catch', 'bubble', 'slide', 'boost', 'size', 'jump', 'wall', 'dash', 'splash', 'spring', 'die', 'born', 'warp', 'flip']
 const tint = () => (me.hot ? tones.hot : tones.cold)
 function say(what, why) {
   if (noisy.includes(what)) sound(what)
@@ -1238,6 +1305,12 @@ function say(what, why) {
   if (what === 'wall') burst(me.x + why * 13, me.y - 20, ['#c9d3e8'], 9, { speed: 150, up: 40, life: 0.35, size: 4, drop: 200 })
   if (what === 'dash') shout(bump('dashes'))
   if (what === 'dash') burst(me.x, me.y - 26, tint(), 16, { speed: 170, up: 10, life: 0.45, size: 5, drop: 60 })
+  if (what === 'hop') burst(me.x, me.y, ['#7dffb2', '#ffffff'], 18, { speed: 200, up: 10, life: 0.4, size: 5 })
+  if (what === 'save') {
+    shake = 0.25
+    burst(me.x, me.y - 26, ['#a9c4ff', '#ffffff'], 40, { speed: 380, up: 40 })
+    pop('Shield!', me.x, me.y - 90, '#a9c4ff', 22)
+  }
   if (what === 'warp') {
     burst(me.x, me.y - 26, ['#c45cff', '#f0d0ff', '#3dffb0'], 24, { speed: 260, up: 20 })
     cam = Math.max(0, Math.min(w.wide * T - wide, cam))
@@ -1319,6 +1392,8 @@ function tick(dt) {
     )
   release = false
   if (held) carry(me, held)
+  if (w.bombs?.length) bombs(dt)
+  if (run.kit?.magnet && !open) lure(dt)
   for (const c of w.crates) {
     const p = c.held && c !== held && peers.get(c.held)
     if (p && p.x !== undefined) carry(p, c)
@@ -1365,6 +1440,10 @@ function collect() {
       sound('unlock')
     }
     addAura(m.big ? 100 : 5)
+    if (diving()) {
+      run.more += m.big ? 5000 : 1000
+      pop(m.big ? '+5 seconds' : '+1 second', me.x, me.y - 108, '#37e0ff', 18)
+    }
     send({ t: 'gem', i })
     save()
   })
@@ -1410,6 +1489,7 @@ function frame(view) {
   song(run.idle || run.end ? -1 : run.at)
   hush(!!open)
   if (run.mode === 'endless' && !run.end && !run.idle && time() >= limit) finish()
+  if (diving() && !run.end && !run.idle && !open && !left()) finish()
   if (team?.mode === 'hide' && !run.end) seek(now)
   if (!open && !run.end && team?.mode !== 'hide' && !watching() && w.exit && (w.own ? Math.hypot(me.x - w.exit[0], me.y - w.exit[1]) < 44 : me.x > w.exit[0] - 14)) out()
   me.squash = (me.squash || 0) * Math.exp(-dt * 12)
@@ -1419,7 +1499,7 @@ function frame(view) {
     sent = now
     send({ t: 'move', x: me.x, y: me.y, f: me.face, s: (me.moving && !open) + (open?.task ? 2 : 0) + (me.ground ? 0 : 4) + (me.dead ? 8 : 0) + (me.dash > 0 ? 16 : 0) + (me.up ? 32 : 0) + (me.small ? 64 : 0) + (me.low || me.brake ? 128 : 0) + (me.tie || me.zip ? 256 : 0), n: me.part })
   }
-  const face = atHome() ? '' : clock(time())
+  const face = atHome() ? '' : clock(diving() ? left() : time())
   if (shown !== face) $('watch').textContent = shown = face
   pace(dt)
   requestAnimationFrame(() => frame(view))
@@ -1452,6 +1532,7 @@ function show(now, dt) {
   float(dt)
   g.restore()
   if (!run.idle) badge(g, run.hot, 5)
+  if (diving() && !run.idle) meters(g, { kit: run.kit, left: left(), at: run.at, best: recall('best3', {})[bestKey(run.level, 'power')], ready: cooled(), shields: me.shields, wide })
   if (team?.mode === 'hide' && hunt && !run.end) hunting()
   if (racing() && ranks && !run.end) {
     const far = (at, x, i) => (ranks[i].place ? 1 : Math.min(0.995, (at + (x || 0) / spans[at]) / 3))
@@ -1470,7 +1551,7 @@ function show(now, dt) {
   if (clip) shoot()
 }
 function out() {
-  if (needed(jobsOf(), run.done).length) {
+  if (!diving() && needed(jobsOf(), run.done).length) {
     if (!pops.some((p) => p.text.startsWith('Solve'))) pop('Solve every terminal first', me.x, me.y - 110, '#ffd23f', 20)
     return
   }
@@ -1494,6 +1575,14 @@ function out() {
         delete run.miss[j.task]
       }
     }
+  } else if (diving()) {
+    const next = dig(run.level, run.at + 1, run.rooms[run.at], run.kit)
+    run.rooms.push(next)
+    for (const j of next.jobs) {
+      ready(j.task)
+      delete run.done[j.task]
+      delete run.miss[j.task]
+    }
   } else if (custom()) return escaped()
   else if (run.at === rooms - 1) return finish()
   enter(run.at + 1)
@@ -1515,8 +1604,8 @@ function finish(over, late, place) {
   const key = team ? team.mode + '.' + run.level : bestKey(run.level, run.mode)
   const all = recall('best3', {})
   run.best = all[key]
-  if (run.mode === 'endless') {
-    if (!(run.best >= run.at)) store('best3', { ...all, [key]: run.at })
+  if (run.mode === 'endless' || diving()) {
+    if (!(run.best >= run.at + diving())) store('best3', { ...all, [key]: run.at + diving() })
   } else if (!run.best || ms < run.best) store('best3', { ...all, [key]: ms })
   const mine = { have: [], ...recall('locker', {}) }
   run.won = !late && mix(items.filter((x) => !mine.have.includes(x.id)))[0]
@@ -1538,6 +1627,7 @@ function results() {
   $('panel').className = 'over'
   $('panel').hidden = false
   if (team?.mode === 'hide') return hunted()
+  if (diving()) return surfaced()
   const many = run.mode === 'endless'
   $('panel').innerHTML = `<h1>${watching() ? 'They got out' : many ? `${run.at} rooms in 20 minutes` : order ? (place === 1 ? 'You won!' : `You came ${nth(place)}`) : `Out in ${clock(ms)}`}</h1>
     <p>${order ? `Out in ${clock(ms)}. ` : ''}${many ? (!best ? 'First endless run.' : run.at > best ? `New best. The old one was ${best}.` : `Your best is ${best}.`) : !best ? 'First time out.' : ms < best ? `New best. The old one was ${clock(best)}.` : `Your best is ${clock(best)}.`}</p>
@@ -1563,6 +1653,18 @@ function results() {
 }
 
 // Settings
+function surfaced() {
+  const { best, won, kit } = run
+  const deep = run.at + 1
+  $('panel').innerHTML = `<h1>You got to room ${deep}</h1>
+    <p>${!best ? 'First power run.' : deep > best ? `New best! The old one was room ${best}.` : deep === best ? 'You tied your best.' : `Your best is room ${best}.`}</p>
+    <div class="kitlist">${powers.filter((x) => kit[x.id]).map((x) => `<span style="border-color: ${x.color}">${x.name} <b>${kit[x.id]}</b></span>`).join('') || '<span>No powers at all</span>'}</div>
+    <p>${run.gems} gems gave you ${Math.round(run.more / 1000)} extra seconds.</p>
+    ${won ? `<p class="won">You unlocked: <b>${won.name}</b> (${won.kind === 'door' ? 'door effect' : won.kind})</p>` : ''}
+    <div class="row"><button class="secondary" id="other">Menu</button><button class="primary" id="redo">Go again (R)</button></div>`
+  $('other').onclick = menu
+  $('redo').onclick = () => start(run.level)
+}
 async function setup() {
   open = 'settings'
   $('panel').className = 'over settings'
@@ -1629,6 +1731,7 @@ function panel(at) {
   open = at
   opened = performance.now()
   const task = get(at.task)
+  if (diving()) hold()
   if (task.kind) return puzzle(at, task)
   const { bag } = run
   const hint = task.p?.hint
@@ -1899,6 +2002,15 @@ function clear(at) {
     }
     return shut()
   }
+  if (diving()) {
+    run.done[at.task] = time()
+    bank.saw([at.task])
+    party(...middle(at))
+    gainAura(get(at.task), !run.miss[at.task])
+    gift(at, !run.miss[at.task])
+    shut()
+    return hud()
+  }
   const { bag } = run
   const size = [10, 20, 30][at.tier]
   const gains = []
@@ -2078,7 +2190,7 @@ function veil(now) {
   g.fillRect(wide - cover + 9, -10, 5, tall + 20)
   g.globalAlpha = Math.max(0, 1 - k * 2.2)
   text(g, theme().name, wide / 2, tall / 2 - 14, 62, theme().neon)
-  text(g, atHome() ? 'My room' : custom() ? run.rooms[0].own.name : team?.mode === 'hide' ? 'Hide and seek' : `Room ${run.at + 1}${run.mode === 'endless' ? '' : ' of ' + rooms}`, wide / 2, tall / 2 + 38, 22, '#ffffff')
+  text(g, atHome() ? 'My room' : custom() ? run.rooms[0].own.name : team?.mode === 'hide' ? 'Hide and seek' : `Room ${run.at + 1}${run.mode === 'endless' || diving() ? '' : ' of ' + rooms}`, wide / 2, tall / 2 + 38, 22, '#ffffff')
   if (w.rule) text(g, rules[w.rule], wide / 2, tall / 2 + 80, 28, '#ffd23f')
   g.globalAlpha = 1
 }

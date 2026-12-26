@@ -1,6 +1,7 @@
 import { aura, auraColor } from './aura.js'
 import { egg, furnish } from './home.js'
 import { items, wear } from './loot.js'
+import { icon, power } from './powers.js'
 import { box, text } from './tasks.js'
 import { H, T, bubbleAt, facing, lit, needed, sawAt, tallest } from './world.js'
 
@@ -381,6 +382,13 @@ export function prepare(w, at, scale) {
 
 // Sparks
 let bits = []
+export function redraw(w, from, to) {
+  w.parts.forEach((p, i) => {
+    if (p.x > to + 1 || p.x + p.w < from - 1) return
+    p.lamps = []
+    delete kept?.parts[i]
+  })
+}
 export function burst(x, y, colors, count, o = {}) {
   const { speed = 260, up = 120, life = 0.9, size = 5, drop = 700, spread = 0 } = o
   for (let i = 0; i < count; i++) {
@@ -650,7 +658,8 @@ function lift(g, l, t, now) {
 function terminal(g, j, done, near, name, now, t) {
   const x = (j.x + 1) * T
   const y = (j.y + 1) * T
-  const color = done ? '#5dff8f' : t.neon
+  const gift = j.gift && power(j.gift)
+  const color = j.shut ? '#56607f' : done ? '#5dff8f' : gift ? gift.color : t.neon
   box(g, x - 34, y - 12, 68, 12, 4, '#2b3350')
   shape(g, '#3d486b', [x - 26, y - 12], [x + 26, y - 12], [x + 20, y - 44], [x - 20, y - 44])
   box(g, x - 24, y - 48, 48, 8, 3, '#76839f')
@@ -668,6 +677,11 @@ function terminal(g, j, done, near, name, now, t) {
   g.strokeRect(x - 62, y - 158 + up, 124, 84)
   if (done) {
     line(g, color, 8, [x - 20, y - 116 + up], [x - 5, y - 101 + up], [x + 24, y - 134 + up])
+  } else if (gift) {
+    g.globalAlpha = j.shut ? 0.25 : 1
+    icon(g, j.gift, x - 18, y - 117 + up, near ? 1.7 : 1.5)
+    text(g, '+' + j.plus, x + 34, y - 115 + up, 30, '#ffffff')
+    g.globalAlpha = 1
   } else {
     g.save()
     g.beginPath()
@@ -684,8 +698,11 @@ function terminal(g, j, done, near, name, now, t) {
     g.globalAlpha = 1
   }
   lamp(g, color, x, y - 110 + up, 110, near ? 0.4 : 0.22)
-  if (j.sign) text(g, j.sign, x, y - 206 + up, 13, j.extra ? '#e0b0ff' : '#ffd23f')
-  const s = done ? name : near ? 'E   ' + name : name
+  if (j.shut) return
+  const sign = gift ? (near ? gift.note : j.plus > 1 ? 'Code' : 'Puzzle') : j.sign
+  if (sign) text(g, sign, x, y - 206 + up, 13, j.extra ? '#e0b0ff' : '#ffd23f')
+  const label = gift ? gift.name : name
+  const s = done ? name : near ? 'E   ' + label : label
   g.font = 'bold 15px Arial, sans-serif'
   const long = g.measureText(s).width + 22
   box(g, x - long / 2, y - 192 + up, long, 25, 7, near ? color : 'rgba(6, 10, 24, 0.85)')
@@ -1153,7 +1170,7 @@ export function paint(g, w, o) {
   const seen = w.parts.map((p, i) => [p, art.parts[i]]).filter(([p]) => inView(p))
   const lamps = seen.flatMap(([p]) => p.lamps)
   for (const l of w.lifts) if (nearby(cam, l.px)) lift(g, l, t, now)
-  if (w.exit) portal(g, ...w.exit, now, !needed(w.jobs, w.done).length, t)
+  if (w.exit) portal(g, ...w.exit, now, w.free || !needed(w.jobs, w.done).length, t)
   for (const [p, img] of seen) g.drawImage(img, (p.x - 1) * T, 0, (p.w + 2) * T, tall)
   g.restore()
 
@@ -1259,6 +1276,22 @@ export function paint(g, w, o) {
   if (o.egg) egg(g, at, o.egg, now)
   for (const p of o.pets) wear(g, p.id, p.x, p.y - 12, p.face)
   for (const p of o.people) p.mask ? crate(g, p, now) : person(g, p, now)
+  if (o.me?.shields && !o.me.dead) {
+    const [x, y] = [o.me.x, o.me.y - 26]
+    lamp(g, '#a9c4ff', x, y, 62, 0.35)
+    g.globalAlpha = 0.6 + Math.sin(now / 240) * 0.2
+    g.strokeStyle = '#d6e3ff'
+    g.lineWidth = 2.5
+    g.beginPath()
+    g.arc(x, y, 37 + Math.sin(now / 240) * 2, 0, 7)
+    g.stroke()
+    g.globalAlpha = 1
+  }
+  for (const b of w.bombs || []) {
+    lamp(g, '#ff5f6d', b.x, b.y, 48, 0.7)
+    ball(g, '#1a2036', b.x, b.y, 11)
+    ball(g, Math.floor(now / 90) % 2 ? '#ff5f6d' : '#ffffff', b.x + 3, b.y - 4, 4)
+  }
   for (const c of w.crates) crate(g, c, now)
   pools(g, w, cam, now, [...o.people, ...w.crates.map((c) => ({ x: c.x, y: c.y }))])
   for (const b of w.beams) {
