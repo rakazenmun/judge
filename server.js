@@ -216,7 +216,7 @@ app.put('/api/marks/:code', small, async (req, res) => {
 app.put('/api/notes/:code', small, async (req, res) => {
   const text = req.body?.text
   if (typeof text !== 'string' || text.length > 20000) return res.sendStatus(400)
-  if (['contest', 'redo', 'practicePrefs'].includes(req.params.code) || (await find(req.params.code)))
+  if (['contest', 'redo', 'practicePrefs', 'bronzePlus'].includes(req.params.code) || (await find(req.params.code)))
     await rpc('note', { owner: req.owner, problem: req.params.code, text })
   res.json(true)
 })

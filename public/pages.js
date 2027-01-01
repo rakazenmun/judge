@@ -163,6 +163,7 @@ export function bronze() {
   return {
     title: 'USACO Guide Bronze',
     html: `<div class="intro"><h1>USACO Guide · Bronze</h1>
+      <a href="/bronze">More Codeforces practice by module → Bronze+</a>
       <p>${done} of ${state.guide.length} solved. ${live < state.guide.length ? `${live} problems have hidden tests here. The others open on their own site.` : 'All of them have hidden tests here.'}</p>
       <p class="hint">Problem list from the <a href="https://usaco.guide/bronze/" target="_blank" rel="noopener">USACO Guide</a>, CC BY-NC-SA 4.0. The tests here are not the official ones. Ratings are estimates on the Codeforces scale.</p>
       <p>${redo()}</p>${chooser(show)}</div>

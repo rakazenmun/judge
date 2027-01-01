@@ -10,8 +10,11 @@ import { contest, tick } from './contest.js'
 import { friend, plan } from './friends.js'
 import { game } from './game.js'
 
+import { bronzePlus } from './bronze.js'
+
 // Routes
 const routes = [
+  [/^\/bronze(?:\/([a-z-]+))?\/?$/, bronzePlus, 'bronze'],
   [/^\/practice$/, practiceHub,'practice'],
   [/^\/(problems)?$/, pages.problemset, 'problems'],
   [/^\/problem\/([\w-]+)$/, pages.problem, 'problems'],
@@ -193,7 +196,7 @@ if (offline.on()) {
     if (state.user) {
       await refresh()
       if (now?.fresh && user?.id === state.user.id) now.fresh()
-      else if (['problems', 'guide', 'contest', 'profile','practice'].includes($('main').dataset.page) || location.pathname === '/polygon') show()
+      else if (['problems', 'guide', 'contest', 'profile','practice','bronze'].includes($('main').dataset.page) || location.pathname === '/polygon') show()
     } else show()
   } catch (e) {
     ready()
