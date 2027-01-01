@@ -96,3 +96,7 @@ nav { gap: 14px; overflow-x: auto }
   #bp details { margin-left: 0 }
   .bp-pages { flex-wrap: wrap }
 }
+.bp-filters { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 18px 0 10px }
+.bp-filters select { background: white; border: 1px solid #cfd9e6; border-radius: 7px }
+.bp-filters span { margin-left: auto; font-size: 13px; color: #52617a }
+.bp-none { text-align: center; padding: 28px 10px; color: #52617a }

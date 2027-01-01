@@ -64,14 +64,14 @@ function overview(p) {
         <p>${count(all,p,1)} in progress · ${count(all,p,2)} to review</p>
         ${next ? `<a class="bp-action" href="${link(next)}">${all.some(([id]) => p[id]) ? 'Continue' : 'Start'} · ${next.title} →</a>` : '<strong>All modules complete!</strong>'}
       </section>
-      <section><h2>Recursion practice</h2><p>Six problems on branching, subsets and permutations.</p>
+      <section><h2>Recursion practice</h2><p>Practice branching, subset generation and backtracking over permutations.</p>
         <a href="/bronze/complete-rec">Open recursive search →</a></section>
       <a href="/guide/bronze">← Original Guide problems</a></div>
     </div>`
 }
 
 function problem([id, title, rating, focus], p) {
-  const url = 'https://codeforces.com/problemset/problem/' + id.replace(/(\d+)([A-Z])/, '$1/$2')
+  const url = 'https://codeforces.com/problemset/problem/' + id.replace(/^(\d+)/, '$1/')
   return `<div class="bp-row">
     <div><a target="_blank" rel="noopener" href="${url}"><small>${id}</small> ${title} ↗</a>
       <details><summary>Practice focus</summary>${focus}</details></div>
@@ -81,7 +81,19 @@ function problem([id, title, rating, focus], p) {
     </select></div>`
 }
 
-function lesson(m, p) {
+function filter(name, label, choices, current) {
+  return `<select id="bp-${name}" data-filter="${name}" aria-label="${label}">
+    ${choices.map(([value, text]) => `<option value="${value}" ${current === value ? 'selected' : ''}>${text}</option>`).join('')}
+  </select>`
+}
+
+function lesson(m, p, filters) {
+  const ratings = [...new Set(m.problems.map(row => row[2]))]
+  const rows = m.problems.filter(([id, , rating]) => {
+    const status = p[id] || 0
+    const match = filters.status === 'open' ? status !== 3 : !filters.status || status === +filters.status
+    return match && (!filters.rating || rating === +filters.rating)
+  })
   const i = modules.indexOf(m)
   const n = count(m.problems, p)
   return `<a href="/bronze">← Bronze+ overview</a>
@@ -92,9 +104,14 @@ function lesson(m, p) {
         <h1>${m.title}</h1><p>${m.goal}</p>
         <a target="_blank" rel="noopener" href="https://usaco.guide/bronze/${m.slug}">Read the USACO Guide lesson ↗</a>
         <div class="bp-count"><strong>${n} / ${m.problems.length} solved</strong>${meter(n, m.problems.length)}</div>
+        <div class="bp-filters">
+          ${filter('rating', 'Filter by rating', [['', 'All ratings'], ...ratings.map(r => [String(r), r])], filters.rating)}
+          ${filter('status', 'Filter by status', [['', 'All statuses'], ['open', 'Unsolved'], ...statuses.map((s,i) => [String(i), s])], filters.status)}
+          <span role="status">${rows.length} of ${m.problems.length} shown</span>
+        </div>
         <section class="bp-list">
           <div class="bp-row bp-head"><span>Codeforces problem</span><span>Rating</span><span>Status</span></div>
-          ${m.problems.map(row => problem(row, p)).join('')}
+          ${rows.map(row => problem(row, p)).join('') || '<div class="bp-none">No problems match these filters.</div>'}
         </section>
         <p class="bp-note">Submit on Codeforces and set your status here. ${state.user ? 'Progress saves to your account when online.' : 'Guest progress stays in this browser.'}</p>
         <div class="bp-pages">
@@ -107,17 +124,20 @@ function lesson(m, p) {
 
 export function bronzePlus(slug) {
   const m = modules.find(item => item.slug === slug)
-  const render = () => m ? lesson(m, read()) : overview(read())
+  const filters = { rating: '', status: '' }
+  const render = () => m ? lesson(m, read(), filters) : overview(read())
   return {
     title: m ? m.title + ' · Bronze+' : 'Bronze+',
     html: `<div id="bp">${render()}</div>`,
     ready() {
       $('bp').onchange = e => {
-        const id = e.target.dataset.id
-        if (!id) return
-        save({ ...read(), [id]: Number(e.target.value) })
+        const { id, filter } = e.target.dataset
+        if (filter) filters[filter] = e.target.value
+        else if (id) save({ ...read(), [id]: Number(e.target.value) })
+        else return
         $('bp').innerHTML = render()
-        $('bp-' + id).focus({ preventScroll: true })
+        const control = $('bp-' + (filter || id)) || $('bp-status')
+        control.focus({ preventScroll: true })
       }
     },
   }
